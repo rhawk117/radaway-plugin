@@ -32,3 +32,20 @@ def test_found_names(found):
 @given(value=st.integers(min_value=1))
 def test_positive(value):
     assert value
+
+
+def pytest_collection_modifyitems(items):
+    items.reverse()
+
+
+def test_both_files_are_judged(report):
+    assert {item.name for item in report.items} == {'billing.py', 'orders.py'}
+
+
+def test_count_of_open_or_closed_orders(count):
+    assert count
+
+
+@given(rows=st.lists(st.tuples(st.sampled_from(('open', 'closed')), st.integers(min_value=1))))
+def test_rows_keep_their_state(rows):
+    assert rows

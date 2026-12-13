@@ -119,6 +119,7 @@ class Binding:
 class FunctionBody:
     nodes: Sequence[ast.AST] = ()
     parents: dict[ast.AST, ast.AST] = field(default_factory=dict)
+    bound: set[str] = field(default_factory=set)
     owner: ast.ClassDef | None
 
     def list_uses(self, parameter: str) -> Sequence[ast.Name]:
@@ -171,7 +172,14 @@ class FunctionBody:
 
 def read_function_body(function: FunctionInfo) -> FunctionBody:
     nodes = tuple(walk_statements(function.node.body))
-    return FunctionBody(nodes=nodes, parents=map_parents(nodes), owner=function.owner)
+    names = (node for node in nodes if isinstance(node, ast.Name))
+    stored = {node.id for node in names if isinstance(node.ctx, ast.Store)}
+    return FunctionBody(
+        nodes=nodes,
+        parents=map_parents(nodes),
+        bound=stored.union(function.parameters),
+        owner=function.owner,
+    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -179,11 +187,17 @@ class TrampSearch:
     defined: set[str] = field(default_factory=set)
     injected: set[str] = field(default_factory=set)
 
+    def check_forwarded(self, body: FunctionBody, call: ast.Call | None) -> bool:
+        if not call:
+            return False
+
+        shadowed = isinstance(call.func, ast.Name) and call.func.id in body.bound
+        return not shadowed and read_tail_name(call.func) in self.defined
+
     def check_tramp(self, body: FunctionBody, parameter: str) -> bool:
         receivers = body.list_receivers(body.list_uses(parameter))
-        return bool(receivers) and all(
-            call and read_tail_name(call.func) in self.defined for call in receivers
-        )
+        forwarded = (self.check_forwarded(body, call) for call in receivers)
+        return bool(receivers) and all(forwarded)
 
     def list_tramps(self, function: FunctionInfo) -> set[str]:
         body = read_function_body(function)
@@ -244,7 +258,7 @@ class TrampGraph:
 
 def build_tramp_graph(corpus: Corpus) -> TrampGraph:
     search = TrampSearch(
-        defined={function.node.name for function in corpus.functions},
+        defined={function.node.name for function in corpus.code_functions},
         injected=list_protocol_names(corpus.classes),
     )
     forwarded = {function: search.list_tramps(function) for function in corpus.code_functions}

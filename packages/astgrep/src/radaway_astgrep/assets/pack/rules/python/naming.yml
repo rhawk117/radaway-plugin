@@ -4,12 +4,15 @@ severity: warning
 message: Name joins two things with and, or, or of.
 metadata:
   principle: intention-revealing-names
-note: A name that needs a conjunction is two responsibilities or a missing noun. Split it, or name the concept.
+note: A name that needs a conjunction is two responsibilities or a missing noun. Split it, or name the concept. A test name is a sentence, so only its "and" counts, and that is usually two claims in one test.
 rule:
   any:
     - {kind: identifier, inside: {kind: function_definition, field: name}}
     - {kind: identifier, inside: {kind: class_definition, field: name}}
-  regex: '(?:^|_)(?:and|or|of)(?:_|$)|[a-z0-9](?:And|Or|Of)(?:[A-Z]|$)'
+  all:
+    - any:
+        - {regex: '(?:^|_)and(?:_|$)'}
+        - {regex: '(?:^|_)(?:or|of)(?:_|$)|[a-z0-9](?:And|Or|Of)(?:[A-Z]|$)', not: {regex: '^test_'}}
 ---
 id: name-single-word
 language: Python
@@ -33,7 +36,7 @@ severity: info
 message: Function name does not start with a verb.
 metadata:
   principle: intention-revealing-names
-note: Functions do things. A noun name hides whether calling it is cheap, pure, or does I/O.
+note: Functions do things. A noun name hides whether calling it is cheap, pure, or does I/O. `pytest_*` is exempt because pytest finds its hooks by exact name.
 rule:
   kind: identifier
   inside:
@@ -45,7 +48,7 @@ rule:
         has: {kind: decorator, regex: 'property|setter|cached_property|fixture'}
   regex: '^[a-z]+_'
   not:
-    regex: '^(?:test|to|from|as|is|has|can|should|needs|must|was|were|did|does|get|set|make|build|create|find|load|save|read|write|parse|format|render|compute|calculate|count|check|validate|ensure|apply|run|start|stop|open|close|send|receive|fetch|update|delete|remove|add|append|insert|merge|split|join|convert|handle|process|collect|filter|sort|group|map|resolve|register|emit|publish|notify|log|record|track|describe|classify|detect|scan|list|iter|yield|wrap|unwrap|encode|decode|serialize|deserialize|normalize|clean|strip|trim|extract|select|choose|pick|match|compare|sum|summarize|measure|estimate|predict|plan|schedule|dispatch|route|forward|retry|wait|sleep|poll|watch|observe|subscribe|connect|disconnect|bind|attach|detach|mount|install|uninstall|configure|setup|init|initialize|reset|clear|flush|drain|consume|produce|generate|derive|infer|evaluate|execute|invoke|call|request|respond|reply|accept|reject|allow|deny|grant|revoke|lock|unlock|acquire|release|copy|clone|move|rename|replace|patch|transform|translate|reduce|fold|flatten|expand|collapse|hide|show|display|print|draw|paint|emit|raise|throw|catch|guard|skip|keep|drop|take|put|push|pop|peek|enqueue|dequeue|sample|shuffle|hash|sign|verify|encrypt|decrypt|compress|decompress|download|upload|import|export|sync|diff|lint|test|assert|expect|mock|stub|fake|spawn|kill|terminate|cancel|abort|commit|rollback|migrate|seed|index|search|query|lookup|look|reconcile|refresh|rebuild|reload|restore|backup|archive|prune|purge|truncate|pad|align|wrap|tokenize|lex|compile|link|bundle|deploy|release|tag|bump|announce|explain|summarise|report|audit|review|score|rank|grade|weigh|split|partition|chunk|batch|stream|buffer|cache|memoize|throttle|debounce|limit|cap|clamp|bound|round|scale|resize|crop|rotate|flip|walk|visit|traverse|crawl|descend|starts|ends|contains|exists|matches|equals|includes|supports|requires|accepts|allows|belongs|hide|ignore|wrap|enter|exit|leave|mark|flag|toggle|enable|disable|activate|deactivate|prepare|finish|complete|close|await|gather|spread|fan|bucket|tally|join|zip|pair|unpack|pack|lift|lower|raise|promote|demote|sum|total|store|stash|persist|emit|keep|inspect|judge|place|order|invert|locate|name|attempt|fingerprint|assess|examine|analyze|analyse|probe|investigate|determine|decide|assign|label|annotate|associate|relate|nest|quote|escape|unescape|sanitize|redact|mask|reveal|guess|suggest|recommend|warn|alert|fail|succeed|reach|land|post|get|lift|charge|bill|ship|ping|invoice|pay|refund|book|cancel|order|deliver|dispatch|notify|greet|answer|chain|pick|write|send|count|list|extend|define|expose|trace)_'
+    regex: '^(?:test|pytest|to|from|as|is|has|can|should|needs|must|was|were|did|does|get|set|make|build|create|find|load|save|read|write|parse|format|render|compute|calculate|count|check|validate|ensure|apply|run|start|stop|open|close|send|receive|fetch|update|delete|remove|add|append|insert|merge|split|join|convert|handle|process|collect|filter|sort|group|map|resolve|register|emit|publish|notify|log|record|track|describe|classify|detect|scan|list|iter|yield|wrap|unwrap|encode|decode|serialize|deserialize|normalize|clean|strip|trim|extract|select|choose|pick|match|compare|sum|summarize|measure|estimate|predict|plan|schedule|dispatch|route|forward|retry|wait|sleep|poll|watch|observe|subscribe|connect|disconnect|bind|attach|detach|mount|install|uninstall|configure|setup|init|initialize|reset|clear|flush|drain|consume|produce|generate|derive|infer|evaluate|execute|invoke|call|request|respond|reply|accept|reject|allow|deny|grant|revoke|lock|unlock|acquire|release|copy|clone|move|rename|replace|patch|transform|translate|reduce|fold|flatten|expand|collapse|hide|show|display|print|draw|paint|emit|raise|throw|catch|guard|skip|keep|drop|take|put|push|pop|peek|enqueue|dequeue|sample|shuffle|hash|sign|verify|encrypt|decrypt|compress|decompress|download|upload|import|export|sync|diff|lint|test|assert|expect|mock|stub|fake|spawn|kill|terminate|cancel|abort|commit|rollback|migrate|seed|index|search|query|lookup|look|reconcile|refresh|rebuild|reload|restore|backup|archive|prune|purge|truncate|pad|align|wrap|tokenize|lex|compile|link|bundle|deploy|release|tag|bump|announce|explain|summarise|report|audit|review|score|rank|grade|weigh|split|partition|chunk|batch|stream|buffer|cache|memoize|throttle|debounce|limit|cap|clamp|bound|round|scale|resize|crop|rotate|flip|walk|visit|traverse|crawl|descend|starts|ends|contains|exists|matches|equals|includes|supports|requires|accepts|allows|belongs|hide|ignore|wrap|enter|exit|leave|mark|flag|toggle|enable|disable|activate|deactivate|prepare|finish|complete|close|await|gather|spread|fan|bucket|tally|join|zip|pair|unpack|pack|lift|lower|raise|promote|demote|sum|total|store|stash|persist|emit|keep|inspect|judge|place|order|invert|locate|name|attempt|fingerprint|assess|examine|analyze|analyse|probe|investigate|determine|decide|assign|label|annotate|associate|relate|nest|quote|escape|unescape|sanitize|redact|mask|reveal|guess|suggest|recommend|warn|alert|fail|succeed|reach|land|post|get|lift|charge|bill|ship|ping|invoice|pay|refund|book|cancel|order|deliver|dispatch|notify|greet|answer|chain|pick|write|send|count|list|extend|define|expose|trace)_'
 ---
 id: name-too-short
 language: Python

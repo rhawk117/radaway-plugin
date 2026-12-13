@@ -12,7 +12,7 @@ print(sys.argv)
 '''
 
 
-def test_script_metadata_and_directives_are_not_comments() -> None:
+def test_only_a_remark_counts_as_a_comment() -> None:
     assert count_comments(SCRIPT).comments == 1
 
 

@@ -109,20 +109,6 @@ constraints:
     not:
       regex: '^(?:Path|PurePath|PurePosixPath|PureWindowsPath|Decimal|Fraction|Counter|ArgumentParser|ExitStack)$'
 ---
-id: idiom-defensive-none
-language: Python
-severity: info
-message: Explicit None test next to a truthiness test.
-metadata:
-  principle: dry
-note: If None and empty mean the same here, `if value` says it once. Keep `is None` only where a falsy value is legitimate and different.
-rule:
-  any:
-    - pattern: $X is not None and $$$
-    - pattern: $X is None or $$$
-    - pattern: $X is not None and $X.$A
-    - pattern: $X is None or not $$$
----
 id: idiom-stored-bool
 language: Python
 severity: warning

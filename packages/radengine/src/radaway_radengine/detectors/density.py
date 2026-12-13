@@ -3,6 +3,7 @@
 import ast
 import io
 import itertools
+import operator
 import re
 import tokenize
 from collections import Counter
@@ -16,7 +17,7 @@ from radaway_radengine.corpus.scope import CHEAP_BUILTINS, list_calls, read_tail
 from radaway_radengine.detectors.domain import Finding
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
     from radaway_radengine.corpus.domain import Corpus, FunctionInfo, SourceFile
     from radaway_radengine.detectors.domain import Limits
@@ -37,6 +38,8 @@ TERMS = (
 
 
 GUARD_PAIR = 2
+CHECK_COSTLY_FIRST = operator.attrgetter('is_costly_first')
+CHECK_MOVABLE = operator.attrgetter('is_movable')
 INVERTED_PAIR = 1
 DIRECTIVE_PREFIXES = ('#!', '# type:', '# noqa', '# pragma', '# -*-')
 SCRIPT_METADATA = re.compile(r'(?m)^# /// [a-zA-Z0-9-]+$\n(?:^#(?: .*)?$\n)*^# ///$')
@@ -57,16 +60,53 @@ def check_guard(statement: ast.If) -> bool:
     return exits and not statement.orelse
 
 
+def list_read_names(node: ast.AST) -> set[str]:
+    return {name.id for name in ast.walk(node) if isinstance(name, ast.Name)}
+
+
+def check_changing(node: ast.AST) -> bool:
+    if isinstance(node, ast.Name | ast.Attribute | ast.Subscript):
+        return isinstance(node.ctx, ast.Store | ast.Del)
+
+    return isinstance(node, ast.Expr)
+
+
+def list_changed_names(node: ast.AST) -> set[str]:
+    changing = filter(check_changing, ast.walk(node))
+    named = map(list_read_names, changing)
+    return set(itertools.chain.from_iterable(named))
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class GuardPair:
     earlier: ast.If
     later: ast.If
+    between: Sequence[ast.stmt] = ()
 
     @property
-    def is_inverted(self) -> bool:
-        called = tuple(read_tail_name(call.func) for call in list_calls(self.earlier.test))
-        costly = any(name not in CHEAP_BUILTINS for name in called)
-        return costly and not list_calls(self.later.test)
+    def is_costly_first(self) -> bool:
+        called = {read_tail_name(call.func) for call in list_calls(self.earlier.test)}
+        if list_calls(self.later.test):
+            return False
+
+        return bool(called.difference(CHEAP_BUILTINS))
+
+    @property
+    def is_movable(self) -> bool:
+        changed = map(list_changed_names, (self.earlier.test, *self.between))
+        needed = list_read_names(self.later.test)
+        return needed.isdisjoint(itertools.chain.from_iterable(changed))
+
+
+def build_guard_pair(statements: Sequence[ast.stmt], earlier: ast.If, later: ast.If) -> GuardPair:
+    between = (item for item in statements if earlier.lineno < item.lineno < later.lineno)
+    return GuardPair(earlier=earlier, later=later, between=tuple(between))
+
+
+def list_guard_pairs(statements: Sequence[ast.stmt]) -> Iterator[GuardPair]:
+    branches = (statement for statement in statements if isinstance(statement, ast.If))
+    pairs = itertools.combinations(filter(check_guard, branches), GUARD_PAIR)
+    return (build_guard_pair(statements, earlier, later) for earlier, later in pairs)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -80,16 +120,8 @@ class CostlyGuardFirst:
         yield from filter(None, map(self.inspect_function, corpus.code_functions))
 
     def inspect_function(self, function: FunctionInfo) -> Finding | None:
-        guards = tuple(
-            statement
-            for statement in function.statements
-            if isinstance(statement, ast.If) and check_guard(statement)
-        )
-        pairs = tuple(
-            GuardPair(earlier=earlier, later=later)
-            for earlier, later in itertools.combinations(guards, GUARD_PAIR)
-        )
-        inverted = next((pair for pair in pairs if pair.is_inverted), None)
+        costly = filter(CHECK_COSTLY_FIRST, list_guard_pairs(function.statements))
+        inverted = next(filter(CHECK_MOVABLE, costly), None)
         return self.describe_pair(function, inverted) if inverted else None
 
     def describe_pair(self, function: FunctionInfo, pair: GuardPair) -> Finding:

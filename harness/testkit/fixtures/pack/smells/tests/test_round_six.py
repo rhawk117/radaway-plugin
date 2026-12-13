@@ -31,3 +31,7 @@ def test_parametrized(value):
 @pytest.fixture(params=[1, 2])
 def number(request):
     return request.param
+
+
+def test_order_is_saved_and_mailed(order):
+    assert order

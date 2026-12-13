@@ -5,10 +5,10 @@ from typing import TYPE_CHECKING
 import pytest
 from radaway_radengine.detectors.abstraction import LonelyAbstractions
 from radaway_radengine.detectors.domain import Limits
-from radaway_testkit.sources import SourceTree
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from radaway_radengine.detectors.domain import Detector
+    from radaway_testkit.sources import SourceTree
 
 PROTOCOL = """
 from typing import Protocol
@@ -54,15 +54,22 @@ class First:
 
 class TestLonelyAbstractions:
     @pytest.fixture
-    def tree(self, tmp_path: Path) -> SourceTree:
-        return SourceTree(root=tmp_path)
+    def detector(self) -> Detector:
+        return LonelyAbstractions(limits=Limits())
 
-    def count_lonely(self, tree: SourceTree, implementations: str) -> int:
-        corpus = tree.load({'pkg/protocol.py': PROTOCOL, 'pkg/impl.py': implementations})
-        return len(list(LonelyAbstractions(limits=Limits()).find_problems(corpus)))
+    def count_lonely(
+        self, source_tree: SourceTree, detector: Detector, implementations: str
+    ) -> int:
+        corpus = source_tree.load({'pkg/protocol.py': PROTOCOL, 'pkg/impl.py': implementations})
+        found = tuple(detector.find_problems(corpus))
+        return len(found)
 
-    def test_two_implementations_by_field_are_not_lonely(self, tree: SourceTree) -> None:
-        assert self.count_lonely(tree, TWO_BY_FIELD) == 0
+    def test_two_implementations_by_field_are_not_lonely(
+        self, source_tree: SourceTree, detector: Detector
+    ) -> None:
+        assert self.count_lonely(source_tree, detector, TWO_BY_FIELD) == 0
 
-    def test_one_implementation_by_field_is_lonely(self, tree: SourceTree) -> None:
-        assert self.count_lonely(tree, ONE_BY_FIELD) == 1
+    def test_one_implementation_by_field_is_lonely(
+        self, source_tree: SourceTree, detector: Detector
+    ) -> None:
+        assert self.count_lonely(source_tree, detector, ONE_BY_FIELD) == 1

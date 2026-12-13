@@ -42,6 +42,7 @@ from radaway_radengine.detectors.envy import (
 )
 from radaway_radengine.detectors.flexibility import DeadFlexibility
 from radaway_radengine.detectors.imports import ImportCycles
+from radaway_radengine.detectors.nones import DefensiveNones
 from radaway_radengine.detectors.procedures import ScriptFunctions
 from radaway_radengine.detectors.tramps import TrampParameters
 
@@ -82,6 +83,7 @@ DETECTOR_TYPES = (
     UnmutatedLists,
     AccumulatorLocals,
     SpelledEnumValues,
+    DefensiveNones,
 )
 
 

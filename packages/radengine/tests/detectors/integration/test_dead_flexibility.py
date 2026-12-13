@@ -5,10 +5,12 @@ from typing import TYPE_CHECKING
 import pytest
 from radaway_radengine.detectors.domain import Limits
 from radaway_radengine.detectors.flexibility import DeadFlexibility
-from radaway_testkit.sources import SourceTree
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Mapping, Sequence
+
+    from radaway_radengine.detectors.domain import Detector
+    from radaway_testkit.sources import SourceTree
 
 COMMAND = """
 import subprocess
@@ -29,19 +31,25 @@ def start():
 
 class TestDeadFlexibility:
     @pytest.fixture
-    def tree(self, tmp_path: Path) -> SourceTree:
-        return SourceTree(root=tmp_path)
+    def detector(self) -> Detector:
+        return DeadFlexibility(limits=Limits())
 
-    def find_unset(self, tree: SourceTree, files: dict[str, str]) -> list[str]:
-        found = DeadFlexibility(limits=Limits()).find_problems(tree.load(files))
-        return [finding.summary for finding in found]
+    def find_unset(
+        self, source_tree: SourceTree, detector: Detector, files: Mapping[str, str]
+    ) -> Sequence[str]:
+        found = detector.find_problems(source_tree.load(files))
+        return tuple(finding.summary for finding in found)
 
-    def test_a_stdlib_call_of_the_same_name_is_not_a_caller(self, tree: SourceTree) -> None:
-        assert not self.find_unset(tree, {'pkg/command.py': COMMAND})
+    def test_a_stdlib_call_of_the_same_name_is_not_a_caller(
+        self, source_tree: SourceTree, detector: Detector
+    ) -> None:
+        assert not self.find_unset(source_tree, detector, {'pkg/command.py': COMMAND})
 
-    def test_an_option_no_real_caller_sets_is_reported(self, tree: SourceTree) -> None:
+    def test_an_option_no_real_caller_sets_is_reported(
+        self, source_tree: SourceTree, detector: Detector
+    ) -> None:
         files = {'pkg/command.py': COMMAND, 'pkg/start.py': CALLED_WITHOUT_THE_OPTION}
-        [summary] = self.find_unset(tree, files)
+        [summary] = self.find_unset(source_tree, detector, files)
         assert summary == (
             "pkg.command:Command.run: options ['verbose'] are never set by any of 1 callers"
         )

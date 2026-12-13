@@ -71,7 +71,7 @@ metadata:
 note: The set of values is a concept with no name and no type. Name it with a type (Literal alias, enum) or a predicate on the type that owns it.
 rule:
   kind: comparison_operator
-  regex: '\bin\b'
+  any: [{pattern: $VALUE in $VALUES}, {pattern: $VALUE not in $VALUES}]
   has: {nthChild: {position: 1, reverse: true}, any: [{kind: set}, {kind: tuple}, {kind: list}]}
   not:
     inside:
@@ -87,7 +87,7 @@ metadata:
 note: The unnamed set of values is rebuilt and re-tested per item. Name the concept, and usually the loop is a filter on that type.
 rule:
   kind: comparison_operator
-  regex: '\bin\b'
+  any: [{pattern: $VALUE in $VALUES}, {pattern: $VALUE not in $VALUES}]
   has: {nthChild: {position: 1, reverse: true}, any: [{kind: set}, {kind: tuple}, {kind: list}]}
   inside:
     stopBy: {kind: function_definition}
@@ -251,27 +251,20 @@ severity: warning
 message: Calls nested three deep in arguments.
 metadata:
   principle: kiss
-note: The reader evaluates inside out and holds every intermediate in their head. Name the inner results.
+note: The reader evaluates inside out and holds every intermediate in their head. Name the inner results. Hypothesis strategies (`st.lists(st.tuples(...))`) do not count towards the depth, because a composed strategy describes a type and has no steps to name.
+utils:
+  step:
+    kind: call
+    not: {has: {field: function, regex: '^(?:st|strategies)\.'}}
+  step-taking-step:
+    matches: step
+    has: {field: arguments, has: {stopBy: end, matches: step}}
+  three-deep:
+    matches: step
+    has: {field: arguments, has: {stopBy: end, matches: step-taking-step}}
 rule:
-  kind: call
-  has:
-    field: arguments
-    has:
-      stopBy: end
-      kind: call
-      has:
-        field: arguments
-        has: {stopBy: end, kind: call}
-  not:
-    inside:
-      stopBy: end
-      kind: call
-      has:
-        field: arguments
-        has:
-          stopBy: end
-          kind: call
-          has: {field: arguments, has: {stopBy: end, kind: call}}
+  matches: three-deep
+  not: {inside: {stopBy: end, matches: three-deep}}
 ---
 id: flow-literal-in-loop
 language: Python
@@ -279,7 +272,7 @@ severity: warning
 message: Literal inside a loop or comprehension.
 metadata:
   principle: intention-revealing-names
-note: The literal is an unnamed concept rebuilt on every item. Name it once, as a constant or a local before the loop, so the body says what it means. f-string templates are exempt; the literals inside their fields are not.
+note: The literal is an unnamed concept, and inside the body it is rebuilt on every item. Name it once, as a constant or a local before the loop, so the loop says what it means. What the loop iterates over counts too, because it is evaluated only once but is just as unnamed. f-string templates are exempt; the literals inside their fields are not. In a `case` pattern use an enum member, because a bare name there captures the value instead of comparing it.
 rule:
   any: [{kind: string}, {kind: integer}, {kind: float}]
   not:

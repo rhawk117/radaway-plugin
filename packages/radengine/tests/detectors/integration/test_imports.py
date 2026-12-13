@@ -1,16 +1,19 @@
 """Runtime import cycles, and imports deferred into a function to dodge one."""
 
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 import pytest
 from radaway_radengine.detectors.domain import Limits
 from radaway_radengine.detectors.imports import ImportCycles
-from radaway_testkit.sources import SourceTree
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Sequence
 
-PACKAGE = {
+    from radaway_radengine.detectors.domain import Detector
+    from radaway_testkit.sources import SourceTree
+
+PACKAGE = MappingProxyType({
     'pkg/__init__.py': '',
     'pkg/alpha.py': 'import pkg.beta\n',
     'pkg/beta.py': 'from pkg import gamma\n',
@@ -21,20 +24,26 @@ PACKAGE = {
         'from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    import pkg.guarded\n'
     ),
     'pkg/guarded.py': 'import pkg.typed\n',
-}
+})
 CYCLE = 'runtime import cycle: pkg.alpha -> pkg.beta -> pkg.gamma'
 DEFERRED = 'pkg.late imports pkg.delta inside a function: a cycle being dodged?'
 
 
 class TestImportCycles:
     @pytest.fixture
-    def summaries(self, tmp_path: Path) -> tuple[str, ...]:
-        corpus = SourceTree(root=tmp_path).load(PACKAGE)
-        found = ImportCycles(limits=Limits()).find_problems(corpus)
+    def detector(self) -> Detector:
+        return ImportCycles(limits=Limits())
+
+    @pytest.fixture
+    def summaries(self, source_tree: SourceTree, detector: Detector) -> Sequence[str]:
+        found = detector.find_problems(source_tree.load(PACKAGE))
         return tuple(finding.summary for finding in found)
 
-    def test_one_cycle_and_one_deferred_import_are_reported(
-        self, summaries: tuple[str, ...]
-    ) -> None:
-        assert len(summaries) == 2
-        assert set(summaries) == {CYCLE, DEFERRED}
+    def test_the_cycle_is_reported_once(self, summaries: Sequence[str]) -> None:
+        assert summaries.count(CYCLE) == 1
+
+    def test_the_deferred_import_is_reported_once(self, summaries: Sequence[str]) -> None:
+        assert summaries.count(DEFERRED) == 1
+
+    def test_no_other_import_is_reported(self, summaries: Sequence[str]) -> None:
+        assert not set(summaries).difference((CYCLE, DEFERRED))

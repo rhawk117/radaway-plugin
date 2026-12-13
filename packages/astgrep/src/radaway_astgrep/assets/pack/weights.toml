@@ -37,6 +37,7 @@ collection-operator = 3
 unmutated-list = 1
 accumulator-locals = 3
 enum-spelled-values = 1
+defensive-none = 1
 
 # The dose is weight per thousand code lines, divided by [scale] gray, read in grays (Gy).
 # The ceilings are the acute radiation sickness stages for a whole-body dose.
@@ -96,5 +97,6 @@ comment-load = "Comments explain what the code should have said itself, and they
 script-function = "A long function threading single-use locals from step to step is a script, not a design. Give the steps a type that owns them, with named methods."
 collection-operator = "An operator on collections reads as arithmetic unless the reader already knows both types. difference(), union(), intersection() and unpacking say what happens."
 unmutated-list = "A list says it will change. When nothing appends to it, sorts it or returns it, a tuple says it is fixed."
+defensive-none = "The None test sits beside a condition that treats a falsy value the same way, or the declared type has no falsy value. `if value` says it once. Keep `is None` where 0, '' or an empty container is a legitimate value that None is not."
 enum-spelled-values = "Values typed out that enum.auto() would produce are a pattern every new member has to copy by hand, and the one that gets it wrong reads like a deliberate exception."
 accumulator-locals = "Several empty collections filled side by side in one loop are one value with no name. A dataclass with default_factory fields and an add method owns them, and the loop body becomes one call."

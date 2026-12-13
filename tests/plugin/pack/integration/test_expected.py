@@ -1,10 +1,11 @@
 """The fixtures still produce the rule hits, detector counts and fallout recorded beside them."""
 
-import json
 from typing import TYPE_CHECKING
 
+import msgspec
 import pytest
 from radaway_astgrep import RuleScanner
+from radaway_fallout.weighing import FalloutReport
 from radaway_packcheck.fixtures import DETECTORS_FILE, FALLOUT_FILE, RULES_FILE, FixtureSet
 from radaway_testkit.ledger import HAND_WEIGHED
 
@@ -35,6 +36,7 @@ class TestExpectedOutputs:
         assert fixture_set.render_fallout() == recorded, STALE
 
     def test_fallout_matches_the_hand_weighed_ledger(self, fixture_set: FixtureSet) -> None:
-        recorded = json.loads(self.read_recorded(fixture_set, FALLOUT_FILE))
-        weighed = {weight['function']: weight['weight'] for weight in recorded['weights']}
+        recorded = self.read_recorded(fixture_set, FALLOUT_FILE)
+        report = msgspec.json.decode(recorded, type=FalloutReport)
+        weighed = {weight.function: weight.weight for weight in report.weights}
         assert weighed == HAND_WEIGHED

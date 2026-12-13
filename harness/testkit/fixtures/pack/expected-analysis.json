@@ -6,6 +6,7 @@
  "costly-guard-first": 1,
  "data-clumps": 1,
  "dead-flexibility": 2,
+ "defensive-none": 1,
  "dense-line": 5,
  "enum-spelled-values": 1,
  "feature-envy": 1,

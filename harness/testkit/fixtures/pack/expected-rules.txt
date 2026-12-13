@@ -40,9 +40,6 @@ flow-literal-in-loop smells/tests/test_round_six.py:15
 flow-literal-in-loop smells/tests/test_round_six.py:19
 flow-literal-in-loop smells/tests/test_round_six.py:19
 flow-literal-membership smells/catalog_bad.py:36
-flow-literal-membership smells/tests/test_round_six.py:11
-flow-literal-membership smells/tests/test_round_six.py:19
-flow-literal-membership smells/tests/test_round_six.py:7
 flow-literal-membership-in-loop smells/catalog_bad.py:34
 flow-log-and-raise smells/flow_extra.py:26
 flow-lookup-exception relational/shop/billing.py:39
@@ -67,7 +64,6 @@ idiom-argv-slice smells/round_three.py:74
 idiom-config-template smells/ryan_examples.py:17
 idiom-count-with-ones smells/round_four.py:50
 idiom-count-with-ones smells/round_three.py:36
-idiom-defensive-none smells/ryan_examples.py:123
 idiom-dunder-not-tuple smells/round_four.py:11
 idiom-dunder-not-tuple smells/round_four.py:15
 idiom-empty-keyword-arguments smells/round_five.py:34
@@ -124,6 +120,7 @@ idiom-truthy-then-index smells/round_five.py:55
 idiom-unpack-concat smells/ryan_examples.py:148
 name-conjunction smells/catalog_bad.py:11
 name-conjunction smells/catalog_bad.py:15
+name-conjunction smells/tests/test_round_six.py:36
 name-missing-verb relational/shop/billing.py:79
 name-missing-verb relational/shop/shipping.py:21
 name-missing-verb smells/catalog_bad.py:116

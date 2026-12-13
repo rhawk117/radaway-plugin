@@ -5,12 +5,10 @@ from typing import TYPE_CHECKING
 import pytest
 from radaway_radengine.detectors.domain import Limits
 from radaway_radengine.detectors.enums import SpelledEnumValues
-from radaway_testkit.sources import SourceTree
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
-    from radaway_radengine.detectors.domain import Finding
+    from radaway_radengine.detectors.domain import Detector, Finding
+    from radaway_testkit.sources import SourceTree
 
 ENUMS = """
 import enum
@@ -62,9 +60,13 @@ def read_class_name(finding: Finding) -> str:
 
 class TestSpelledEnumValues:
     @pytest.fixture
-    def summaries(self, tmp_path: Path) -> set[str]:
-        corpus = SourceTree(root=tmp_path).load({'pkg/code.py': ENUMS})
-        found = SpelledEnumValues(limits=Limits()).find_problems(corpus)
+    def detector(self) -> Detector:
+        return SpelledEnumValues(limits=Limits())
+
+    @pytest.fixture
+    def summaries(self, source_tree: SourceTree, detector: Detector) -> set[str]:
+        corpus = source_tree.load({'pkg/code.py': ENUMS})
+        found = detector.find_problems(corpus)
         return set(map(read_class_name, found))
 
     def test_values_auto_would_produce_are_reported(self, summaries: set[str]) -> None:

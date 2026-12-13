@@ -26,8 +26,8 @@ class TestRulePack:
 
     @pytest.fixture
     def smell_hits(self, scanner: RuleScanner, pack_paths: PackPaths) -> Sequence[RuleHit]:
-        targets = [pack_paths.locate_fixture('smells'), pack_paths.locate_fixture('relational')]
-        return scanner.scan(targets)
+        targets = map(pack_paths.locate_fixture, ('smells', 'relational'))
+        return scanner.scan(tuple(targets))
 
     def test_every_rule_has_a_known_severity(self, pack: RulePack) -> None:
         assert {rule.severity for rule in pack.load_rules()} <= SEVERITIES
@@ -48,5 +48,5 @@ class TestRulePack:
         assert declared == fired
 
     def test_clean_fixtures_stay_clean(self, scanner: RuleScanner, pack_paths: PackPaths) -> None:
-        hits = scanner.scan([pack_paths.locate_fixture('clean')])
+        hits = scanner.scan((pack_paths.locate_fixture('clean'),))
         assert not {f'{hit.rule_id} {hit.file}:{hit.line}' for hit in hits}
