@@ -1,0 +1,205 @@
+"""A formula's verdict follows the decision rule of the package README, margin by margin."""
+
+from typing import TYPE_CHECKING
+
+from hypothesis import example, given
+from hypothesis import strategies as st
+from radaway_placement.decision import FormulaEvidence, PackageEvidence
+from radaway_placement.scores import Combined
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from radaway_placement.scores import Score
+
+SCORE = st.none() | st.floats(min_value=-1, max_value=1)
+SUPPORTING_FILES = 40
+ENOUGH_FILES = 30
+PASSING = 3
+ALL = 4
+NARROW = Combined(average=0.0, low=-0.01, high=0.01)
+
+
+def build_package(
+    *,
+    formula_fixes: Score = 0.5,
+    pack_fixes: Score = 0.1,
+    formula_churn: Score = 0.4,
+    pack_churn: Score = 0.2,
+    fixed_files: int = SUPPORTING_FILES,
+) -> PackageEvidence:
+    return PackageEvidence(
+        formula_fixes=formula_fixes,
+        pack_fixes=pack_fixes,
+        formula_churn=formula_churn,
+        pack_churn=pack_churn,
+        fixed_files=fixed_files,
+    )
+
+
+def build_trailing_package(fixed_files: int = SUPPORTING_FILES) -> PackageEvidence:
+    return build_package(formula_fixes=0.3, pack_fixes=0.3, fixed_files=fixed_files)
+
+
+SUPPORTING = build_package()
+TRAILING = build_trailing_package()
+
+
+def build_formula(
+    packages: Sequence[PackageEvidence],
+    combined: Combined | None = NARROW,
+    combined_lead: Combined | None = NARROW,
+) -> FormulaEvidence:
+    return FormulaEvidence(packages=packages, combined=combined, combined_lead=combined_lead)
+
+
+def build_range(*, high: float) -> Combined:
+    return Combined(average=high, low=high, high=high)
+
+
+def expect_support(package: PackageEvidence) -> bool:
+    formula_fixes, pack_fixes = package.formula_fixes, package.pack_fixes
+    formula_churn, pack_churn = package.formula_churn, package.pack_churn
+    if formula_fixes is None or pack_fixes is None:
+        return False
+
+    if formula_churn is None or pack_churn is None:
+        return False
+
+    margins = formula_fixes >= 0.10 and formula_fixes - pack_fixes >= 0.05
+    return margins and formula_churn > pack_churn
+
+
+class TestPackageEvidence:
+    @given(
+        formula_fixes=SCORE,
+        pack_fixes=SCORE,
+        formula_churn=SCORE,
+        pack_churn=SCORE,
+    )
+    @example(formula_fixes=0.10, pack_fixes=0.05, formula_churn=0.2, pack_churn=0.1)
+    @example(formula_fixes=0.10, pack_fixes=0.05, formula_churn=0.2, pack_churn=0.2)
+    @example(formula_fixes=0.5, pack_fixes=0.1, formula_churn=None, pack_churn=0.1)
+    def test_support_follows_the_rule(
+        self,
+        *,
+        formula_fixes: Score,
+        pack_fixes: Score,
+        formula_churn: Score,
+        pack_churn: Score,
+    ) -> None:
+        package = build_package(
+            formula_fixes=formula_fixes,
+            pack_fixes=pack_fixes,
+            formula_churn=formula_churn,
+            pack_churn=pack_churn,
+        )
+        assert package.supports_formula == expect_support(package)
+
+    def test_exactly_the_margins_support(self) -> None:
+        assert build_package(formula_fixes=0.10, pack_fixes=0.05).supports_formula
+
+    def test_a_score_just_under_its_margin_does_not_support(self) -> None:
+        assert not build_package(formula_fixes=0.0999, pack_fixes=0.0).supports_formula
+
+    def test_a_lead_just_under_its_margin_does_not_support(self) -> None:
+        assert not build_package(formula_fixes=0.5, pack_fixes=0.4501).supports_formula
+
+    def test_equal_churn_scores_do_not_support(self) -> None:
+        assert not build_package(formula_churn=0.3, pack_churn=0.3).supports_formula
+
+    def test_trailing_on_churn_does_not_support(self) -> None:
+        assert not build_package(formula_churn=0.1, pack_churn=0.3).supports_formula
+
+    def test_a_missing_score_means_no_lead(self) -> None:
+        assert build_package(pack_fixes=None).lead is None
+
+    def test_the_lead_is_the_formula_score_minus_the_pack_score(self) -> None:
+        assert build_package(formula_fixes=0.5, pack_fixes=0.25).lead == 0.25
+
+    def test_exactly_thirty_fixed_files_are_enough(self) -> None:
+        assert build_package(fixed_files=ENOUGH_FILES).has_enough_fixed_files
+
+    def test_one_fewer_than_thirty_fixed_files_are_not_enough(self) -> None:
+        assert not build_package(fixed_files=ENOUGH_FILES - 1).has_enough_fixed_files
+
+
+class TestFormulaPasses:
+    @given(supporting=st.integers(min_value=0, max_value=4))
+    @example(supporting=3)
+    @example(supporting=2)
+    def test_three_supporting_packages_pass(self, supporting: int) -> None:
+        packages = (*(SUPPORTING,) * supporting, *(TRAILING,) * (ALL - supporting))
+        verdict = build_formula(packages).verdict
+        assert (verdict == 'passes') == (supporting >= 3)
+
+    def test_exactly_three_of_four_pass(self) -> None:
+        packages = (SUPPORTING,) * PASSING + (TRAILING,)
+        assert build_formula(packages).verdict == 'passes'
+
+    def test_a_pass_stays_a_pass_when_few_files_were_fixed(self) -> None:
+        few = build_package(fixed_files=1)
+        assert build_formula((few,) * PASSING + (build_trailing_package(1),)).verdict == 'passes'
+
+    def test_a_pass_stays_a_pass_when_the_range_reaches_the_margins(self) -> None:
+        reaching = build_range(high=0.5)
+        assert build_formula((SUPPORTING,) * PASSING, reaching, reaching).verdict == 'passes'
+
+    def test_two_supporting_packages_do_not_pass(self) -> None:
+        packages = (SUPPORTING,) * 2 + (TRAILING,) * 2
+        assert build_formula(packages).verdict == 'fails'
+
+    def test_a_package_that_trails_on_churn_is_not_support(self) -> None:
+        churn_trailing = build_package(formula_churn=0.1, pack_churn=0.3)
+        packages = (SUPPORTING,) * 2 + (churn_trailing,) * 2
+        assert build_formula(packages).supporting_packages == 2
+
+    def test_three_packages_that_meet_the_margins_but_trail_on_churn_fail(self) -> None:
+        churn_trailing = build_package(formula_churn=0.1, pack_churn=0.3)
+        assert build_formula((churn_trailing,) * ALL).verdict == 'fails'
+
+
+class TestFormulaFixedFiles:
+    def test_exactly_three_packages_with_thirty_files_can_fail(self) -> None:
+        few = build_trailing_package(ENOUGH_FILES - 1)
+        packages = (TRAILING,) * PASSING + (few,)
+        assert build_formula(packages).verdict == 'fails'
+
+    def test_two_packages_with_thirty_files_cannot_be_told(self) -> None:
+        few = build_trailing_package(ENOUGH_FILES - 1)
+        packages = (TRAILING,) * 2 + (few,) * 2
+        assert build_formula(packages).verdict == 'cannot be told'
+
+    def test_exactly_thirty_fixed_files_count_toward_the_three_packages(self) -> None:
+        edge = build_trailing_package(ENOUGH_FILES)
+        packages = (TRAILING,) * 2 + (edge, build_trailing_package(1))
+        assert build_formula(packages).verdict == 'fails'
+
+
+class TestFormulaRange:
+    def test_a_range_high_at_both_margins_cannot_be_told(self) -> None:
+        packages = (TRAILING,) * ALL
+        formula = build_formula(packages, build_range(high=0.1), build_range(high=0.05))
+        assert formula.verdict == 'cannot be told'
+
+    def test_a_range_under_the_score_margin_fails(self) -> None:
+        packages = (TRAILING,) * ALL
+        formula = build_formula(packages, build_range(high=0.0999), build_range(high=0.5))
+        assert formula.verdict == 'fails'
+
+    def test_a_range_under_the_lead_margin_fails(self) -> None:
+        packages = (TRAILING,) * ALL
+        formula = build_formula(packages, build_range(high=0.5), build_range(high=0.0499))
+        assert formula.verdict == 'fails'
+
+    def test_no_combined_range_cannot_be_told(self) -> None:
+        packages = (TRAILING,) * ALL
+        assert build_formula(packages, None, None).verdict == 'cannot be told'
+
+    def test_no_combined_score_range_cannot_be_told_when_the_lead_reaches(self) -> None:
+        packages = (TRAILING,) * ALL
+        assert build_formula(packages, None, build_range(high=0.05)).verdict == 'cannot be told'
+
+    def test_no_combined_score_range_fails_when_the_lead_range_is_under(self) -> None:
+        packages = (TRAILING,) * ALL
+        assert build_formula(packages, None, build_range(high=0.0499)).verdict == 'fails'
