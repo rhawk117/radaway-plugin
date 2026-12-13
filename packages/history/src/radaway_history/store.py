@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pygit2
 from pygit2 import GitError
-from pygit2.enums import DeltaStatus
+from pygit2.enums import DeltaStatus, SortMode
 from radaway_core.grouping import group_by
 
 from radaway_history.domain import Commit, History, ReadOptions, Rename
@@ -53,10 +53,17 @@ def compare_with_parent(commit: pygit2.Commit) -> pygit2.Diff:
     return commit.tree.diff_to_tree(*before, swap=True)
 
 
-def read_rename(delta: pygit2.DiffDelta) -> Rename:
+def list_file_changes(diff: pygit2.Diff) -> Iterable[FileChange]:
+    return (
+        FileChange(diff=diff, position=position, delta=delta)
+        for position, delta in enumerate(diff.deltas)
+    )
+
+
+def read_rename(change: FileChange) -> Rename:
+    delta = change.delta
     old = delta.old_file.raw_path.decode('utf-8', errors='replace')
-    new = delta.new_file.raw_path.decode('utf-8', errors='replace')
-    return Rename(old=old, new=new)
+    return Rename(old=old, new=change.name, lines=change.lines)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -76,8 +83,12 @@ class CommitDiff:
     def find_renames(self) -> Iterable[Rename]:
         diff = compare_with_parent(self.commit)
         diff.find_similar()
-        deltas = (delta for delta in diff.deltas if delta.status == DeltaStatus.RENAMED)
-        return map(read_rename, deltas)
+        renamed = (
+            change
+            for change in list_file_changes(diff)
+            if change.delta.status == DeltaStatus.RENAMED
+        )
+        return map(read_rename, renamed)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -93,11 +104,7 @@ class HistoryReader:
         return not self.suffixes or name.endswith(self.suffixes)
 
     def list_changes(self, diff: pygit2.Diff) -> Iterable[FileChange]:
-        changes = (
-            FileChange(diff=diff, position=position, delta=delta)
-            for position, delta in enumerate(diff.deltas)
-        )
-        return filter(self.check_tracked, changes)
+        return filter(self.check_tracked, list_file_changes(diff))
 
     def list_renames(self, found: CommitDiff) -> Sequence[Rename]:
         if not self.options.follow_renames:
@@ -125,6 +132,7 @@ class HistoryReader:
 
         walker = git.walk(pygit2.Oid(hex=self.options.span.tip))
         walker.hide(pygit2.Oid(hex=self.options.span.base))
+        walker.sort(SortMode.TOPOLOGICAL)
         return walker
 
     def walk_diffs(self, git: pygit2.Repository, commits: int) -> Iterable[CommitDiff]:

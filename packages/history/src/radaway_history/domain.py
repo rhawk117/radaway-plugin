@@ -43,6 +43,7 @@ class RankingOptions:
 class Rename:
     old: str
     new: str
+    lines: int = 0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

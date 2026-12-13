@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from radaway_testkit.repositories import ScratchRepository
 
 COMMITS = 50
+EDITED_LINES = 2
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -87,6 +88,12 @@ def read_head(repository: ScratchRepository) -> str:
     return repository.runner.run('git', 'rev-parse', 'HEAD').out.strip()
 
 
+def read_newest_rename(reader: HistoryReader) -> Rename:
+    newest, _ = reader.read_history(COMMITS).commits
+    [rename] = newest.renames
+    return rename
+
+
 class TestSubjects:
     @pytest.fixture
     def history(self, scratch_repository: ScratchRepository) -> History:
@@ -120,6 +127,10 @@ class TestRenames:
         newest, _ = reader.read_history(COMMITS).commits
         assert set(newest.renames) == {Rename(old=self.original, new=self.renamed)}
 
+    def test_a_pure_rename_counts_no_lines(self, repository: Path) -> None:
+        reader = create_history_reader(repository, PYTHON_ONLY, ReadOptions(follow_renames=True))
+        assert read_newest_rename(reader).lines == 0
+
     def test_files_keep_both_names_whether_or_not_renames_are_followed(
         self, repository: Path
     ) -> None:
@@ -134,6 +145,24 @@ class TestRenames:
     def test_renames_are_not_detected_by_default(self, repository: Path) -> None:
         newest, _ = create_history_reader(repository, PYTHON_ONLY).read_history(COMMITS).commits
         assert not newest.renames
+
+
+class TestRenameWithEdits:
+    original = 'old.py'
+    renamed = 'new.py'
+
+    @pytest.fixture
+    def repository(self, scratch_repository: ScratchRepository) -> Path:
+        body = 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n'
+        scratch_repository.create({self.original: body})
+        scratch_repository.write_files({self.renamed: body.replace('eight', 'ate')})
+        scratch_repository.runner.run('git', 'rm', '-q', self.original)
+        scratch_repository.commit_all()
+        return scratch_repository.root
+
+    def test_a_rename_counts_the_lines_the_edit_changed(self, repository: Path) -> None:
+        reader = create_history_reader(repository, PYTHON_ONLY, ReadOptions(follow_renames=True))
+        assert read_newest_rename(reader).lines == EDITED_LINES
 
 
 class TestRange:
@@ -155,6 +184,15 @@ class TestRange:
         reader = create_history_reader(scratch_repository.root, (), ReadOptions(span=span))
         read = reader.read_history(COMMITS).commits
         assert {commit.files for commit in read} == {('d.py',), ('c.py',)}
+
+    def test_a_commit_comes_before_its_parent(
+        self, scratch_repository: ScratchRepository, commit_ids: CommitIds
+    ) -> None:
+        span = CommitRange(base=commit_ids.second, tip=commit_ids.fourth)
+        reader = create_history_reader(scratch_repository.root, (), ReadOptions(span=span))
+        newest, oldest = reader.read_history(COMMITS).commits
+        assert set(newest.files) == {'d.py'}
+        assert set(oldest.files) == {'c.py'}
 
 
 class TestMergedHistory:
