@@ -107,15 +107,20 @@ def read_dispatch(payload: object) -> Dispatch:
     )
 
 
-def main() -> int:
+def answer_dispatch(text: str) -> str:
     try:
-        payload = json.loads(sys.stdin.read())
+        payload = json.loads(text)
     except json.JSONDecodeError:
-        return 0
+        return ''
 
     policy = RosterPolicy(dispatch=read_dispatch(payload))
-    if refusal := policy.get_dispatch_problem():
-        print(refusal.describe_denial())
+    refusal = policy.get_dispatch_problem()
+    return refusal.describe_denial() if refusal else ''
+
+
+def main() -> int:
+    if answer := answer_dispatch(sys.stdin.read()):
+        print(answer)
 
     return 0
 

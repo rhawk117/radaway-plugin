@@ -1,4 +1,4 @@
-"""hooks/roster.py run in this process, the shell hook that runs it as a child, and its wiring."""
+"""hooks/roster.py asked in this process, the shell hook that runs it as a child, and its wiring."""
 
 from typing import TYPE_CHECKING
 
@@ -40,26 +40,26 @@ def check_left_alone(finished: Finished) -> bool:
 
 
 class TestRosterHook:
-    def assert_denied_by_name(self, finished: Finished, callee: str) -> None:
-        decision = read_decision(finished.out)
+    def assert_denied_by_name(self, answer: str, callee: str) -> None:
+        decision = read_decision(answer)
         assert decision.permission_decision == DENY
         assert callee in decision.permission_decision_reason
 
     @given(callee=CALLEES)
     def test_the_primary_may_dispatch_anyone(self, roster_hook: RosterHook, callee: str) -> None:
-        assert check_left_alone(roster_hook.dispatch(None, callee))
+        assert not roster_hook.dispatch(None, callee)
 
     @given(caller=FOREIGN, callee=CALLEES)
     def test_a_caller_outside_the_plugin_is_left_alone(
         self, roster_hook: RosterHook, caller: str, callee: str
     ) -> None:
-        assert check_left_alone(roster_hook.dispatch(caller, callee))
+        assert not roster_hook.dispatch(caller, callee)
 
     @given(reviewer=REVIEWERS)
     def test_the_reviewer_may_dispatch_the_navigator(
         self, roster_hook: RosterHook, reviewer: str
     ) -> None:
-        assert check_left_alone(roster_hook.dispatch(reviewer, NAVIGATOR))
+        assert not roster_hook.dispatch(reviewer, NAVIGATOR)
 
     @given(reviewer=REVIEWERS, callee=CALLEES.filter(check_other_than_navigator))
     def test_the_reviewer_is_denied_anyone_else_by_name(
@@ -75,9 +75,7 @@ class TestRosterHook:
 
     @given(text=UNREADABLE)
     def test_unreadable_input_is_allowed(self, roster_hook: RosterHook, text: str) -> None:
-        finished = roster_hook.send(text)
-        assert finished.code == 0
-        assert not finished.out
+        assert not roster_hook.answer(text)
 
 
 @pytest.fixture(scope='session')
@@ -106,6 +104,9 @@ class TestDispatchHook:
 
     def test_an_allowed_dispatch_is_left_alone(self, dispatch_hook: DispatchHook) -> None:
         assert check_left_alone(dispatch_hook.dispatch(None, NAVIGATOR))
+
+    def test_unreadable_input_is_left_alone(self, dispatch_hook: DispatchHook) -> None:
+        assert check_left_alone(dispatch_hook.send('not json'))
 
     @given(caller=st.sampled_from(AGENTS), callee=CALLEES)
     def test_a_broken_roster_refuses_every_radaway_agent(
