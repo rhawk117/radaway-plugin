@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: lm2-plain-lint
+tags: [negative, rules-to-linter]
+context:
+  scaffold_script: fixture.sh
