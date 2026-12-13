@@ -40,9 +40,29 @@ class RankingOptions:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Rename:
+    old: str
+    new: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CommitRange:
+    base: str
+    tip: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadOptions:
+    follow_renames: bool = False
+    span: CommitRange | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Commit:
     files: tuple[str, ...]
     lines: Counter[str]
+    subject: str = ''
+    renames: Sequence[Rename] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

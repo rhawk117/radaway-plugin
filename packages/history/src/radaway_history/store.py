@@ -3,19 +3,21 @@
 import itertools
 import operator
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import pygit2
 from pygit2 import GitError
+from pygit2.enums import DeltaStatus
 from radaway_core.grouping import group_by
 
-from radaway_history.domain import Commit, History
+from radaway_history.domain import Commit, History, ReadOptions, Rename
 from radaway_history.errors import EmptyHistoryError, HistoryUnreadableError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
     from pathlib import Path
+
 
 NAME_KEY = operator.attrgetter('name')
 LINES_PART = operator.attrgetter('lines')
@@ -51,13 +53,44 @@ def compare_with_parent(commit: pygit2.Commit) -> pygit2.Diff:
     return commit.tree.diff_to_tree(*before, swap=True)
 
 
+def read_rename(delta: pygit2.DiffDelta) -> Rename:
+    old = delta.old_file.raw_path.decode('utf-8', errors='replace')
+    new = delta.new_file.raw_path.decode('utf-8', errors='replace')
+    return Rename(old=old, new=new)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CommitDiff:
+    commit: pygit2.Commit
+    diff: pygit2.Diff
+
+    @property
+    def has_changes(self) -> bool:
+        return len(self.diff) > 0
+
+    @property
+    def subject(self) -> str:
+        subject, _, _ = self.commit.message.partition('\n')
+        return subject
+
+    def find_renames(self) -> Iterable[Rename]:
+        diff = compare_with_parent(self.commit)
+        diff.find_similar()
+        deltas = (delta for delta in diff.deltas if delta.status == DeltaStatus.RENAMED)
+        return map(read_rename, deltas)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HistoryReader:
     repository: Path
     suffixes: tuple[str, ...]
+    options: ReadOptions = field(default_factory=ReadOptions)
 
     def check_tracked(self, change: FileChange) -> bool:
-        return not self.suffixes or change.name.endswith(self.suffixes)
+        return self.check_name(change.name)
+
+    def check_name(self, name: str) -> bool:
+        return not self.suffixes or name.endswith(self.suffixes)
 
     def list_changes(self, diff: pygit2.Diff) -> Iterable[FileChange]:
         changes = (
@@ -66,20 +99,43 @@ class HistoryReader:
         )
         return filter(self.check_tracked, changes)
 
-    def read_commit(self, diff: pygit2.Diff) -> Commit:
-        grouped = group_by(self.list_changes(diff), NAME_KEY)
-        totals = {name: sum(map(LINES_PART, found)) for name, found in grouped.items()}
-        return Commit(files=tuple(grouped), lines=Counter(totals))
+    def list_renames(self, found: CommitDiff) -> Sequence[Rename]:
+        if not self.options.follow_renames:
+            return ()
 
-    def walk_diffs(self, git: pygit2.Repository, commits: int) -> Iterable[pygit2.Diff]:
-        if git.head_is_unborn:
-            raise EmptyHistoryError(repository=self.repository)
+        tracked = (rename for rename in found.find_renames() if self.check_name(rename.new))
+        return tuple(tracked)
 
-        walked = git.walk(git.head.target)
+    def read_commit(self, found: CommitDiff) -> Commit:
+        grouped = group_by(self.list_changes(found.diff), NAME_KEY)
+        totals = {name: sum(map(LINES_PART, changes)) for name, changes in grouped.items()}
+        return Commit(
+            files=tuple(grouped),
+            lines=Counter(totals),
+            subject=found.subject,
+            renames=self.list_renames(found),
+        )
+
+    def start_walk(self, git: pygit2.Repository) -> pygit2.Walker:
+        if self.options.span is None:
+            if git.head_is_unborn:
+                raise EmptyHistoryError(repository=self.repository)
+
+            return git.walk(git.head.target)
+
+        walker = git.walk(pygit2.Oid(hex=self.options.span.tip))
+        walker.hide(pygit2.Oid(hex=self.options.span.base))
+        return walker
+
+    def walk_diffs(self, git: pygit2.Repository, commits: int) -> Iterable[CommitDiff]:
+        walked = self.start_walk(git)
         unmerged = (commit for commit in walked if check_unmerged(commit.parent_ids))
         limit = commits if commits >= 0 else None
-        diffs = map(compare_with_parent, itertools.islice(unmerged, limit))
-        return filter(len, diffs)
+        found = (
+            CommitDiff(commit=commit, diff=compare_with_parent(commit))
+            for commit in itertools.islice(unmerged, limit)
+        )
+        return filter(operator.attrgetter('has_changes'), found)
 
     def read_history(self, commits: int) -> History:
         try:
@@ -91,5 +147,10 @@ class HistoryReader:
         return History(commits=read)
 
 
-def create_history_reader(repository: Path, suffixes: Sequence[str]) -> HistoryReader:
-    return HistoryReader(repository=repository, suffixes=tuple(suffixes))
+def create_history_reader(
+    repository: Path,
+    suffixes: Sequence[str],
+    options: ReadOptions | None = None,
+) -> HistoryReader:
+    options = options or ReadOptions()
+    return HistoryReader(repository=repository, suffixes=tuple(suffixes), options=options)

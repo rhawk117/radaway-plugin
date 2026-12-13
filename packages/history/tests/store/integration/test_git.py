@@ -1,9 +1,10 @@
 """History read from a real git repository, and the refusals where there is none to read."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
-from radaway_history.domain import RankingOptions
+from radaway_history.domain import CommitRange, RankingOptions, ReadOptions, Rename
 from radaway_history.errors import EmptyHistoryError, HistoryUnreadableError
 from radaway_history.store import create_history_reader
 from radaway_testkit.repositories import IDENTITY
@@ -16,6 +17,14 @@ if TYPE_CHECKING:
     from radaway_testkit.repositories import ScratchRepository
 
 COMMITS = 50
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CommitIds:
+    second: str
+    fourth: str
+
+
 PYTHON_ONLY = ('.py',)
 
 
@@ -72,6 +81,80 @@ class TestCommits:
     def test_the_limit_keeps_the_newest_commits(self, every_file: HistoryReader) -> None:
         [newest] = every_file.read_history(1).commits
         assert set(newest.files) == {'README.md'}
+
+
+def read_head(repository: ScratchRepository) -> str:
+    return repository.runner.run('git', 'rev-parse', 'HEAD').out.strip()
+
+
+class TestSubjects:
+    @pytest.fixture
+    def history(self, scratch_repository: ScratchRepository) -> History:
+        scratch_repository.create({'a.py': 'one\n'})
+        scratch_repository.write_files({'a.py': 'one\ntwo\n'})
+        scratch_repository.runner.run('git', 'add', '-A')
+        scratch_repository.runner.run('git', *IDENTITY, 'commit', '-qm', 'second', '-m', 'body')
+        return create_history_reader(scratch_repository.root, ()).read_history(COMMITS)
+
+    def test_each_commit_gives_its_subject_line(self, history: History) -> None:
+        newest, first = history.commits
+        assert newest.subject == 'second'
+        assert first.subject == 'base'
+
+
+class TestRenames:
+    original = 'old/name.py'
+    renamed = 'new/name.py'
+    body = 'one\ntwo\nthree\nfour\nfive\nsix\n'
+
+    @pytest.fixture
+    def repository(self, scratch_repository: ScratchRepository) -> Path:
+        scratch_repository.create({self.original: self.body})
+        scratch_repository.write_files({self.renamed: self.body})
+        scratch_repository.runner.run('git', 'rm', '-q', self.original)
+        scratch_repository.commit_all()
+        return scratch_repository.root
+
+    def test_a_followed_rename_reports_both_names(self, repository: Path) -> None:
+        reader = create_history_reader(repository, PYTHON_ONLY, ReadOptions(follow_renames=True))
+        newest, _ = reader.read_history(COMMITS).commits
+        assert set(newest.renames) == {Rename(old=self.original, new=self.renamed)}
+
+    def test_files_keep_both_names_whether_or_not_renames_are_followed(
+        self, repository: Path
+    ) -> None:
+        followed = create_history_reader(repository, PYTHON_ONLY, ReadOptions(follow_renames=True))
+        plain = create_history_reader(repository, PYTHON_ONLY)
+        followed_newest, _ = followed.read_history(COMMITS).commits
+        plain_newest, _ = plain.read_history(COMMITS).commits
+        assert set(plain_newest.files) == {self.original, self.renamed}
+        assert set(followed_newest.files) == set(plain_newest.files)
+        assert followed_newest.lines == plain_newest.lines
+
+    def test_renames_are_not_detected_by_default(self, repository: Path) -> None:
+        newest, _ = create_history_reader(repository, PYTHON_ONLY).read_history(COMMITS).commits
+        assert not newest.renames
+
+
+class TestRange:
+    @pytest.fixture
+    def commit_ids(self, scratch_repository: ScratchRepository) -> CommitIds:
+        first = read_head(scratch_repository.create({'a.py': 'one\n'}))
+        scratch_repository.commit_files({'b.py': 'one\n'})
+        second = read_head(scratch_repository)
+        scratch_repository.commit_files({'c.py': 'one\n'})
+        scratch_repository.commit_files({'d.py': 'one\n'})
+        fourth = read_head(scratch_repository)
+        scratch_repository.runner.run('git', 'checkout', '-q', first)
+        return CommitIds(second=second, fourth=fourth)
+
+    def test_only_commits_between_the_ends_are_read(
+        self, scratch_repository: ScratchRepository, commit_ids: CommitIds
+    ) -> None:
+        span = CommitRange(base=commit_ids.second, tip=commit_ids.fourth)
+        reader = create_history_reader(scratch_repository.root, (), ReadOptions(span=span))
+        read = reader.read_history(COMMITS).commits
+        assert {commit.files for commit in read} == {('d.py',), ('c.py',)}
 
 
 class TestMergedHistory:
