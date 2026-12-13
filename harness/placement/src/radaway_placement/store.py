@@ -26,12 +26,30 @@ class Snapshot:
     package: StudyPackage
     commit: str
 
-    def find_folder(self, git: pygit2.Repository) -> pygit2.Tree:
+    @contextmanager
+    def translate_failures(self) -> Generator[None]:
+        try:
+            yield
+        except (GitError, KeyError) as error:
+            raise CloneUnreadableError(
+                package=self.package.name, clone=self.clone, detail=str(error)
+            ) from error
+
+    def find_commit(self, git: pygit2.Repository) -> pygit2.Commit:
         found = git.get(pygit2.Oid(hex=self.commit))
         if not isinstance(found, pygit2.Commit):
             raise CloneLacksCommitError(package=self.package.name, commit=self.commit)
 
-        return found.tree[str(self.package.folder)]
+        return found
+
+    def find_folder(self, git: pygit2.Repository) -> pygit2.Tree | pygit2.Blob:
+        return self.find_commit(git).tree[str(self.package.folder)]
+
+    def list_paths(self) -> frozenset[str]:
+        git = pygit2.Repository(self.clone)
+        index = pygit2.Index()
+        index.read_tree(self.find_commit(git).tree)
+        return frozenset(entry.path for entry in index)
 
     def write(self, destination: Path) -> None:
         git = pygit2.Repository(self.clone)
@@ -48,11 +66,13 @@ def unpack_package(clones: Path, package: StudyPackage, commit: str) -> Generato
     snapshot = Snapshot(clone=clones.joinpath(package.name), package=package, commit=commit)
     with tempfile.TemporaryDirectory(prefix='radaway-placement-') as folder:
         unpacked = Path(folder).joinpath(package.folder.name)
-        try:
+        with snapshot.translate_failures():
             snapshot.write(unpacked)
-        except (GitError, KeyError) as error:
-            raise CloneUnreadableError(
-                package=package.name, clone=snapshot.clone, detail=str(error)
-            ) from error
 
         yield unpacked
+
+
+def list_repository_files(clones: Path, package: StudyPackage, commit: str) -> frozenset[str]:
+    snapshot = Snapshot(clone=clones.joinpath(package.name), package=package, commit=commit)
+    with snapshot.translate_failures():
+        return snapshot.list_paths()

@@ -1,0 +1,142 @@
+"""Each non-test file of a package gets one row, and a file the parser cannot read is named."""
+
+import itertools
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
+
+import pytest
+from radaway_placement.rows import build_package_rows
+from radaway_placement.study import StudyPackage
+from radaway_testkit.repositories import IDENTITY, ScratchRepository
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from radaway_placement.rows import PackageRows
+
+DEMO_NAME = 'Demo App'
+HELPER = 'src/demo/sub/b.py'
+CALLER = 'src/demo/a.py'
+MOVED_CALLER = 'src/other/a.py'
+GONE = 'src/demo/gone.py'
+BROKEN = 'src/demo/broken.py'
+TEST_FILE = 'src/demo/tests/test_a.py'
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DemoStudy:
+    clones: Path
+    package: StudyPackage
+
+
+def read_head(repository: ScratchRepository) -> str:
+    return repository.runner.run('git', 'rev-parse', 'HEAD').out.strip()
+
+
+def commit_as(repository: ScratchRepository, subject: str) -> None:
+    repository.runner.run('git', 'add', '-A')
+    repository.runner.run('git', *IDENTITY, 'commit', '-qm', subject)
+
+
+@pytest.fixture
+def demo_study(tmp_path: Path) -> DemoStudy:
+    root = tmp_path.joinpath(DEMO_NAME)
+    root.mkdir()
+    repository = ScratchRepository(root=root)
+    repository.create({
+        'src/demo/__init__.py': '',
+        CALLER: 'from demo.sub.b import helper\n\nkey = lambda value: helper(value)\n',
+        'src/demo/sub/__init__.py': '',
+        HELPER: '# a comment\n\ndef helper(value):\n    return value\n',
+        GONE: 'ANSWER = 1\n',
+        BROKEN: 'def (\n',
+        TEST_FILE: 'def test_a():\n    assert True\n',
+    })
+    measured = read_head(repository)
+    repository.write_files({HELPER: 'def helper(value):\n    return value + 1\n'})
+    commit_as(repository, 'fix helper bug')
+    root.joinpath(MOVED_CALLER).parent.mkdir()
+    repository.runner.run('git', 'mv', CALLER, MOVED_CALLER)
+    repository.runner.run('git', 'rm', '-q', GONE)
+    commit_as(repository, 'move the caller away and drop gone')
+    package = StudyPackage(
+        name=DEMO_NAME,
+        folder=PurePosixPath('src/demo'),
+        measured=measured,
+        counted_until=read_head(repository),
+    )
+    return DemoStudy(clones=tmp_path, package=package)
+
+
+@pytest.fixture
+def demo_rows(demo_study: DemoStudy) -> PackageRows:
+    return build_package_rows(demo_study.clones, demo_study.package)
+
+
+class TestRows:
+    def test_every_non_test_file_has_a_row(self, demo_rows: PackageRows) -> None:
+        paths = {row.path for row in demo_rows.rows}
+
+        assert paths == {
+            'src/demo/__init__.py',
+            'src/demo/sub/__init__.py',
+            CALLER,
+            HELPER,
+            GONE,
+        }
+
+    def test_the_rows_are_ordered_by_path(self, demo_rows: PackageRows) -> None:
+        paths = [row.path for row in demo_rows.rows]
+        misordered = {
+            (first, second) for first, second in itertools.pairwise(paths) if first > second
+        }
+
+        assert not misordered
+
+    def test_a_file_without_a_finding_weighs_zero(self, demo_rows: PackageRows) -> None:
+        weights = {row.path: row.pack_weight for row in demo_rows.rows}
+
+        assert weights[CALLER] > 0
+        assert weights[GONE] == 0
+
+    def test_code_lines_count_only_code(self, demo_rows: PackageRows) -> None:
+        lines = {row.path: row.code_lines for row in demo_rows.rows}
+
+        assert lines[HELPER] == 2
+
+    def test_the_importer_count_comes_from_the_links(self, demo_rows: PackageRows) -> None:
+        importers = {row.path: row.placement.importers for row in demo_rows.rows}
+
+        assert importers[HELPER] == 1
+        assert importers[CALLER] == 0
+
+    def test_an_unreadable_file_is_named_instead_of_given_a_row(
+        self, demo_rows: PackageRows
+    ) -> None:
+        assert set(demo_rows.unreadable) == {BROKEN}
+        assert BROKEN not in {row.path for row in demo_rows.rows}
+
+
+class TestOutcomes:
+    def test_a_later_fix_counts_against_the_file_it_touched(self, demo_rows: PackageRows) -> None:
+        fixes = {row.path: row.outcome.fixes for row in demo_rows.rows}
+
+        assert fixes[HELPER] == 1
+        assert fixes[GONE] == 0
+
+    def test_a_moved_file_is_followed_to_its_last_name(self, demo_rows: PackageRows) -> None:
+        moved = next(row for row in demo_rows.rows if row.path == CALLER)
+
+        assert moved.outcome.last_name == MOVED_CALLER
+        assert not moved.deleted
+
+    def test_a_file_missing_at_the_end_is_deleted(self, demo_rows: PackageRows) -> None:
+        deleted = {row.path for row in demo_rows.rows if row.deleted}
+
+        assert deleted == {GONE}
+
+    def test_the_package_comes_back_with_its_rows(
+        self, demo_study: DemoStudy, demo_rows: PackageRows
+    ) -> None:
+        assert demo_rows.package == demo_study.package
