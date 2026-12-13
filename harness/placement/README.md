@@ -38,3 +38,23 @@ Fixed before any correlation was computed.
 Plain correlations, the wording of SPEC.md's gate, are printed beside the adjusted ones and do not decide.
 
 Three extra runs are reported and do not decide: files with no importer scored 0, `TYPE_CHECKING` imports left out, and files deleted before the end commit left out. The pack reads package code only, without tests.
+
+## Running it
+
+Make one full clone of each package in one folder, named as the table above names the package. A shallow clone lacks the history.
+
+```sh
+mkdir clones
+git clone https://github.com/TransformerOptimus/SuperAGI clones/SuperAGI
+git clone https://github.com/dagster-io/dagster clones/dagster
+git clone https://github.com/PrefectHQ/prefect clones/prefect
+git clone https://github.com/conda/conda clones/conda
+```
+
+Then read the clones and print the report:
+
+```sh
+uv run python -m radaway_placement clones
+```
+
+The report is one Markdown text on standard output. It opens with plain drift's verdict, then gives each formula's verdict, the scores per package, the correlation table, the packages table, the three extra runs and a listing of the ten SuperAGI modules with the highest drift at the measured commit, with the folders their importers sit in. It holds no date, duration or machine path, so two runs print the same text. A problem with a clone ends the command with exit code 1 and the message on standard error.
