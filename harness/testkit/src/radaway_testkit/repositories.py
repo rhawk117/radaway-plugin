@@ -1,0 +1,41 @@
+"""A throwaway git repository whose files a test writes and commits."""
+
+import textwrap
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from radaway_testkit.children import ChildRunner
+from radaway_testkit.files import write_file
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
+
+IDENTITY = ('-c', 'user.email=test@example.com', '-c', 'user.name=test')
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class ScratchRepository:
+    root: Path
+
+    @property
+    def runner(self) -> ChildRunner:
+        return ChildRunner(cwd=self.root)
+
+    def write_files(self, files: Mapping[str, str]) -> None:
+        for name, text in files.items():
+            write_file(self.root.joinpath(name), textwrap.dedent(text).lstrip())
+
+    def commit_all(self) -> None:
+        self.runner.run('git', 'add', '-A')
+        self.runner.run('git', *IDENTITY, 'commit', '-qm', 'base')
+
+    def commit_files(self, files: Mapping[str, str]) -> None:
+        self.write_files(files)
+        self.commit_all()
+
+    def create(self, files: Mapping[str, str]) -> ScratchRepository:
+        self.runner.run('git', 'init', '-q', '-b', 'main')
+        self.write_files(files)
+        self.commit_all()
+        return self

@@ -1,0 +1,180 @@
+{
+ "functions": 7,
+ "tests": 4,
+ "support_units": 6,
+ "ambiguous_references": 0,
+ "untested_functions": 1,
+ "weights": [
+  {
+   "function": "ledger.books:Book.__init__",
+   "file": "ledger/books.py",
+   "line": 2,
+   "lines": 3,
+   "direct_tests": 3,
+   "test_lines": 7,
+   "support_units": 6,
+   "support_lines": 17,
+   "reachable_tests": 0,
+   "weight": 27,
+   "tests": [
+    "tests.deep.test_deep:test_audit",
+    "tests.test_books:test_balance",
+    "tests.test_report:TestRender.test_render"
+   ]
+  },
+  {
+   "function": "ledger.books:Book.record",
+   "file": "ledger/books.py",
+   "line": 6,
+   "lines": 2,
+   "direct_tests": 2,
+   "test_lines": 5,
+   "support_units": 4,
+   "support_lines": 12,
+   "reachable_tests": 0,
+   "weight": 19,
+   "tests": [
+    "tests.deep.test_deep:test_audit",
+    "tests.test_books:test_balance"
+   ]
+  },
+  {
+   "function": "ledger.report:render",
+   "file": "ledger/report.py",
+   "line": 4,
+   "lines": 3,
+   "direct_tests": 1,
+   "test_lines": 2,
+   "support_units": 4,
+   "support_lines": 9,
+   "reachable_tests": 0,
+   "weight": 14,
+   "tests": [
+    "tests.test_report:TestRender.test_render"
+   ]
+  },
+  {
+   "function": "ledger.books:Book.balance",
+   "file": "ledger/books.py",
+   "line": 9,
+   "lines": 2,
+   "direct_tests": 1,
+   "test_lines": 3,
+   "support_units": 3,
+   "support_lines": 8,
+   "reachable_tests": 2,
+   "weight": 13,
+   "tests": [
+    "tests.test_books:test_balance"
+   ]
+  },
+  {
+   "function": "ledger.books:audit",
+   "file": "ledger/books.py",
+   "line": 17,
+   "lines": 2,
+   "direct_tests": 1,
+   "test_lines": 2,
+   "support_units": 2,
+   "support_lines": 6,
+   "reachable_tests": 0,
+   "weight": 10,
+   "tests": [
+    "tests.deep.test_deep:test_audit"
+   ]
+  },
+  {
+   "function": "ledger.books:total",
+   "file": "ledger/books.py",
+   "line": 13,
+   "lines": 2,
+   "direct_tests": 1,
+   "test_lines": 2,
+   "support_units": 1,
+   "support_lines": 2,
+   "reachable_tests": 3,
+   "weight": 6,
+   "tests": [
+    "tests.test_books:test_total"
+   ]
+  },
+  {
+   "function": "ledger.books:close_book",
+   "file": "ledger/books.py",
+   "line": 21,
+   "lines": 4,
+   "direct_tests": 0,
+   "test_lines": 0,
+   "support_units": 0,
+   "support_lines": 0,
+   "reachable_tests": 0,
+   "weight": 4,
+   "tests": []
+  }
+ ],
+ "untested": [
+  {
+   "function": "ledger.books:close_book",
+   "file": "ledger/books.py",
+   "line": 21,
+   "lines": 4,
+   "direct_tests": 0,
+   "test_lines": 0,
+   "support_units": 0,
+   "support_lines": 0,
+   "reachable_tests": 0,
+   "weight": 4,
+   "tests": []
+  }
+ ],
+ "load_bearing": [
+  {
+   "name": "tests.conftest:quiet_logs",
+   "kind": "fixture",
+   "file": "tests/conftest.py",
+   "line": 12,
+   "lines": 2,
+   "tests": 4
+  },
+  {
+   "name": "tests.conftest:book",
+   "kind": "fixture",
+   "file": "tests/conftest.py",
+   "line": 7,
+   "lines": 2,
+   "tests": 2
+  },
+  {
+   "name": "tests.deep.conftest:book",
+   "kind": "fixture",
+   "file": "tests/deep/conftest.py",
+   "line": 7,
+   "lines": 4,
+   "tests": 1
+  },
+  {
+   "name": "tests.helpers:fill_book",
+   "kind": "helper",
+   "file": "tests/helpers.py",
+   "line": 4,
+   "lines": 4,
+   "tests": 1
+  },
+  {
+   "name": "tests.helpers:FakeClock",
+   "kind": "fake",
+   "file": "tests/helpers.py",
+   "line": 10,
+   "lines": 3,
+   "tests": 1
+  },
+  {
+   "name": "tests.test_report:TestRender.setup_method",
+   "kind": "setup",
+   "file": "tests/test_report.py",
+   "line": 6,
+   "lines": 2,
+   "tests": 1
+  }
+ ]
+}
