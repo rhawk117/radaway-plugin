@@ -1,145 +1,100 @@
 """What git says about the change under judgement, and the base tree it is judged against."""
 
-import io
 import itertools
-import os
-import re
-import shutil
-import subprocess
-import tarfile
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from radaway_core.util import check_exit_succeeded
+import pygit2
+from pygit2 import GitError, Tree
 
-from radaway_report.domain import FIRST_LINE, Revision
-from radaway_report.errors import GitCommandError, GitMissingError
+from radaway_report.domain import Revision
+from radaway_report.errors import (
+    BareRepositoryError,
+    UnknownRevisionError,
+    translate_git_errors,
+)
+from radaway_report.paths import ScopedPaths
+from radaway_report.snapshot import read_snapshot
+from radaway_report.spans import read_lines
+from radaway_report.worktree import Worktree
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from pathlib import Path
 
-HUNK = re.compile(r'^@@ -\d+(?:,\d+)? \+(?P<start>\d+)(?:,(?P<count>\d+))? @@', re.MULTILINE)
-NEW_PATH = re.compile(r'^\+\+\+ b/(?P<path>.+)$', re.MULTILINE)
+    from radaway_report.snapshot import Snapshot
+    from radaway_report.spans import LineSpan
+
 EXCLUDED = ('.radaway/', '.claude/radaway/local/')
-PATH_GROUP = 'path'
 HEAD_REVISION = 'HEAD'
 DETACHED_BRANCH = 'detached'
 PYTHON_SUFFIX = '.py'
-DIFF_SEPARATOR = '\ndiff --git '
 LINE_BREAK = '\n'
+COMMON_DIRECTORY_FILE = 'commondir'
 
 
-def run_git(command: Sequence[str]) -> subprocess.CompletedProcess[bytes]:
-    environment = {**os.environ, 'LC_ALL': 'C'}
-    return subprocess.run(command, capture_output=True, check=False, env=environment)  # noqa: S603  the command is git's resolved path with fixed arguments and repository paths as data
+def locate_common_directory(git_directory: Path) -> Path:
+    pointer = git_directory.joinpath(COMMON_DIRECTORY_FILE)
+    try:
+        located = pointer.read_text(encoding='utf-8')
+    except FileNotFoundError:
+        return git_directory
+
+    return git_directory.joinpath(located.strip())
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class LineSpan:
-    start: int
-    end: int
-
-    def check_covers(self, first: int, last: int) -> bool:
-        return self.start <= last and first <= self.end
-
-
-def read_span(found: re.Match[str]) -> LineSpan:
-    start = int(found.group('start'))
-    count = int(found.group('count') or 1)
-    return LineSpan(start=start, end=start + max(count, 1) - 1)
-
-
-def read_file_hunks(block: str) -> dict[str, Sequence[LineSpan]]:
-    path = NEW_PATH.search(block)
-    if path is None:
-        return {}
-
-    found = HUNK.finditer(block)
-    spans = tuple(map(read_span, found))
-    return {path.group(PATH_GROUP): spans}
-
-
-def read_lines(path: Path) -> Sequence[str]:
-    try:
-        return path.read_text(encoding='utf-8').splitlines()
-    except FileNotFoundError:
-        return ()
-
-
-def list_file_spans(path: Path) -> Sequence[LineSpan]:
-    length = len(read_lines(path))
-    return (LineSpan(start=FIRST_LINE, end=max(length, FIRST_LINE)),)
+class ResolvedRevision:
+    short_id: str
+    tree: Tree
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Repository:
     root: Path
-    git: str
+    git: pygit2.Repository
+    worktree: Worktree
 
-    def run_command(self, arguments: Sequence[str]) -> bytes:
-        finished = run_git((self.git, '-C', str(self.root), *arguments))
-        if not check_exit_succeeded(finished.returncode):
-            detail = finished.stderr.decode('utf-8', errors='replace').strip()
-            raise GitCommandError(arguments=arguments, detail=detail)
+    def create_scope(self, scopes: Sequence[str]) -> ScopedPaths:
+        located = frozenset(map(self.root.joinpath, scopes))
+        return ScopedPaths(worktree=self.worktree.folder, root=self.root, scopes=located)
 
-        return finished.stdout
-
-    def read_output(self, arguments: Sequence[str]) -> str:
-        return self.run_command(arguments).decode('utf-8', errors='surrogateescape')
+    def resolve_revision(self, revision: str) -> ResolvedRevision:
+        try:
+            found = self.git.revparse_single(revision)
+            return ResolvedRevision(short_id=found.short_id, tree=found.peel(Tree))
+        except GitError as error:
+            raise UnknownRevisionError(root=self.root, revision=revision) from error
 
     def read_revision(self, base: str) -> Revision:
-        branch = self.read_output(('branch', '--show-current')).strip()
         return Revision(
             repo=str(self.root),
-            base=self.read_output(('rev-parse', '--short', base)).strip(),
-            head=self.read_output(('rev-parse', '--short', HEAD_REVISION)).strip(),
-            branch=branch or DETACHED_BRANCH,
+            base=self.resolve_revision(base).short_id,
+            head=self.resolve_revision(HEAD_REVISION).short_id,
+            branch=DETACHED_BRANCH if self.git.head_is_detached else self.git.head.shorthand,
         )
 
-    def list_untracked(self, scopes: Sequence[str]) -> list[str]:
-        return self.read_output((
-            'ls-files',
-            '--others',
-            '--exclude-standard',
-            '--',
-            *scopes,
-        )).split()
-
     def list_changed(self, base: str, scopes: Sequence[str]) -> Sequence[str]:
-        tracked = set(self.read_output(('diff', '--name-only', base, '--', *scopes)).split())
-        changed = tracked.union(self.list_untracked(scopes))
+        scoped = self.create_scope(scopes)
+        tree = self.resolve_revision(base).tree
+        with translate_git_errors(self.root):
+            tracked = self.worktree.list_tracked(tree, scoped)
+            untracked = self.worktree.list_untracked(scoped)
+
+        changed = set(tracked).union(untracked)
         python = (path for path in changed if path.endswith(PYTHON_SUFFIX))
         return sorted(path for path in python if self.root.joinpath(path).is_file())
 
-    def list_existing(self, base: str, paths: Sequence[str]) -> Sequence[str]:
-        if not paths:
-            return ()
-
-        return self.read_output(('ls-tree', '-r', '--name-only', base, '--', *paths)).split()
-
     def read_hunks(self, base: str, files: Sequence[str]) -> dict[str, Sequence[LineSpan]]:
-        diff = self.read_output(('diff', '-U0', base, '--', *files))
-        hunks: dict[str, Sequence[LineSpan]] = {}
-        for block in diff.split(DIFF_SEPARATOR):
-            hunks.update(read_file_hunks(block))
-        untracked = self.list_untracked(files)
-        spans = {path: list_file_spans(self.root.joinpath(path)) for path in untracked}
-        hunks.update(spans)
-        return hunks
+        tree = self.resolve_revision(base).tree
+        with translate_git_errors(self.root):
+            return self.worktree.read_hunks(tree, self.create_scope(files))
 
-    def export_tree(self, base: str, scopes: Sequence[str], target: Path) -> None:
-        present = tuple(scope for scope in scopes if self.list_existing(base, (scope,)))
-        if not present:
-            return
-
-        archived = self.run_command(('archive', '--format=tar', base, '--', *present))
-        with tarfile.open(fileobj=io.BytesIO(archived)) as archive:
-            archive.extractall(target, filter='data')
+    def open_snapshot(self, base: str, scopes: Sequence[str]) -> Snapshot:
+        return read_snapshot(self.git, self.resolve_revision(base).tree, self.create_scope(scopes))
 
     def register_exclusion(self) -> None:
-        relative = self.read_output(['rev-parse', '--git-path', 'info/exclude']).strip()
-        exclude = self.root.joinpath(relative)
+        exclude = locate_common_directory(Path(self.git.path)).joinpath('info', 'exclude')
         lines = read_lines(exclude)
         missing = tuple(entry for entry in EXCLUDED if entry not in lines)
         if not missing:
@@ -151,8 +106,11 @@ class Repository:
 
 
 def open_repository(root: Path) -> Repository:
-    git = shutil.which('git')
-    if git is None:
-        raise GitMissingError
+    located = root.resolve()
+    with translate_git_errors(located):
+        git = pygit2.Repository(located)
 
-    return Repository(root=root.resolve(), git=git)
+    if git.is_bare:
+        raise BareRepositoryError(root=located)
+
+    return Repository(root=located, git=git, worktree=Worktree(git=git))

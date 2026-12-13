@@ -11,6 +11,7 @@ dependencies = [
     "cyclopts==5.5.3",
     "radaway-core",
     "msgspec>=0.22.0",
+    "pygit2>=1.21.0",
 ]
 
 [project.scripts]

@@ -1,25 +1,32 @@
 """Hotspots rank files by commits; couplings need three shared commits and skip wide sweeps."""
 
+import itertools
+import operator
 from collections import Counter
 
 import pytest
 from radaway_history.domain import Commit, History, RankingOptions
 
+LINES_PER_FILE = 10
+PAIRED_FILES = operator.attrgetter('first', 'second')
+
 
 def create_commit(*files: str) -> Commit:
-    return Commit(files=tuple(sorted(files)), lines=Counter(dict.fromkeys(files, 10)))
+    lines = dict.fromkeys(files, LINES_PER_FILE)
+    return Commit(files=files, lines=Counter(lines))
 
 
 class TestHistory:
     options = RankingOptions(top=5, widest_commit=3)
+    swept = 'e.py'
 
     @pytest.fixture
     def history(self) -> History:
-        paired = [create_commit('a.py', 'b.py') for _ in range(3)]
-        sweep = create_commit('a.py', 'c.py', 'd.py', 'e.py')
-        return History(
-            commits=[*paired, create_commit('a.py'), create_commit('c.py', 'd.py'), sweep]
-        )
+        paired = create_commit('a.py', 'b.py')
+        alone = create_commit('a.py')
+        unrelated = create_commit('c.py', 'd.py')
+        sweep = create_commit('a.py', 'c.py', 'd.py', self.swept)
+        return History(commits=(paired, paired, paired, alone, unrelated, sweep))
 
     def test_the_most_touched_file_is_the_top_hotspot(self, history: History) -> None:
         top, *_ = history.build_report(self.options).hotspots
@@ -40,8 +47,8 @@ class TestHistory:
 
     def test_a_commit_wider_than_the_limit_is_left_out_of_pairs(self, history: History) -> None:
         pairs = history.count_pairs(self.options.widest_commit)
-        touching = {pair for pair in pairs if 'e.py' in {pair.first, pair.second}}
-        assert not touching
+        paired = itertools.chain.from_iterable(map(PAIRED_FILES, pairs))
+        assert self.swept not in set(paired)
 
     def test_commits_read_counts_every_commit(self, history: History) -> None:
         assert history.build_report(self.options).commits_read == 6

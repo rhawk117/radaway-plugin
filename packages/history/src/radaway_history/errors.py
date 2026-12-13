@@ -1,4 +1,4 @@
-"""What can stop history from being read: no git, or a log git refused to give."""
+"""Why history cannot be read: a branch with no commits yet, or an unreadable repository."""
 
 from typing import TYPE_CHECKING
 
@@ -12,13 +12,14 @@ class HistoryError(RadawayError):
     pass
 
 
-class GitMissingError(HistoryError):
-    def __init__(self) -> None:
-        super().__init__('git is not on PATH')
+class EmptyHistoryError(HistoryError):
+    def __init__(self, *, repository: Path) -> None:
+        self.repository = repository
+        super().__init__(f'{repository} has no commits yet')
 
 
-class GitLogError(HistoryError):
+class HistoryUnreadableError(HistoryError):
     def __init__(self, *, repository: Path, detail: str) -> None:
         self.repository = repository
         self.detail = detail
-        super().__init__(f'git log failed in {repository}: {detail}')
+        super().__init__(f'cannot read the history of {repository}: {detail}')

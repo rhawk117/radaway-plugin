@@ -1,5 +1,7 @@
 """Decisions land on the named findings only; an unknown id is refused before anything changes."""
 
+from typing import TYPE_CHECKING
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -8,21 +10,33 @@ from radaway_report.errors import UnknownFindingError
 from radaway_report.services import decide_findings, record_final_reading, record_section
 from radaway_testkit.reports import READING, create_finding, create_report
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from radaway_report.domain import Report
+
 DECLINED = Decision(status=Status.DECLINED, note='the user said no')
 UNKNOWN_IDS = st.from_regex(r'X[0-9]{1,3}', fullmatch=True)
 
 
-def number_findings(count: int) -> tuple[str, ...]:
-    return tuple(f'J{number}' for number in range(1, count + 1))
+def create_identifiers(count: int) -> Sequence[str]:
+    return tuple(f'J{number}' for number in range(count))
+
+
+def create_pending_report(identifiers: Sequence[str]) -> Report:
+    findings = map(create_finding, identifiers)
+    return create_report(findings=tuple(findings))
 
 
 class TestDecideFindings:
-    @given(identifiers=st.integers(min_value=1, max_value=6).map(number_findings), data=st.data())
+    identifiers = st.integers(min_value=1, max_value=6).map(create_identifiers)
+
+    @given(identifiers=identifiers, data=st.data())
     def test_exactly_the_named_findings_change(
-        self, identifiers: tuple[str, ...], data: st.DataObject
+        self, identifiers: Sequence[str], data: st.DataObject
     ) -> None:
         chosen = data.draw(st.frozensets(st.sampled_from(identifiers)))
-        report = create_report(findings=tuple(map(create_finding, identifiers)))
+        report = create_pending_report(identifiers)
         decided = decide_findings(report, chosen, DECLINED)
         wrong = {
             finding.identifier
@@ -31,9 +45,9 @@ class TestDecideFindings:
         }
         assert not wrong
 
-    @given(identifiers=st.integers(min_value=1, max_value=6).map(number_findings))
-    def test_the_users_words_are_kept(self, identifiers: tuple[str, ...]) -> None:
-        report = create_report(findings=tuple(map(create_finding, identifiers)))
+    @given(identifiers=identifiers)
+    def test_the_users_words_are_kept(self, identifiers: Sequence[str]) -> None:
+        report = create_pending_report(identifiers)
         decided = decide_findings(report, frozenset(identifiers), DECLINED)
         notes = {finding.decision.note for finding in decided.findings}
         assert notes == {DECLINED.note}

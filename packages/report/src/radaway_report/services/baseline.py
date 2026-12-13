@@ -46,8 +46,7 @@ def move_scanner_root(scanner: RuleScanner, root: Path) -> RuleScanner:
     return dataclasses.replace(scanner, configuration=configuration)
 
 
-def measure_snapshot(subject: Subject, root: Path, existing: Sequence[str]) -> Baseline:
-    files = tuple(root.joinpath(file) for file in existing)
+def measure_snapshot(subject: Subject, root: Path, files: Sequence[Path]) -> Baseline:
     scope = Scope(
         package=root.joinpath(subject.package_scope),
         tests=root.joinpath(subject.tests_scope),
@@ -60,11 +59,10 @@ def measure_snapshot(subject: Subject, root: Path, existing: Sequence[str]) -> B
 
 
 def read_baseline(subject: Subject, files: Sequence[str]) -> Baseline:
-    existing = subject.repository.list_existing(subject.base, files)
-    if not existing:
-        return Baseline()
-
+    snapshot = subject.repository.open_snapshot(subject.base, subject.scopes)
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        subject.repository.export_tree(subject.base, subject.scopes, root)
-        return measure_snapshot(subject, root, existing)
+        snapshot.export(root)
+        exported = map(root.joinpath, files)
+        existing = tuple(file for file in exported if file.is_file())
+        return measure_snapshot(subject, root, existing) if existing else Baseline()

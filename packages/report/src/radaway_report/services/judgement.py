@@ -18,10 +18,10 @@ if TYPE_CHECKING:
     from radaway_dosimeter.domain import Source
 
     from radaway_report.domain import Finding, FunctionWeight, Report
-    from radaway_report.repository import LineSpan
     from radaway_report.services.baseline import Baseline
     from radaway_report.services.evidence import Evidence
     from radaway_report.services.subject import Subject
+    from radaway_report.spans import LineSpan
 
 CORRECTNESS_SECTION = 'correctness'
 JUDGEMENT_PREFIX = 'J'

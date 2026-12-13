@@ -11,6 +11,8 @@ if TYPE_CHECKING:
 
 
 class TestRunGate:
+    broken_gate = 'sh -c "echo broken; exit 3"'
+
     def test_a_passing_gate_is_silent(self, tmp_path: Path) -> None:
         run_gate('true', tmp_path)
 
@@ -18,10 +20,14 @@ class TestRunGate:
         with pytest.raises(GateMissingError):
             run_gate('', tmp_path)
 
-    def test_a_failing_gate_reports_its_exit_code_and_output(self, tmp_path: Path) -> None:
+    def test_a_failing_gate_reports_its_exit_code(self, tmp_path: Path) -> None:
         with pytest.raises(GateFailedError) as raised:
-            run_gate('sh -c "echo broken; exit 3"', tmp_path)
+            run_gate(self.broken_gate, tmp_path)
         assert raised.value.code == 3
+
+    def test_a_failing_gate_reports_its_output(self, tmp_path: Path) -> None:
+        with pytest.raises(GateFailedError) as raised:
+            run_gate(self.broken_gate, tmp_path)
         assert raised.value.output.strip() == 'broken'
 
     def test_the_gate_runs_in_the_repository(self, tmp_path: Path) -> None:

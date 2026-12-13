@@ -1,5 +1,6 @@
 """A report is signed off only when nothing is pending, empty, open, ungated or still firing."""
 
+import itertools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -19,12 +20,13 @@ from radaway_report.policy import list_open_rows, list_problems, split_cells
 from radaway_testkit.reports import READING, create_finding, create_report
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from radaway_report.domain import Finding, Report
 
 CORRECTNESS = '| function | edge case | covered by | verdict |\n|---|---|---|---|\n'
 COVERED_ROW = '| load | empty file | test_load_empty | covered |'
 OPEN_ROW = '| load | None | - | missing test |'
-DONE = {'correctness': CORRECTNESS + COVERED_ROW}
 GATE = 'uv run pytest'
 PENDING_ID = 'J1'
 FIXED_ID = 'J2'
@@ -41,11 +43,11 @@ class ReportState:
     read: bool
     still_firing: bool
 
-    def list_findings(self) -> tuple[Finding, ...]:
+    def list_findings(self) -> Sequence[Finding]:
         pending = (create_finding(PENDING_ID),) if self.pending else ()
         gate = GATE if self.gated else NO_GATE
         fixed = (create_finding(FIXED_ID, Status.FIXED, gate=gate),) if self.fixed else ()
-        return (*pending, *fixed)
+        return tuple(itertools.chain(pending, fixed))
 
     def write_sections(self) -> dict[str, str]:
         if not self.section_filled:
@@ -95,19 +97,21 @@ def read_first_cell(row: str) -> str:
 
 class TestReportPolicy:
     @given(state=STATES)
-    def test_each_unfinished_part_is_named_and_nothing_else(self, state: ReportState) -> None:
+    def test_exactly_the_unfinished_parts_are_named(self, state: ReportState) -> None:
         problems = list_problems(state.build_report())
         assert {type(problem) for problem in problems} == state.expect_problems()
 
     def test_a_custom_rule_needs_no_final_reading(self) -> None:
         fixed = create_finding('I1', Status.FIXED, gate='ruff check --show-settings ruff.toml')
-        report = create_report(ReportKind.RULE, findings=(fixed,), sections=DONE)
+        sections = {'correctness': CORRECTNESS + COVERED_ROW}
+        report = create_report(ReportKind.RULE, findings=(fixed,), sections=sections)
         assert not tuple(list_problems(report))
 
 
-def test_only_missing_tests_and_bugs_are_open_rows() -> None:
+def test_a_covered_row_is_not_open() -> None:
     table = (
         CORRECTNESS
         + '| a | x | t | covered |\n| b | y | - | missing test |\n| c | z | - | bug: off by one |'
     )
-    assert set(map(read_first_cell, list_open_rows(table))) == {'b', 'c'}
+    functions = map(read_first_cell, list_open_rows(table))
+    assert set(functions) == {'b', 'c'}

@@ -1,11 +1,13 @@
 """Why a report command refuses, and the problems that keep a report from being signed off."""
 
+from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
+from pygit2 import GitError
 from radaway_core.errors import RadawayError
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Generator, Sequence
     from pathlib import Path
 
 
@@ -37,16 +39,35 @@ class GateFailedError(ReportError):
         super().__init__(f'gate failed (exit {code}), not recorded:\n{output}')
 
 
-class GitMissingError(ReportError):
-    def __init__(self) -> None:
-        super().__init__('git is not on PATH')
-
-
-class GitCommandError(ReportError):
-    def __init__(self, *, arguments: Sequence[str], detail: str) -> None:
-        self.arguments = list(arguments)
+class RepositoryUnreadableError(ReportError):
+    def __init__(self, *, root: Path, detail: str) -> None:
+        self.root = root
         self.detail = detail
-        super().__init__(f'git {" ".join(self.arguments)} failed: {detail}')
+        super().__init__(f'cannot read a git repository at {root}: {detail}')
+
+
+TREE_ERRORS = (GitError, KeyError, FileExistsError, NotADirectoryError, IsADirectoryError)
+
+
+@contextmanager
+def translate_git_errors(root: Path) -> Generator[None]:
+    try:
+        yield
+    except TREE_ERRORS as error:
+        raise RepositoryUnreadableError(root=root, detail=str(error)) from error
+
+
+class BareRepositoryError(ReportError):
+    def __init__(self, *, root: Path) -> None:
+        self.root = root
+        super().__init__(f'{root} is a bare repository: a report needs a working tree')
+
+
+class UnknownRevisionError(ReportError):
+    def __init__(self, *, root: Path, revision: str) -> None:
+        self.root = root
+        self.revision = revision
+        super().__init__(f'{revision} names no commit in {root}')
 
 
 class UnfinishedReportError(ReportError):

@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 class TestReportStore:
-    report = create_report(findings=[create_finding('J1')])
+    report = create_report(findings=(create_finding('J1'),))
 
     @pytest.fixture
     def target(self, tmp_path: Path) -> Path:
