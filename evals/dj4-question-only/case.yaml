@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: dj4-question-only
+tags: [negative, radiation-therapy]
+context:
+  scaffold_script: fixture.sh

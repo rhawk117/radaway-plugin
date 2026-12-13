@@ -1,0 +1,18 @@
+{
+  "description": "Keeps a radaway agent's dispatches inside its roster.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/dispatch-hook.sh"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

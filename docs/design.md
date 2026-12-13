@@ -1,0 +1,310 @@
+# radaway design
+
+radaway is the Claude Code successor of radaway 1.3.0, a Copilot CLI plugin. The port was called holy-water from 2026-12-11 until it took the radaway name back on 2026-12-12. This file records how it is built, each decision with its date, and what is not yet verified.
+
+## The problem
+
+AI-written Python, and human Python under deadline, rots in ways a linter cannot see. A linter judges one node; the expensive debt is a decision repeated across files, an abstraction with nothing to abstract, a parameter threaded through layers, a function whose change drags thirty lines of tests and fixtures with it. And a review that only prints "ran the tool, found this" leaves the person to do the actual work.
+
+## The shape
+
+- **Instruments, not opinions.** Every verdict rests on a number a reader can reproduce: a rule hit, a detector finding, a fallout weight, a dosimeter reading. The agents interpret; they never invent the evidence.
+- **One grader, one fixer.** `wasteland-physician` reviews and cannot edit or dispatch anything that edits; `liquidator` fixes and cannot choose what to fix. The roster hook enforces the split, because a reviewer that fixes is grading itself.
+- **Reports that refuse.** A skill's work is a report under `.radaway/` that `verify` rejects while anything is pending, empty, open, ungated or still firing. A fix is recorded only after its gate command passes. This replaced radaway 1.2's skills, which ended at "called the tool".
+- **Fallout as the risk measure.** A function's weight is its own lines plus every test that reaches it directly and the support units (fixtures with conftest scoping and autouse, helpers, setup methods, fakes) those tests use. Reachable-only tests are reported apart so ambiguity never inflates a weight.
+- **The pack obeys itself.** radaway's own code passes its own rules and detectors, checked by a test.
+
+## Components
+
+| Component | Role |
+| --- | --- |
+| `packages/core` | the shared cyclopts command line, code-line counting, the taxonomy (principle and reach), the settings and their schema |
+| `packages/astgrep` | the declarative rules (`assets/pack/rules/<language>/`), their weights and grades, the scanner and the read-only query command; ships ast-grep as a dependency |
+| `packages/radengine` | the dynamically evaluated rules: the corpus and 28 detectors; `radaway-detect` |
+| `packages/fallout` | each function weighed with its tests and test support; `radaway-fallout` |
+| `packages/dosimeter` | the dose per thousand code lines in grays, graded as radiation sickness |
+| `packages/history` | churn hotspots and co-change pairs from git history, read with pygit2 |
+| `packages/report` | judge, survey, open, decide, record, reread, verify, show |
+| `packages/instructions` | instruction files into numbered items; the installed lint catalog |
+| `packages/packcheck` | rule noise on real code; the fixtures' expected outputs |
+| `agents/` | wasteland-physician, geiger-counter, liquidator, ham-radio |
+| `skills/` | radiation-therapy, treatment-plan, detect-slop, rules-to-linter, and the preloaded instruments skill |
+| `harness/testkit` | development only: test support and the planted fixtures |
+| `hooks/` | the dispatch roster (`roster.py`) and the shell hook that runs it within a time limit (`dispatch-hook.sh`) |
+
+## Decisions
+
+### 2026-12-11: port radaway 1.3.0 to a Claude Code plugin named holy-water
+
+- Platform: Claude Code only; the Copilot agent and skill files are gone. Repository and plugin share one name, so agents are dispatched as `radaway:<name>` and skills run as `/radaway:<name>`.
+- Layout follows the owner's other plugins (red-thread, cc-python-tools, cc-terraform-harness): a uv workspace under `packages/`, launchers under `bin/` sourcing `bin/radaway-lib`, the shared Makefile, prek groups, ruff and ty config, tier-directory tests, the CI and release workflows, and `claude plugin validate --strict` in CI.
+- The scripts became packages. radaway 1.3.0 ran the dosimeter and the report tool by spawning the analyzer as a subprocess and parsing its JSON; the port calls the analysis in process, so there is one parser and one set of types (msgspec Structs at every wire boundary).
+- The report directory is `.radaway/`, still excluded through `.git/info/exclude`.
+- `check_pack.py` is gone. Its proofs (rules load, every rule fires, clean stays clean, every detector fires, weights and notes exist, expected outputs current, the pack obeys itself) are pytest tests under `tests/plugin/pack/`; noise measurement and rewriting the expected outputs are `radaway-packcheck noise` and `expect`. The fixtures moved to `harness/testkit/fixtures/pack/`, which `ruff.toml`, `ty.toml` and `pytest.toml` exclude because the code there is deliberately bad.
+- CI installed `ast-grep-cli==0.51.3` with `uv tool install` in both jobs. Since 2026-12-12 it comes from the astgrep package's pinned dependency instead.
+
+### 2026-12-11: detector and rule changes made during the port
+
+Each was found because the ported code tripped it or because the port refused to game it. Outputs on httpx and SuperAGI were compared with radaway 1.3.0 after every change; the only differences are these.
+
+- **scattered-discriminator ignores the owning type.** A comparison or match on `self.<attr>` is the type switching on its own field, which is the cure the detector recommends, not the smell. httpx 4 to 1 findings, SuperAGI 17 to 16.
+- **tramp-parameters requires the parameter to reach the relay.** It used to flag a parameter when any callee in the body forwarded a parameter of the same name, even one this parameter was never passed to. Superseded by the binding-aware check below.
+- **lonely-abstraction counts fields as members.** A dataclass field satisfies a Protocol property, as it does for a type checker. No change on httpx or SuperAGI.
+- **comment-load skips PEP 723 script metadata.** The `# /// script` block is metadata uv reads, like the `#!` and `# noqa` directives already exempt.
+- **type-positional-parameters treats a typed `*args` or `**kwargs` as the separator it is.** `def f(a, b, c, *rest: int)` was reported as four positionals; untyped `*rest` was not. The clean fixture now holds the typed forms.
+- **name-single-word exempts `main`.** The owner's Python rules make `main()` the entry point that returns the exit code, so the two rules conflicted. httpx's two `main` functions no longer count (48 to 42 sins of that kind).
+
+### 2026-12-11: detector precision, second pass
+
+Three false positives that the port worked around instead of fixing, now fixed, each with fixtures or scenario tests.
+
+- **tramp-parameters binds arguments and resolves callees.** A forwarded argument is followed to the parameter it binds, by keyword or by position after `self`, so a parameter forwarded under another name is caught and a same-named parameter elsewhere is not. The callee is pinned where Python makes it knowable: a bare call reaches module functions, `self.m()` and `cls.m()` the caller's own class, `super().m()` its bases, and `client.m()` a class the receiver names. An unresolvable receiver falls back to the old same-name heuristic, so `value.decode(encoding)` cannot land on a package's own `decode`. Against radaway 1.3.0: httpx 43 to 37, SuperAGI 40 to 37. Each changed finding was read by hand: the drops are chains into `Exception`, httpcore's pool or a base outside the corpus; the one addition, SuperAGI's `_build_agent_prompt`, forwards `agent_tools` into `replace_main_variables`'s `tools`. The detector moved to `detectors/tramps.py`.
+- **dead-flexibility ignores calls through other imported modules.** `subprocess.run(...)` counted as a caller of a `Command.run` and made its options look unset. A call `mod.f()` where `mod` is a module the calling file imports, other than the function's own, is no longer a caller. No change on httpx or SuperAGI.
+- **type-tuple-return finds fixed-size tuples structurally.** It flagged `dict[str, tuple[str, ...]]` because its exemption regex only handled a variadic tuple at the top. It now looks for a `tuple[...]` or `Tuple[...]` anywhere in the return type whose parameters hold no `...`, in both shapes tree-sitter gives a type (`generic_type` for `Iterator[...]`, `subscript` for `typing.Iterator[...]`); fixed tuples nested in an iterator or a variadic tuple of pairs still fire. httpx's hits are the same 15 as radaway's; SuperAGI gains its two `Tuple[...]` returns, which radaway never matched because of the capital T.
+
+The sharper tramp check found forwarding chains in radaway's own code that the old one missed (`RuleScanner.scan` through `run_scan`, `build_subject` through `open_repository`, `map_parents` through `walk_statements`); they were restructured, not exempted.
+
+### 2026-12-11: failures that used to look like answers
+
+- **The lint catalog names a linter that cannot answer.** Without ruff or node on PATH it crashed with a raw `FileNotFoundError`; with node present and eslint missing it returned an empty list, which rules-to-linter would read as "no eslint rule exists". It now raises `LinterMissingError`, `EslintMissingError` or `LinterFailedError`, and the command exits 1 with one line saying which. The skill records such an item's evidence as the error.
+- **The baseline exports only what exists at the base.** A package with no tests directory made `git archive` fail on the missing pathspec, which radaway had swallowed into an empty baseline. `export_tree` now archives the scopes present at the base and judges against an empty tree only when none is.
+
+### 2026-12-11: sharper agents and skills
+
+- Every skill that runs a launcher, and the agents through the instruments skill, says what to do when one exits non-zero: the skills stop, the agents report the step as not checked. A test holds every skill to it.
+- The physician's findings table gained a `signal` column (rule id, detector or `judgment`), and the treatment plan maps F ids to its survey by file, line and signal; a test keeps the two in step.
+- The liquidator is dispatched at most twice per finding; after that the finding stays `blocked` with both reasons.
+- radiation-therapy says how to pick `--base` on a feature branch and what a package without tests means for fallout and correctness.
+- The liquidator runs TESTS exactly as its brief gives it, and falls back to plain `ruff` and `ty` when the repository has no `uv.lock`.
+
+### 2026-12-11: the roster refuses agents outside the plugin too
+
+red-thread's roster leaves a dispatch alone when the callee is not one of its own agents. radaway refuses it when the caller is a radaway agent, because the reviewer dispatching `general-purpose`, which can edit, would defeat the split between grader and fixer.
+
+### 2026-12-11: a missing baseline fails loudly
+
+radaway's `export_tree` returned silently when `git archive` failed, so a judgement could compare against an empty baseline and call every old sin new. radaway lets the git error reach the user.
+
+### 2026-12-12: radaway again, with a nuclear theme, settings, principles and grades
+
+- **Names.** The plugin took back the radaway name, and everything religious went, because some people would take offence. The owner picked every name: wasteland-physician (reviewer), geiger-counter (navigator, unchanged), liquidator (fixer), ham-radio (unchanged); radiation-therapy, treatment-plan, detect-slop and rules-to-linter for the skills; dosimeter for the gauge; `bin/radaway-*`, `.radaway/` and `radaway_*` for launchers, reports and modules. Report kinds became `judgement`, `survey`, `rule` and `linter`, and the liquidator's `penance` mode became `fix`.
+- **Layout.** Every package keeps its own `tests/`. The analysis package split three ways: `astgrep` (the declarative rules and their scanner, out of core), `radengine` (the corpus and the detectors) and `fallout`. Shared test support and the fixtures moved to `harness/testkit`, a development-only workspace member, so package tests import `radaway_testkit` instead of reaching into a top-level `tests` package. Plugin-wide tests stay in `tests/plugin/`. The tier check in `conftest.py` now reads the folder after the nearest `tests/`, so a new package needs no registration.
+- **ast-grep ships with radaway.** `radaway-astgrep` depends on the pinned `ast-grep-cli` package, so ast-grep is no longer a prerequisite, and the agents run ad hoc queries through `radaway-astgrep query`, which refuses every rewriting flag and any scan without inline rules. The official ast-grep MCP server was considered and left out: it calls itself experimental, has no releases, installs from git, and still needs the CLI.
+- **Settings.** Claude Code ignores plugin options (`pluginConfigs`) in project and local settings, because they are substituted into hooks and servers and a cloned repository must not supply them. So radaway reads its own `config.json` from `~/.claude/radaway/` (or `$CLAUDE_CONFIG_DIR/radaway/`), `.claude/radaway/` and `.claude/radaway/local/`, each beside a `rules/` folder. Later files override earlier ones and lists accumulate. The files are checked against msgspec structs on every run (unknown keys, misspelled limits and negative thresholds are errors that name the file), and `schemas/settings.schema.json` is generated from the same structs, with a test that fails when they drift. The detector `Limits` moved into those structs. The files are data only: thresholds, exclusions, disabled rules, weights and declarative rules. radaway writes its own `sgconfig.yml` for every scan, so a repository's ast-grep configuration, including custom language libraries, is never loaded. Custom detectors (Python) are not supported yet; when they are, they will load only from the global folder.
+- **detect-slop writes to the user's settings,** never to radaway's source, which an update replaces. It asks for the scope and the principle, keeps fixtures beside the rule, and proves the rule loads through `radaway-astgrep scan`. A rule without `metadata.principle` is refused with the file named. The noise check now reads the configured rules too.
+- **Principles.** Every rule and detector names one of nine principles: `dry`, `yagni`, `kiss`, `single-responsibility`, `law-of-demeter`, `tell-dont-ask`, `fail-fast`, `testability`, `intention-revealing-names`. The owner approved the first eight; `intention-revealing-names` was added because 12 rules and 2 detectors (names, unnamed tuple and argument positions, magic literals) fit none of the eight. Reports show the principle per finding and the dosimeter totals weight by principle.
+- **Reach** is computed from a finding's sites: `alpha` (one site), `beta` (several in one module), `gamma` (across modules), `neutron` (duplication across several sites). It is never assigned by hand.
+- **Grades.** The ten circles became the six stages of acute radiation sickness, with the ceilings of the Japanese Ministry of the Environment's table (1, 2, 4, 6, 8 Gy). One gray is 20 weight per thousand code lines, which keeps the old calibration's anchors: the old 120 and 160 ceilings are now the severe and very severe ceilings. On real code: radaway's packages are subclinical, httpx 3.98 Gy (moderate), SuperAGI 8.28 Gy (lethal), the relational fixture 38.9 Gy. The weights and findings themselves did not change; httpx still weighs 1098 and SuperAGI 3923.
+- **Rules per language.** The pack's rules live in `rules/python/`, a test checks every language folder holds only its language, and the loader reads rule folders recursively, so a second language is a new folder.
+- **Fixes the self-check forced.** `name-too-short` flagged keyword arguments inside a type alias's value (`ge` in `Annotated[int, Meta(ge=0)]`); it now only checks the alias's own name and type parameters, with no change on httpx or SuperAGI. The scanner factory became `RuleScanner.open_pack()` (pack only, for fixtures and tests) and `RuleScanner.configure(configuration)` (pack plus the user's settings). The base revision of a judgement is measured with the settings re-rooted at the exported tree, so excluded files are excluded there too.
+
+### 2026-12-12: the owner caught the pack being gamed
+
+The owner read the code and found that it passed the pack by contortion, and that rules had been changed when the code tripped them. Both were true.
+
+- **The audit.** No rule was deleted (44 then, 44 before this round) and no detector threshold moved. Four rules and three detectors were changed during the port, every one after the port's own code tripped it: `name-single-word` (exempts `main`), `type-positional-parameters` (a typed `*args` separates), `type-tuple-return` (a variadic tuple anywhere is exempt), `name-too-short` (only the alias's own name), tramp-parameters, dead-flexibility and scattered-discriminator. The `name-too-short` change was the worst: it had caught inline `Annotated[...]` fields, which the Python rules ban, and the rule was narrowed instead of the code fixed. Each change was listed for the owner to keep or revert; the owner kept all seven (repository setup, below).
+- **New rules**, each with fixtures, a principle and a noise count on httpx and SuperAGI: `idiom-enumerate-slice`, `idiom-dunder-not-tuple`, `idiom-factory-fills-default` (info, a classmethod passing `field=f()` for a bare zero-argument call), `idiom-print-in-loop`, `type-inline-annotated`, `flow-literal-comparison-in-loop` (comparisons and membership only; `count += 1` and `range(2)` are not flagged), `flow-single-if-loop`.
+- **New detectors:** `collection-operator` (`-`, `+`, `|`, `&`, `^` on a value known to be a collection: a display, a comprehension, a builder call, a local bound to one, or a parameter annotated as one), `unmutated-list` (a local list built once that nothing appends to, sorts, subscripts for writing or returns; mutation inside nested functions counts), `accumulator-locals` (three or more empty collections filled in one function).
+- **Changed detectors:** `structural-clone` also fingerprints loops of three or more statements with data attributes normalized, which catches loops that differ by one field; `dense-line` now counts operations (calls, subscripts, slices, operators, comparisons, comprehensions; not names, attributes, literals or f-string parts) against `line_expressions`, default 4. Counting every expression node flagged three-field f-strings and missed nothing the operation count catches.
+- **The code, rewritten instead of exempted.** Five copies of a frontier walk became `radaway_core.graphs.walk_reachable` with a `Neighbourhood` Protocol. Settings lost their five loose accumulators to `LayeredSettings`, their scopes became a dictionary keyed by `ScopeName`, every constrained field type became a named `type` alias, and `Configuration`, `RuleScanner`, `Baseline` and `Resolution` got `default_factory` fields instead of classmethod factories. Set and list operators became `difference`, `union`, `intersection` and `itertools.chain`; literals in loops became named constants; single-`if` loops filter first; groups at or over a size go through one `keep_crowded` helper; seventy-two never-changed local lists became tuples, with fields that receive them widened to `Sequence`.
+- **Doses rose.** The stricter pack reads httpx at 4.68 Gy (severe, was 3.98) and SuperAGI at 9.31 Gy. Every other detector's count on both is unchanged. The grade bands were not recalibrated; the owner later ruled that they stay (repository setup, below).
+
+### 2026-12-12 (later): the rules missed what they were written for
+
+The owner quoted thirteen pieces of radaway's own code and every one passed the pack. Run against those snippets, the pack fired on two. The rules matched the exact shapes the owner had named earlier, not the habit behind them, and the code had been bent around them: `heapq.nlargest(top or len(items))` in place of a sort, a pre-sort by name to break ties in it, `bool(args) and args[0]`, constants that existed only to move a literal out of a comparison.
+
+- **New rules**, each with the owner's snippet as its smell fixture: `idiom-subscript-call-result` (`partition('.')[0]`, `list(...)[:5]`), `idiom-nested-comprehension` (any second `for` clause), `idiom-manual-grouping` (`groups[key].append/add/extend/update`, also through one attribute), `idiom-truthy-then-index`, `idiom-identity-filter` (`filter(None, ...)`), `idiom-list-handed-away` (a list returned, passed or stored is a tuple unless the receiver changes it), `idiom-empty-keyword-arguments` (callers spelling out empty values; an empty collection alone is enough), `idiom-sort-twice` (a sorted list sorted again), `flow-trailing-if-loop` (a loop whose last statement is an if holding the work), `type-collection-field-without-default` (list, dict, set, sequence and mapping fields of a dataclass or Struct need a default). `idiom-sort-misuse` also catches `heapq.nlargest(n or len(items), ...)`.
+- **Widened:** `flow-literal-comparison-in-loop` became `flow-literal-in-loop`, any string or number literal inside a loop or comprehension (f-string templates exempt). The owner asked for that the first time; the earlier rule narrowed it to comparisons.
+- **New detector:** `enum-spelled-values`, enum members whose values are exactly what `enum.auto()` would produce (a lowercased name in a `StrEnum`, 1..n, powers of two in a `Flag`).
+- **Shared helpers instead of hand-rolled ones.** `radaway_core.grouping` (`group_by`, `group_pairs` and `group_by_identity`, all over `itertools.groupby`) replaced 30 grouping loops; identity grouping sorts by `id()` so AST nodes and units, which cannot be ordered, still group. `radaway_core.ranking.rank_top` is the one place a `top` of 0 means everything. The Kosaraju component search in the import-cycle detector is gone: a module's cycle is what it reaches that also reaches it, two `walk_reachable` calls and an intersection; the standard library has no strongly connected components (`graphlib` only orders and reports one cycle). The placement walk of imports uses the same `walk_reachable`. Nothing in the code computes a mean, median or quantile, so `statistics` had nothing to replace.
+- **Report values nest.** `Finding` carries a `Decision` (status, note, gate) and an `Enclosure` (function, weight, direct tests) instead of six loose fields, `Report` carries a `Revision` (repository, base, head, branch), and every field that is empty by default has a default. `Status`, `Owner` and `ReportKind` are `StrEnum`s; the report's ordering by owner no longer depends on `'yours'` sorting after `'neighbourhood'`. The saved report format changed with it.
+- **One rank key per ordering** (`FindingRank`, `TotalRank`, ordered dataclasses with negated numbers where the order descends) replaced four double sorts.
+- **What stays:** one hit, `idiom-empty-keyword-arguments` on `cyclopts.App(exit_on_error=False, print_error=False)`. Both override a library default of `True` and nothing on radaway's side can default them; whether the rule should skip `False` is the owner's call (settled below: it skips it). `idiom-defensive-none` matches any `x is not None and y`, broader than its message (settled below: a type-aware detector replaced it).
+- **Doses rose again:** httpx 7.08 Gy (very severe; `flow-literal-in-loop` alone weighs 567 of 1955), SuperAGI 18.9 Gy. The bands and the literal rule's weight stay as they are (settled below).
+
+### 2026-12-12 (latest): rules for tests, and no parametrize
+
+The owner pointed at four assertions in radaway's own tests: a tuple of facts compared to a tuple of expected values, an `all()` over file comparisons, a list of pairs compared in order. Asserting equality on ordered collections was the reason the code kept sorting things: a test that compares lists forces the code under it to produce a fixed order.
+
+- **New rules, test files only** (`tests.yml`, `files` globs on `test_*.py`, `*_test.py`, `conftest.py` and `tests/`): `test-packed-assertion` (a tuple or list on the left of a comparison), `test-sequence-equality` (`==` or `!=` with a list, tuple, comprehension or `sorted`/`list`/`tuple` call on either side), `test-assert-all` (`all()` or `any()` in an assertion, where the failure says nothing about which item failed), `test-parametrize` (an error: `pytest.mark.parametrize`, `pytest.param`, or a fixture with `params=`). Set and dict equality stay allowed; neither has an order. On real suites: httpx 53 parametrize, 84 sequence equalities, 3 packed, 2 all(); SuperAGI 7, 17, 0, 0.
+- **Every test rewritten to pass them.** One claim per assertion; `[item] = items` for a single item; a fixed set (every agent, every launcher, every file) is checked in one test that collects the failures into a set and asserts it empty, which names every failing member at once. Order, where order is the behaviour, is a property over `itertools.pairwise`. Hand-written case tables became hypothesis properties over generated inputs: grades and doses, ranking and grouping (with a `Counter` oracle), the refused git and ast-grep flags, settings refusals, the roster hook (generated foreign callers, generated callees, generated unreadable payloads), the tramp detector (generated names), the passage reader (a composite strategy that writes a markdown document and records what it should yield), and the report policy (a model of seven booleans checked against `list_problems`). `radaway_testkit.params` is gone. The suite went from 277 tests to 235 because a table of cases now counts once; the whole suite also passes at 1000 examples per property.
+- **What the conversion caught.** `PackPaths.pack` still pointed at the pre-restructure `packages/core` location, so every "every rule has X" test loaded zero rules and passed on the empty set. The test that every rule fires on a smell fixture now asserts the loaded rule ids equal the fired ids, so an empty or stale pack fails. Fixing it exposed that `type-collection-field-without-default` had no smell fixture; it and the four test rules now have smell and clean fixtures. A hypothesis property also caught a flaw in a new test of its own (fenced text matched by content instead of line).
+- **Two layers of enforcement for the ban.** Ruff's `banned-api` now lists `pytest.mark.parametrize` and `pytest.param`, so the editor and pre-commit reject them, `from pytest import param` included. Tests had `TID251` switched off wholesale; nothing in them trips a banned API any more, so that ignore went, and so did the dead `FBT001` ignore and the `parametrize-*` style settings. `.claude/rules/testing.md` was rewritten to match: an Assertions section, hypothesis in place of cases functions and Scenario classes, named boundaries pinned with `@example`.
+- **No health checks suppressed.** The first rewrite suppressed `function_scoped_fixture` on three test groups and cut the roster properties to 25 examples, which the testing rules forbid. Per-example state now comes from helpers (`tempfile.TemporaryDirectory`, `pytest.MonkeyPatch.context()`, `contextlib.redirect_stderr`), and `repository_root` and `roster_hook`, which never change, are session-scoped. The roster properties run the hook as a child process per example, so the thorough profile takes about five minutes.
+- **The self-check covers tests.** `test_self` applies the `test-*` rules to every package's `tests` and to `tests/`. Held to the full pack, test code would carry 281 more hits, mostly `idiom-list-handed-away` (63), `flow-literal-in-loop` (61) and `flow-nested-call-arguments` (42); the repository setup below cleaned every one and holds tests to the whole pack.
+
+### 2026-12-12 (repository setup): our own code in parity with our own rules
+
+The owner's rule for the repository: our code obeys every rule we ship, with no workarounds, because a user who finds one will laugh at the tool. `.claude/CLAUDE.md` now says so under "Parity with our own rules".
+
+- **`idiom-empty-keyword-arguments` skips `False`.** The owner ruled the hit on `cyclopts.App(exit_on_error=False, print_error=False)` a faulty rule. `False` is a decision that often overrides a default of `True`, not an empty value. `''`, `0`, `None` and empty containers still fire, and the clean fixture holds an `argparse` call that turns two defaults off.- **The self-check covers all first-party Python, tests included.** It read only the packages and `hooks/`. It now also reads `harness/testkit/src`, `.claude/hooks` and `.github/actions/test-suite`, and it runs every rule and every detector over every package's tests, `tests/` and `conftest.py`. Every hit was fixed in the code, or was a false positive the owner ruled on (next entry).
+- **Two detector modules were over 300 lines and were split.** `duplication.py` gave its structural clones to `clones.py`, and `collections_use.py` gave the function-body reader and the mutation index to `bodies.py`. Their findings did not change.
+- **`pytest_ci.py` parses JUnit XML with defusedxml,** a test-group dependency, in place of a suppressed `S314`.
+- **Four `noqa: S603` stay, for good.** The two git ones went with the subprocess calls they sat on. The other four start ast-grep, the repository's own linter and the gate command the user approved: each has to start a program, each states its reason, and the owner accepted them as permanent.
+- **The roster hook fails closed for radaway agents.** `hooks/dispatch-hook.sh` runs the roster within `RADAWAY_DISPATCH_SECONDS` (8 by default, under the hook's own timeout of 10). When the roster cannot run, a radaway agent's dispatch is refused, because the split between grader and fixer depends on it, and every other dispatch goes ahead with a notice. The pattern comes from the owner's mightymodels plugin. Input the roster can run on but not read is still allowed.
+- **The diagnose hook reported nothing when colour was forced.** `pyhooks.py` matched `path:line:column` at the start of a line and ANSI codes broke the match. It now passes `--color never` to ruff and ty, and a regression test runs the hook with colour forced.
+
+### 2026-12-12 (repository setup): no debt leaves the branch that made it
+
+The owner's rule: debt found on a branch is fixed on that branch, because a list of known debt is a list of things someone will forget. Everything this file had listed as open, deferred or owed was settled before the first merge.
+
+- **`defensive-none` is a detector, not a pattern.** The rule matched any `x is not None and y`. The owner's test is whether the type gives a reason why a truth check cannot do, that is, whether None means something an empty or zero value does not. One file's syntax cannot answer that, so the rule became a detector that reads declared types: signatures, fields, properties, return types and once-bound locals. It fires when the declared type can never be falsy (a class without `__bool__` or `__len__` anywhere in its family), or when the test beside it already asks whether the same value is empty. It stays quiet for numbers, text, containers, Protocols, arrays and anything it cannot resolve. SuperAGI went from 43 hits to 7, each read by hand; httpx has none.
+- **Four rules were narrowed after the owner saw the evidence.** `flow-literal-membership` matched the word `in` anywhere in a comparison, the one in a comprehension included; it now matches the operator. `name-missing-verb` skips `pytest_*`, because pytest finds its hooks by exact name. `name-conjunction` counts only "and" in a `test_*` name, because such a name is a sentence and only "and" says two claims. `flow-nested-call-arguments` skips Hypothesis strategies, which are built to be composed.
+- **Five rules fired on our tests and stayed as they are.** `idiom-single-use-instance`, `type-positional-parameters`, `name-single-word` on fixtures, and `flow-literal-in-loop` on `case` patterns and on what a loop iterates over: our tests changed instead. Only the last rule's note was wrong, and now says that the iterable is evaluated once.
+- **Two detectors stopped reporting things that are not there.** `tramp-parameters` took a call to a local or a parameter for a call to the function of the same name elsewhere. `costly-guard-first` asked for a cheap guard to move above the statement that sets the value it tests.
+- **The seven rule changes made during the port stay, and so do all the names.** The owner went through both lists.
+- **The bands and the weights stay.** One gray is 20 weight per thousand code lines and the ceilings come from the medical table. httpx is not a benchmark for good code, so nothing is tuned until it looks healthy. The corpora show what a rule does to real code and how noisy it is, and that is all they are for.
+- **git is read with pygit2** in `history` and `report`, in place of every `git` subprocess. Under git's default configuration the output is the same: history over 1,486 httpx commits is identical, and changed files, base trees and line ranges over four httpx ranges are too, apart from one hunk boundary. What differs is on purpose or rare: libgit2 ignores `diff.external` and the histogram algorithm, cannot open a sha256 repository, and walks 5,000 commits of a history full of committed `node_modules` in 21 seconds against git's 9 (500 commits, the default, take under a second). A bare repository is now refused with one line.
+- **The port fixed what the old parsing got wrong.** With `diff.mnemonicPrefix` set, `judge` found no changed line in any tracked file. File names with spaces, quotes or letters outside ASCII were dropped. A scope such as `part[1].py` also matched `part1.py`, files marked `export-ignore` were missing from the base reading, and an absolute symlink ended `judge` in a traceback. Each has a regression test that failed on the old code.
+- **The base tree is unpacked through `tarfile`'s `data` filter.** radaway reads repositories nobody vouches for, and a crafted tree can hold one name as both a link and a folder, so that a file written "inside" the folder lands wherever the link points. Links that lead outside are left out, and a tree that contradicts itself is refused.
+- **Only files are read as Python.** A dangling link or a folder named `x.py` ended every reading in a traceback; `find_python_files` in `radaway_core` is now the one place that lists them.
+- **The roster's properties run in this process.** Each example started a Python process, so a thorough run of that file took four minutes and one property sat seconds under the 60 second limit. The shell hook is still tested as a child process.
+- **`--version` works.** The shared command line had switched cyclopts' version flag off and changed its negative flags, two defaults overridden without a reason. Both overrides are gone.
+- **A release bumps every workspace member.** `release.sh` bumped the root project and the manifest only, so the first release would have failed the test that keeps all versions equal. It was checked with a full release against a scratch origin.
+- **ty reads everything.** `ty.toml` now includes `.claude/hooks`, `.github/actions` and `conftest.py`, and no longer skips PEP 723 scripts; the prek hook runs on that list instead of on `.`, which skips hidden folders.
+- **No file is over 300 lines.** `pytest_ci.py` and `pyhooks.py` gave their parts to sibling modules; their output is byte for byte what it was.
+
+What the corpora read now, always with the same two scopes:
+
+| Code | Package alone | Package with its tests |
+| --- | --- | --- |
+| httpx 0.29.0 | 13.07 Gy | 7.01 Gy |
+| SuperAGI (c3c1982) | 18.81 Gy | 14.13 Gy |
+| radaway | 0.0 Gy | 0.0 Gy |
+
+Entries above quote httpx with its tests and SuperAGI without, which made the two look further apart than they are.
+
+### 2026-12-13 (repository setup): tests leave the standard streams alone
+
+The owner found our tests replacing stdin, stdout and stderr by hand where pytest has `capsys`, and made it a rule.
+
+- **New rule, test files only: `test-patched-stream`.** It flags `redirect_stdout` and `redirect_stderr`, `setattr` or `patch` on `sys.stdin`, `sys.stdout` or `sys.stderr`, and an assignment to one of them. The owner picked the name and chose to ship it. It caught both of our own offenders and has no hits on httpx or SuperAGI.
+- **The cause was `@given`.** `capsys` is function-scoped, so a property cannot take it, and `.claude/rules/testing.md` recommended `redirect_stderr` as the way round that. The properties now run on functions that return their answer: `answer_dispatch` in `hooks/roster.py` and `QueryPolicy.get_query_problem` in `radaway_astgrep`. What reaches the streams is checked by plain tests, with `capsys` or a child process.
+- **The read-only query could rewrite files.** `radaway-astgrep query` compared whole arguments with the rewriting flags, so `--rewrite=TEXT` and `-Up PATTERN` passed, and the two together edited a file. It now compares the flag each argument starts with. ast-grep accepts no value that starts with a hyphen as an argument of its own, so nothing legitimate is refused, and `--inline-rules=RULE`, refused before, works.
+
+## Planned, not built
+
+Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
+
+### Dependencies
+
+| Dependency | Replaces | Gain | Check first |
+| --- | --- | --- | --- |
+| libcst | fallout's name resolution (`resolve.py`, the import tables, receiver guessing, `read_tail_name`), the hand-built parent map, the mutation index in `bodies.py` | qualified and fully qualified names from scope analysis instead of guesses, so fewer ambiguous references; the liquidator could apply fixes as codemods that keep formatting | speed: a concrete tree with metadata is much slower than `ast`, so only fallout and the fixer move, not every detector |
+| grimp | the import-cycle detector's graph building and `read_import_targets` | a Rust-built import graph that already separates TYPE_CHECKING imports and reports each import's line | it builds graphs from importable package names; radaway scans folders that may not be importable |
+| coverage contexts (pytest-cov `--cov-context=test`) | nothing; a second, measured fallout mode | which test ran which line, measured, instead of resolved statically | it runs the user's suite, so it can only be opt-in |
+| ast-grep-py | nothing yet | one syntax tree API for every language ast-grep parses, which is what language-neutral detectors and the metrics below need | that it handles every node kind the metrics count in the second language chosen |
+
+Not taken: networkx (the graphs are small and `walk_reachable` plus `graphlib` cover them), GitPython and pydriller (they wrap the same subprocess calls), radon (ruff covers complexity), rich (the output is JSON for agents).
+
+### Test burden: how hard a function is to test, as a number
+
+Today a detector answers yes or no against a limit. The proposal is a measure per function that estimates how many tests it needs and how much setup each one costs, computed from syntax alone so it works in any language with a table of node kinds per language.
+
+Parts, each from the syntax tree:
+
+- **Paths.** Cyclomatic complexity is the number of basis paths, the floor for branch coverage. NPATH (Nejmeh, 1988) multiplies across sequential statements and adds across branches, counting each loop as zero or more iterations; it is the ceiling for path coverage. Report NPATH as `log2`, bits of path entropy, because it grows exponentially.
+- **Conditions.** A decision with `n` boolean conditions needs at least `n + 1` tests for MC/DC; summed over decisions.
+- **Input domain.** The product, over parameters, of a partition count per type: `bool` 2, `Literal` or enum `k`, optional `+1`, collections 3 (empty, one, many), numbers 3 (negative, zero, positive), strings 2 (empty, not), unannotated 2. The exhaustive ceiling is the product; the pairwise floor is the product of the two largest domains. Reported in bits.
+- **Hidden inputs.** What the function reads that is not in its signature: the clock, randomness, the environment, the filesystem, the network, module globals, and `self` fields (the instance's state space, the product of its field partitions). Each one widens the domain and needs a seam.
+- **Seams.** Collaborators built inside the function and every input/output call: each one is a fake or a patch a test has to supply.
+- **Observability.** What a test can assert on: the return value, mutated arguments, side effects only. A function that returns nothing and only acts is harder to check.
+
+Combined:
+
+- `minimum tests = max(cyclomatic, sum of MC/DC n + 1, pairwise floor)`
+- `burden (bits) = log2(NPATH) + log2(input domain) + log2(hidden domain)`
+- `setup = seams`, reported beside the burden rather than folded into it, since one fake shared by every test costs once
+- adequacy from fallout: `min(1, direct tests / minimum tests)`
+- risk in the CRAP form (Savoia), complexity squared times the untested share cubed, plus complexity: `burden^2 * (1 - adequacy)^3 + burden`
+- hotspot: risk times churn from `history`
+
+Thresholds relative to the code being read, not fixed: flag a function in the top decile of its package (`statistics.quantiles`) or more than three median absolute deviations above the median (`statistics.median`). A fixed limit stays only as a floor. This is where the `statistics` module earns its place.
+
+Before it weighs anything in the dosimeter, check it against measured truth: on the corpora, compare it with the tests that actually reach each function (coverage contexts) and with the functions bug-fix commits touched (`history`), by rank correlation (`statistics.correlation(..., method='ranked')`). If it does not predict those better than cyclomatic complexity alone, it is numerology and does not ship.
+
+Known weak points: partition counts are a heuristic, and unannotated code is guessed at 2 per parameter; NPATH explodes and only the logarithm is usable; hidden inputs are found by name (`datetime.now`, `random`, `os.environ`, `open`), so a wrapper hides them.
+
+### Structure: where code sits, what reaches it, and what that says
+
+Recorded 2026-12-12 at the owner's request, after the test-burden proposal. The aim is a diagnosis with a reason, not another count: each measure below ends in a sentence a reviewer could say out loud.
+
+**One map first.** Every measure here reads the same model, so it is built once per run: modules as positions in the folder tree, import edges with their placement, call edges from fallout, test-to-code edges from fallout, co-change edges from `history`, and identifiers per module. The detectors query it; none of them walks the corpus again. What to call it is the owner's choice.
+
+**Distance in the tree.** For modules `a` and `b`, with `depth` counted in folders and `lca` their deepest common folder: `d(a, b) = depth(a) + depth(b) - 2 * depth(lca(a, b))`. Siblings are 2 apart; a module four folders down imported from the top level is 4 or more away. Direction is the sign of `depth(imported) - depth(importer)`: positive reaches down into something deeper, negative leans on something shallower, zero is sideways.
+
+| Measure | How | What it says |
+| --- | --- | --- |
+| Placement drift | for a module, `lca` of the folders of everything that imports it; drift is its distance from that folder | "this is shared code buried inside one feature; it belongs at `pkg/common`, where its users meet" (the owner's example: a deeply nested file used from the top level) |
+| Reach-in | imports that go down more than one level into another package, or import `_private` names or `_internal` modules from outside them | "callers depend on how that package is built inside, not on what it offers; it has no public face" |
+| Lateral imports | imports between sibling packages, and their cycles at package level | "these two features are one feature, or there is a layer between them nobody named" |
+| Inferred layers | order packages topologically (`graphlib`); every edge against the order is a back-edge | "the architecture says A sits on B; this import says B sits on A" |
+| Folders against clusters | cluster the import graph (modularity, Newman's Q) and compare the clusters with the folder partition (normalised mutual information) | "the folders describe a design the imports stopped following" |
+| Blast radius | transitive fan-in per module with `walk_reachable` on the reversed graph; propagation cost (MacCormack) is the mean share of the system a change can reach | "touching this file can break 40% of the package" |
+| Core and periphery | classify modules by transitive fan-in and fan-out (Baldwin and MacCormack): core, shared, control, peripheral | "the core is a third of the code, so almost every change is a core change" |
+| Main-sequence distance | Martin's instability `I = Ce / (Ca + Ce)`, abstractness `A` (share of Protocols and ABCs), `D = abs(A + I - 1)` | "stable and concrete: everything depends on it and it cannot be extended without editing" |
+| Hidden coupling | file pairs that change together in `history` but have no import path between them in either direction | "they share knowledge that no code states: a format, a key, an order of calls" |
+| Scattered changes | the mean tree distance between files that change together | "one feature lives in five folders, so every change to it is shotgun surgery" |
+| Test distance | tree distance between each function and the tests fallout says reach it directly | "the only tests are far-away integration tests, so this cannot be tested on its own" |
+| Fixture depth | the longest support chain from a test to its fixtures, helpers and fakes | "a test needs six layers of setup before it can call this" |
+| Test-only code | modules under the source tree that only tests import | "test scaffolding shipped as product code" |
+| Unused exports | names in `__all__` or public module scope that nothing in the corpus imports | "public by accident; the surface is wider than the use" |
+
+**Connascence weighted by distance.** This ties the table together. Page-Jones's connascence names what two pieces of code must agree on, from weakest to strongest: name, type, meaning (the same magic value on both sides), position (argument or tuple order), algorithm (the same encoding or hashing written twice), execution order, timing, value, identity. Several detectors already find instances of it (implicit schemas are connascence of name on string keys; data clumps and positional tuples are connascence of position). The rule of thumb is that strong connascence is acceptable only close together. So score each instance as `strength * distance`, where strength is its rank in that list and distance is the tree distance between the two sites: the same magic value in two functions of one module is cheap; the same value in two packages four folders apart is the expensive kind.
+
+**Inside a module and a function.**
+
+| Measure | How | What it says |
+| --- | --- | --- |
+| Misplaced by vocabulary | split identifiers into words, weight them (TF-IDF), and compare each module with the centroid of its own package and of the others (cosine) | "this module talks like the billing package; it lives in the shipping one" |
+| Responsibility entropy | Shannon entropy of what a module's functions import and call, grouped by target package | "this module talks to everything; it has no single job" |
+| Working-memory load | the most locals live at once in a function (defined earlier, used later), and the mean line distance from a definition to its use | "a reader has to hold nine values at once to follow this" |
+| Return shape | the distinct shapes a function returns (types, `None`, early sentinels) | "callers have to check what they got back" |
+| Exception surface | exception types a function can raise, its own and from its callees, against what its callers catch | "callers cannot know what to handle" |
+| Argument order drift | the same parameter names in different orders across functions | "every call site has to remember which of the three orders this one uses" |
+
+**History-derived**, read with pygit2:
+
+| Measure | How | What it says |
+| --- | --- | --- |
+| Knowledge spread | distinct authors per file and the share of lines owned by the top author (blame) | "one person knows this; or nobody does, because ten people touched it once" |
+| Stability against reach | age of the last change against blast radius | "old and widely used is a foundation; churning and widely used is a risk" |
+| Fix proxy | commits whose message says fix, bug or revert, per file and function | the measured truth the other measures are checked against |
+
+**How they combine.** Each measure is continuous and judged against its own distribution in the code being read (quantiles and median absolute deviations, as for test burden), never against a fixed limit alone. The dose takes them as weighted standard scores, so one extreme value counts more than many mild ones. Each measure has to earn its place the same way test burden does: on the corpora, it must rank files and functions against fix commits and churn better than the measures already in the pack, by rank correlation, or it stays out. Several of these overlap (blast radius, core and periphery, main-sequence distance); the overlap is a reason to keep the one that predicts best, not all three.
+
+**Where to start.** Placement drift, hidden coupling and connascence by distance reuse data radaway already has (imports, co-change, the existing detectors), so they can be built and checked without a new dependency. Folder clusters, blame and vocabulary need the map and pygit2 first.
+
+### Reading time: how long code takes to understand, in seconds
+
+Recorded 2026-12-12 at the owner's request. An estimate of the time a reader needs to understand a function, a module or a change, built from what the research measured and fitted to its data, so the number means something in seconds and not only in rank.
+
+What the research gives:
+
+- Cognitive complexity (Campbell, SonarSource) is the one purely code-based measure validated against human comprehension: a meta-analysis of about 24,000 understandability ratings of 427 snippets found it correlates positively with comprehension time and with subjective ratings, with mixed results for correctness and physiological measures (Muñoz Barón, Wyrich and Wagner, ESEM 2020). Their data, code and documentation are public on Zenodo (record 3949828); that is the calibration set.
+- Programmers read code less linearly than prose, and experts less linearly than novices (Busjahn et al.); a replication found the difference is mostly driven by the code's execution order (Peitek et al., ICPC 2020). So the model reads in execution order and charges for jumps, not top to bottom.
+- Identifiers that are words beat abbreviations and single letters: developers found defects about 20% faster (Hofmeister, Siegmund and Holt, 2017 and 2019).
+- Halstead's time, effort divided by the Stroud number 18 in seconds, is the classic estimate, and a NIST review found its units do not hold together and its early validations poorly designed. It is the baseline the model has to beat, not a part of it.
+
+The model, per function, in seconds:
+
+- **The pass.** Tokens in execution order, each costing a base time, scaled up for identifiers that are not words (abbreviations, single letters; the 20% finding is the starting prior) and for identifiers rare in the corpus.
+- **Jumps.** Every move against the line order, at a cost growing with the logarithm of the distance in lines.
+- **Lookups.** Every name defined elsewhere costs a lookup by where it lives: in the function, nothing; in the module, a little plus the line distance; in another module, more plus the tree distance from the structure section; the standard library and well-known packages, little. A lookup is cheaper the second time, until more names are in play than working memory holds (about four), after which they cost again; that is where the working-memory load measure feeds in.
+- **Branching.** Each cognitive complexity increment, which already weights nesting, costs a fixed time.
+
+The base time, the lookup costs and the per-increment time are parameters, fitted on the Zenodo data and checked on a held-out part of it. The fit needs least squares over several variables, which `statistics` does not do (it has only simple linear regression), so it runs once in a development script with numpy and the fitted numbers ship as constants beside the weights; numpy never becomes a runtime dependency.
+
+What it is for:
+
+- **Review cost of a change:** the reading time of the changed functions plus the lookups the change forces outside the diff, so a report can say "about 12 minutes to review, 5 of them spent outside the diff".
+- **Onboarding cost:** the reading time of everything reachable from an entry point (`walk_reachable` over imports and calls).
+- **Test cost:** the time to understand a failing test, including its fixture chain from fallout.
+- **Relative findings:** functions in the top decile of reading time for their package, as for every other measure here.
+
+Checks before it ships: on held-out snippets it must rank comprehension time better than cognitive complexity alone and better than Halstead's time, by rank correlation; and the dataset's languages have to be checked against what radaway reads, since a fit on another language transfers only partly. The seconds are calibrated averages, not a promise for any one reader; reports show them rounded, as minutes for anything over one.
+
+## Status
+
+- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 311 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.2% line coverage, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub.
+- Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow on GitHub, which runs only from `main`.

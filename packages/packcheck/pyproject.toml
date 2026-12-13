@@ -1,0 +1,30 @@
+[project]
+name = "radaway-packcheck"
+version = "0.1.0"
+description = "Checks on the rules themselves: noise on real code, and the expected outputs of the planted fixtures"
+readme = "README.md"
+authors = [
+    { name = "rhawk117", email = "noplaceLike127dot0dot0dot1@proton.me" },
+]
+requires-python = ">=3.14"
+dependencies = [
+    "cyclopts==5.5.3",
+    "msgspec>=0.22.0",
+    "radaway-astgrep",
+    "radaway-core",
+    "radaway-fallout",
+    "radaway-radengine",
+]
+
+[project.scripts]
+radaway-packcheck = "radaway_packcheck:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+radaway-astgrep = { workspace = true }
+radaway-core = { workspace = true }
+radaway-fallout = { workspace = true }
+radaway-radengine = { workspace = true }

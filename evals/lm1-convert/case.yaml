@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: lm1-convert
+tags: [smoke, rules-to-linter]
+context:
+  scaffold_script: fixture.sh

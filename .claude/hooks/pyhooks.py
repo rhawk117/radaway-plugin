@@ -1,0 +1,280 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["msgspec"]
+#
+# [tool.ty.environment]
+# root = ["."]
+# ///
+"""Claude Code hooks: format writes, diagnose reads, ask before new suppressions."""
+
+import argparse
+import asyncio
+import os
+import re
+import sys
+from collections import Counter
+from dataclasses import dataclass, field
+from enum import StrEnum, auto
+from itertools import chain
+from pathlib import Path
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
+
+import msgspec
+from hook_messages import HookInput, create_context_response, create_permission_response
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Sequence
+
+    from hook_messages import HookResponse
+
+
+class HookCommand(StrEnum):
+    FORMAT = auto()
+    DIAGNOSE = auto()
+    SUPPRESSIONS = auto()
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class HookOptions:
+    python_suffixes: tuple[str, ...] = ('.py', '.pyi')
+    formatted_notice: str = 'This file was automatically formatted.'
+    suppression_pattern: str = r'(?i)#\s*(?:ruff:\s*)?noqa\b|#\s*(?:type|ty):\s*ignore\b'
+    diagnostic_pattern: str = r'^\S+:\d+:\d+: '
+
+    def is_suppressed(self, line: str) -> bool:
+        return bool(re.search(self.suppression_pattern, line))
+
+    def is_diagnostic(self, line: str) -> bool:
+        return bool(re.match(self.diagnostic_pattern, line))
+
+    def select_diagnostics(self, output: str) -> Sequence[str]:
+        lines = output.splitlines()
+        return tuple(filter(self.is_diagnostic, lines))
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class TextChange:
+    before: str
+    after: str
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class AddedSuppressions:
+    lines: Sequence[str] = ()
+
+    @property
+    def reason(self) -> str:
+        listed = '\n'.join(self.lines)
+        return f'This change adds lint or type suppressions:\n{listed}'
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class SuppressionPolicy:
+    change: TextChange
+    options: HookOptions = field(default_factory=HookOptions)
+
+    def select_suppressed_lines(self, text: str) -> Iterator[str]:
+        lines = map(str.strip, text.splitlines())
+        return filter(self.options.is_suppressed, lines)
+
+    @property
+    def added_suppressions(self) -> Sequence[str]:
+        added = Counter(self.select_suppressed_lines(self.change.after))
+        added.subtract(self.select_suppressed_lines(self.change.before))
+        return tuple(added.elements())
+
+    def get_suppression_issues(self) -> AddedSuppressions | None:
+        if suppressions := self.added_suppressions:
+            return AddedSuppressions(lines=suppressions)
+
+        return None
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class CompletedRun:
+    command: str
+    exit_code: int
+    output: str
+    errors: str
+    failure_exit_code: int
+
+    @property
+    def failed(self) -> bool:
+        return self.exit_code >= self.failure_exit_code
+
+    @property
+    def flagged(self) -> bool:
+        return 0 < self.exit_code < self.failure_exit_code
+
+    @property
+    def failure(self) -> str:
+        lines = self.errors.splitlines()
+        detail = next(iter(lines), 'no error output')
+        return f'{self.command} exited {self.exit_code}: {detail}'
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class Toolchain:
+    project_dir: Path
+    failure_exit_code: int = 2
+
+    async def run(self, *arguments: str) -> CompletedRun:
+        process = await asyncio.create_subprocess_exec(
+            'uv',
+            'run',
+            '--quiet',
+            *arguments,
+            cwd=self.project_dir,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        output, errors = await process.communicate()
+        return CompletedRun(
+            command=' '.join(arguments[:2]),
+            exit_code=process.returncode or 0,
+            output=output.decode(),
+            errors=errors.decode(),
+            failure_exit_code=self.failure_exit_code,
+        )
+
+
+def describe_change(hook_input: HookInput) -> TextChange:
+    tool_input = hook_input.tool_input
+    if hook_input.tool_name == 'Edit':
+        return TextChange(
+            before=tool_input.old_string,
+            after=tool_input.new_string,
+        )
+
+    path = Path(tool_input.file_path)
+    before = path.read_text(encoding='utf-8') if path.exists() else ''
+    return TextChange(before=before, after=tool_input.content)
+
+
+@runtime_checkable
+class HookHandler(Protocol):
+    async def handle(self, hook_input: HookInput) -> HookResponse | None: ...
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class FormatHandler:
+    toolchain: Toolchain
+    options: HookOptions
+
+    async def handle(self, hook_input: HookInput) -> HookResponse | None:
+        formatting = await self.toolchain.run(
+            'ruff',
+            'format',
+            '--exit-non-zero-on-format',
+            hook_input.tool_input.file_path,
+        )
+
+        if formatting.failed:
+            return create_context_response(formatting.failure)
+
+        if formatting.flagged:
+            return create_context_response(self.options.formatted_notice)
+
+        return None
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class DiagnoseHandler:
+    toolchain: Toolchain
+    options: HookOptions
+
+    async def handle(self, hook_input: HookInput) -> HookResponse | None:
+        path = Path(hook_input.tool_input.file_path)
+        async with asyncio.TaskGroup() as group:
+            linting = group.create_task(self.run_checker('ruff', path))
+            typing = group.create_task(self.run_checker('ty', path))
+
+        diagnostics = chain(linting.result(), typing.result())
+        if listed := '\n'.join(diagnostics):
+            report = f'ruff and ty report for {path.name}:\n{listed}'
+            return create_context_response(report)
+
+        return None
+
+    async def run_checker(self, checker: str, path: Path) -> Sequence[str]:
+        fix_flags = ('--no-fix',) if checker == 'ruff' else ()
+        plain = ('--output-format', 'concise', '--color', 'never')
+        arguments = (checker, 'check', *fix_flags, *plain, str(path))
+        checking = await self.toolchain.run(*arguments)
+        if checking.failed:
+            return (checking.failure,)
+
+        return self.options.select_diagnostics(checking.output)
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class SuppressionHandler:
+    options: HookOptions
+
+    async def handle(self, hook_input: HookInput) -> HookResponse | None:
+        change = await asyncio.to_thread(describe_change, hook_input)
+        policy = SuppressionPolicy(change=change, options=self.options)
+
+        if issues := policy.get_suppression_issues():
+            return create_permission_response(issues.reason)
+
+        return None
+
+
+type HookHandlers = dict[HookCommand, HookHandler]
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class HookRouter:
+    options: HookOptions
+    handlers: HookHandlers = field(default_factory=dict)
+
+    async def dispatch(self, command: HookCommand, hook_input: HookInput) -> HookResponse | None:
+        path = Path(hook_input.tool_input.file_path)
+        if path.suffix not in self.options.python_suffixes:
+            return None
+
+        return await self.handlers[command].handle(hook_input)
+
+
+def create_hook_router(project_dir: Path) -> HookRouter:
+    options = HookOptions()
+    toolchain = Toolchain(project_dir=project_dir)
+    handlers: HookHandlers = {
+        HookCommand.FORMAT: FormatHandler(toolchain=toolchain, options=options),
+        HookCommand.DIAGNOSE: DiagnoseHandler(toolchain=toolchain, options=options),
+        HookCommand.SUPPRESSIONS: SuppressionHandler(options=options),
+    }
+    return HookRouter(options=options, handlers=handlers)
+
+
+def parse_command() -> HookCommand:
+    parser = argparse.ArgumentParser(
+        prog=__file__,
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument('command', choices=tuple(HookCommand))
+    return HookCommand(parser.parse_args().command)
+
+
+async def run_hook() -> int:
+    command = parse_command()
+    hook_input = msgspec.json.decode(sys.stdin.read(), type=HookInput)
+    cwd = os.getenv('CLAUDE_PROJECT_DIR', hook_input.cwd)
+
+    project_dir = Path(cwd)
+    router = create_hook_router(project_dir)
+
+    if response := await router.dispatch(command, hook_input):
+        sys.stdout.buffer.write(msgspec.json.encode(response))
+
+    return 0
+
+
+def main() -> int:
+    return asyncio.run(run_hook())
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

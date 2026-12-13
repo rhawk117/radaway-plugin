@@ -1,0 +1,24 @@
+{
+  "name": "radaway",
+  "version": "0.1.0",
+  "description": "A Claude Code plugin that measures AI slop and structural rot in Python code and treats it: a bitter reviewer, radiation therapy for code you just wrote, a treatment plan for a package's debt, your own rules in your own settings, and fallout, which weighs every function with the tests and test support it drags along.",
+  "author": {
+    "name": "rhawk117",
+    "email": "noplaceLike127dot0dot0dot1@proton.me",
+    "url": "https://github.com/rhawk117"
+  },
+  "homepage": "https://github.com/rhawk117/radaway-plugin",
+  "repository": "https://github.com/rhawk117/radaway-plugin",
+  "license": "MIT",
+  "skills": [
+    "./skills/agents/"
+  ],
+  "keywords": [
+    "code-review",
+    "technical-debt",
+    "refactoring",
+    "ast-grep",
+    "python",
+    "linting"
+  ]
+}

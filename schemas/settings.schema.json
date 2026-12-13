@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/rhawk117/radaway-plugin/main/schemas/settings.schema.json",
+  "title": "radaway settings",
+  "description": "One of ~/.claude/radaway/config.json, .claude/radaway/config.json or .claude/radaway/local/config.json; later files override earlier ones.",
+  "$ref": "#/$defs/Settings",
+  "$defs": {
+    "Settings": {
+      "title": "Settings",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "description": "the schema this file follows",
+          "type": "string",
+          "default": ""
+        },
+        "exclude": {
+          "description": "globs never measured",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "disable": {
+          "description": "rules and detectors to skip",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits"
+        },
+        "weights": {
+          "$ref": "#/$defs/WeightOverrides"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "Limits": {
+      "title": "Limits",
+      "type": "object",
+      "properties": {
+        "scatter_sites": {
+          "description": "scattered-discriminator: sites testing a field",
+          "type": "integer",
+          "minimum": 0,
+          "default": 3
+        },
+        "clump_size": {
+          "description": "data-clumps: parameters that travel together",
+          "type": "integer",
+          "minimum": 0,
+          "default": 3
+        },
+        "clump_functions": {
+          "description": "data-clumps: functions sharing a clump",
+          "type": "integer",
+          "minimum": 0,
+          "default": 3
+        },
+        "clump_max_params": {
+          "description": "data-clumps: most parameters compared",
+          "type": "integer",
+          "minimum": 0,
+          "default": 8
+        },
+        "schema_modules": {
+          "description": "implicit-schema: modules indexing a mapping",
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "schema_keys": {
+          "description": "implicit-schema: string keys they share",
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "mapping_sites": {
+          "description": "repeated-error-mapping: handlers",
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "envy_accesses": {
+          "description": "feature-envy: reads of another object",
+          "type": "integer",
+          "minimum": 0,
+          "default": 4
+        },
+        "envy_ratio": {
+          "description": "feature-envy: times its own reads",
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "seam_files": {
+          "description": "test-seam-gap: test files patching a name",
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "wrapper_callers": {
+          "description": "thin-wrapper: most callers",
+          "type": "integer",
+          "minimum": 0,
+          "default": 3
+        },
+        "helper_lines": {
+          "description": "thin-wrapper: most lines",
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "clone_statements": {
+          "description": "structural-clone: function statements",
+          "type": "integer",
+          "minimum": 0,
+          "default": 4
+        },
+        "clone_loop_statements": {
+          "description": "structural-clone: loop statements",
+          "type": "integer",
+          "minimum": 0,
+          "default": 3
+        },
+        "cohesion_methods": {
+          "description": "low-cohesion: methods before judging",
+          "type": "integer",
+          "minimum": 0,
+          "default": 4
+        },
+        "index_repeats": {
+          "description": "repeated-index: reads of one index",
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "constant_importers": {
+          "description": "constant-dependencies: importers",
+          "type": "integer",
+          "minimum": 0,
+          "default": 3
+        },
+        "constant_imports": {
+          "description": "constant-dependencies: constants",
+          "type": "integer",
+          "minimum": 0,
+          "default": 4
+        },
+        "line_expressions": {
+          "description": "dense-line: most expressions a line holds",
+          "type": "integer",
+          "minimum": 0,
+          "default": 4
+        },
+        "script_statements": {
+          "description": "script-function: statements",
+          "type": "integer",
+          "minimum": 0,
+          "default": 8
+        },
+        "script_locals": {
+          "description": "script-function: locals threaded through",
+          "type": "integer",
+          "minimum": 0,
+          "default": 4
+        },
+        "accumulator_locals": {
+          "description": "accumulator-locals: collections filled",
+          "type": "integer",
+          "minimum": 0,
+          "default": 3
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "WeightOverrides": {
+      "title": "WeightOverrides",
+      "type": "object",
+      "properties": {
+        "severity": {
+          "description": "weight by name",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "default": {}
+        },
+        "detector": {
+          "description": "weight by name",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "default": {}
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  }
+}

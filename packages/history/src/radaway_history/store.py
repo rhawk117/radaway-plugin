@@ -1,0 +1,95 @@
+"""Walks the commits behind HEAD and counts the lines each one changed in the files that matched."""
+
+import itertools
+import operator
+from collections import Counter
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import pygit2
+from pygit2 import GitError
+from radaway_core.grouping import group_by
+
+from radaway_history.domain import Commit, History
+from radaway_history.errors import EmptyHistoryError, HistoryUnreadableError
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
+    from pathlib import Path
+
+NAME_KEY = operator.attrgetter('name')
+LINES_PART = operator.attrgetter('lines')
+TREE_PART = operator.attrgetter('tree')
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FileChange:
+    diff: pygit2.Diff
+    position: int
+    delta: pygit2.DiffDelta
+
+    @property
+    def name(self) -> str:
+        return self.delta.new_file.raw_path.decode('utf-8', errors='replace')
+
+    @property
+    def lines(self) -> int:
+        patch = self.diff[self.position]
+        if patch is None:
+            return 0
+
+        _, added, removed = patch.line_stats
+        return added + removed
+
+
+def check_unmerged(parents: Sequence[pygit2.Oid]) -> bool:
+    return len(parents) <= 1
+
+
+def compare_with_parent(commit: pygit2.Commit) -> pygit2.Diff:
+    before = map(TREE_PART, commit.parents)
+    return commit.tree.diff_to_tree(*before, swap=True)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HistoryReader:
+    repository: Path
+    suffixes: tuple[str, ...]
+
+    def check_tracked(self, change: FileChange) -> bool:
+        return not self.suffixes or change.name.endswith(self.suffixes)
+
+    def list_changes(self, diff: pygit2.Diff) -> Iterable[FileChange]:
+        changes = (
+            FileChange(diff=diff, position=position, delta=delta)
+            for position, delta in enumerate(diff.deltas)
+        )
+        return filter(self.check_tracked, changes)
+
+    def read_commit(self, diff: pygit2.Diff) -> Commit:
+        grouped = group_by(self.list_changes(diff), NAME_KEY)
+        totals = {name: sum(map(LINES_PART, found)) for name, found in grouped.items()}
+        return Commit(files=tuple(grouped), lines=Counter(totals))
+
+    def walk_diffs(self, git: pygit2.Repository, commits: int) -> Iterable[pygit2.Diff]:
+        if git.head_is_unborn:
+            raise EmptyHistoryError(repository=self.repository)
+
+        walked = git.walk(git.head.target)
+        unmerged = (commit for commit in walked if check_unmerged(commit.parent_ids))
+        limit = commits if commits >= 0 else None
+        diffs = map(compare_with_parent, itertools.islice(unmerged, limit))
+        return filter(len, diffs)
+
+    def read_history(self, commits: int) -> History:
+        try:
+            diffs = self.walk_diffs(pygit2.Repository(self.repository), commits)
+            read = tuple(map(self.read_commit, diffs))
+        except GitError as error:
+            raise HistoryUnreadableError(repository=self.repository, detail=str(error)) from error
+
+        return History(commits=read)
+
+
+def create_history_reader(repository: Path, suffixes: Sequence[str]) -> HistoryReader:
+    return HistoryReader(repository=repository, suffixes=tuple(suffixes))

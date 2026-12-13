@@ -1,0 +1,32 @@
+[pytest]
+strict = true
+strict_markers = true
+testpaths = ["packages", "harness", "tests"]
+norecursedirs = [".*", "*.egg", "build", "dist", "node_modules", "venv", "fixtures", "src"]
+empty_parameter_set_mark = "fail_at_collect"
+faulthandler_timeout = "60"
+faulthandler_exit_on_timeout = true
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = "3"
+
+python_files = ["test_*.py"]
+addopts = [
+    "-ra",
+    "--import-mode=importlib",
+    "--tb=short",
+    "--durations=10",
+    "--showlocals",
+    "--cov",
+    "--cov-report=term-missing:skip-covered",
+    "--cov-report=xml",
+]
+filterwarnings = ["error"]
+
+markers = [
+    "smoke: runs an entry-point concept through real resources (a command line over a real repository)",
+    "unit: uses fakes and memory only",
+    "integration: touches real git, a child process, ast-grep or the filesystem",
+    "e2e: runs the plugin from outside, through a bin/radaway-* launcher in a child process",
+    "regression: tests something which previously failed before",
+    "agents: test case markers focused on AI code generation quality",
+]

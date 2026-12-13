@@ -1,0 +1,27 @@
+[project]
+name = "radaway-testkit"
+version = "0.1.0"
+description = "Test support shared by every radaway package: builders, fakes, scratch repositories and the planted fixtures"
+readme = "README.md"
+authors = [
+    { name = "rhawk117", email = "noplaceLike127dot0dot0dot1@proton.me" },
+]
+requires-python = ">=3.14"
+dependencies = [
+    "msgspec>=0.22.0",
+    "pytest>=9.1.1",
+    "radaway-core",
+    "radaway-dosimeter",
+    "radaway-radengine",
+    "radaway-report",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+radaway-core = { workspace = true }
+radaway-dosimeter = { workspace = true }
+radaway-radengine = { workspace = true }
+radaway-report = { workspace = true }

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Runs the dosimeter through radaway::run_package.
+# The first run on a machine downloads the dependencies.
+
+setup_environment() {
+  set -euo pipefail
+  local bin_dir
+  bin_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+  # shellcheck source=bin/radaway-lib
+  source "${bin_dir}/radaway-lib"
+}
+
+main() {
+  setup_environment
+  radaway::run_package dosimeter "$@"
+}
+
+main "$@"
