@@ -18,7 +18,6 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
     from pathlib import Path
 
-
 NAME_KEY = operator.attrgetter('name')
 LINES_PART = operator.attrgetter('lines')
 TREE_PART = operator.attrgetter('tree')

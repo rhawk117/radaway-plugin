@@ -26,6 +26,9 @@ class ScratchRepository:
         for name, text in files.items():
             write_file(self.root.joinpath(name), textwrap.dedent(text).lstrip())
 
+    def read_head(self) -> str:
+        return self.runner.run('git', 'rev-parse', 'HEAD').out.strip()
+
     def commit_all(self) -> None:
         self.runner.run('git', 'add', '-A')
         self.runner.run('git', *IDENTITY, 'commit', '-qm', 'base')
