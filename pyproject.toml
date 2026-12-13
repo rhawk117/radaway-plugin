@@ -1,0 +1,74 @@
+[project]
+name = "radaway-plugin"
+version = "0.1.0"
+description = "A Claude Code plugin that measures AI slop and structural rot in code and treats it"
+readme = "README.md"
+authors = [
+    { name = "rhawk117", email = "noplaceLike127dot0dot0dot1@proton.me" },
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.11.29,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+check = [
+    "mdformat>=1.0.0",
+    "mdformat-frontmatter>=2.1.2",
+    "prek>=0.5.9",
+    "ruff>=0.17.1",
+    "shellcheck-py>=0.11.0.1",
+    "shfmt-py>=4.2.0",
+    "ty>=0.0.88",
+]
+test = [
+    "hypothesis>=6.169.4",
+    "radaway-testkit",
+    "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
+    "pytest-randomly>=5.0.0",
+    "pytest-xdist>=3.8.0",
+    "defusedxml>=0.7.1",
+]
+dev = [{ include-group = "check" }, { include-group = "test" }]
+security = ["pysentry-rs>=0.5.0"]
+
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+radaway-testkit = { workspace = true }
+
+[tool.uv.workspace]
+members = ["packages/*", "harness/*"]
+
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["packages"]
+omit = ["*/test_*.py", "*/conftest.py"]
+
+[tool.coverage.report]
+include = ["packages/*/src/**/*.py"]
+include_namespace_packages = true
+show_missing = true
+skip_covered = true
+skip_empty = true
+precision = 1
+
+[tool.pysentry]
+version = 1
+
+[tool.pysentry.defaults]
+format = "sarif"
+fail_on = "high"
+scope = "all"
+
+[tool.pysentry.sources]
+enabled = ["pypa", "pypi", "osv"]
+
+[tool.pysentry.maintenance]
+forbid_quarantined = true
