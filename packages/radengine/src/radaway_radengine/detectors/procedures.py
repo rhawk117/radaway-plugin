@@ -35,8 +35,10 @@ class LocalUsage:
 def read_assigned_names(node: ast.AST) -> Sequence[str]:
     if isinstance(node, ast.Assign):
         return tuple(target.id for target in node.targets if isinstance(target, ast.Name))
+
     if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
         return (node.target.id,)
+
     return ()
 
 

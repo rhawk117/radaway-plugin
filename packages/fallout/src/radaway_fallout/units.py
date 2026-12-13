@@ -169,10 +169,13 @@ def read_suite_units(source: SourceFile, suite: ast.ClassDef) -> Iterator[Unit]:
 def read_test_node(source: SourceFile, node: ast.stmt) -> Sequence[Unit]:
     if check_function_node(node):
         return (Unit(kind=classify_function(node, None), source=source, node=node, owner=None),)
+
     if not isinstance(node, ast.ClassDef):
         return ()
+
     if node.name.startswith(SUITE_PREFIX):
         return tuple(read_suite_units(source, node))
+
     return (Unit(kind=UnitKind.FAKE, source=source, node=node, owner=None),)
 
 

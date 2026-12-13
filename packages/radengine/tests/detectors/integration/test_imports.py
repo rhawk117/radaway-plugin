@@ -67,14 +67,15 @@ CYCLE = 'runtime import cycle: pkg.alpha -> pkg.beta -> pkg.gamma'
 DEFERRED = 'pkg.late imports pkg.delta inside a function: a cycle being dodged?'
 
 
+@pytest.fixture
+def cycle_detector() -> Detector:
+    return ImportCycles(limits=Limits())
+
+
 class TestImportCycles:
     @pytest.fixture
-    def detector(self) -> Detector:
-        return ImportCycles(limits=Limits())
-
-    @pytest.fixture
-    def summaries(self, source_tree: SourceTree, detector: Detector) -> Sequence[str]:
-        found = detector.find_problems(source_tree.load(PACKAGE))
+    def summaries(self, source_tree: SourceTree, cycle_detector: Detector) -> Sequence[str]:
+        found = cycle_detector.find_problems(source_tree.load(PACKAGE))
         return tuple(finding.summary for finding in found)
 
     def test_the_cycle_is_reported_once(self, summaries: Sequence[str]) -> None:
@@ -89,12 +90,8 @@ class TestImportCycles:
 
 class TestTypeCheckingGuard:
     @pytest.fixture
-    def detector(self) -> Detector:
-        return ImportCycles(limits=Limits())
-
-    @pytest.fixture
-    def cycles(self, source_tree: SourceTree, detector: Detector) -> frozenset[str]:
-        found = detector.find_problems(source_tree.load(GUARD_PACKAGE))
+    def cycles(self, source_tree: SourceTree, cycle_detector: Detector) -> frozenset[str]:
+        found = cycle_detector.find_problems(source_tree.load(GUARD_PACKAGE))
         return frozenset(finding.summary for finding in found)
 
     @pytest.mark.regression

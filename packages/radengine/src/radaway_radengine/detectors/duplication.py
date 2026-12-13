@@ -188,8 +188,10 @@ def read_patch_target(call: ast.Call) -> str | None:
     if function.endswith(PATH_PATCHERS) and isinstance(first, ast.Constant):
         target, *_ = arguments
         return target
+
     if function.endswith(OBJECT_PATCHERS) and len(arguments) > SINGLE_ARGUMENT:
         return ATTRIBUTE_JOIN.join(arguments)
+
     return None
 
 
