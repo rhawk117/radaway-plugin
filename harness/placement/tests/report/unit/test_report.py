@@ -49,12 +49,21 @@ def read_mdformat_options(root: Path) -> dict[str, object]:
     return options
 
 
+def render_packages(packages: Sequence[PackageRows]) -> str:
+    return render_report(packages, compute_study(packages), LISTING)
+
+
 def render_study(rows_by_package: Sequence[Sequence[FileRow]]) -> str:
     rows = tuple(
         PackageRows(package=package, rows=package_rows, unreadable=UNREADABLE)
         for package, package_rows in zip(STUDY_PACKAGES, rows_by_package, strict=True)
     )
-    return render_report(rows, compute_study(rows), LISTING)
+    return render_packages(rows)
+
+
+def render_one_package(files: Sequence[FileRow]) -> str:
+    first = PackageRows(package=STUDY_PACKAGES[0], rows=files, unreadable=UNREADABLE)
+    return render_packages((first,))
 
 
 def pick_value[T](values: Sequence[T], index: int) -> T:
@@ -168,13 +177,13 @@ class TestReportProperties:
 
     @given(files=st.lists(rows, max_size=8))
     def test_no_text_has_a_negative_zero(self, files: Sequence[FileRow]) -> None:
-        text = render_study(tuple(files for _ in STUDY_PACKAGES))
+        text = render_one_package(files)
 
         assert '-0.000' not in text
 
     @given(files=st.lists(rows, max_size=8))
     def test_mdformat_never_changes_the_text(self, files: Sequence[FileRow]) -> None:
-        text = render_study(tuple(files for _ in STUDY_PACKAGES))
+        text = render_one_package(files)
         options = {'wrap': 'keep', 'number': True, 'end_of_line': 'lf'}
 
         assert mdformat.text(text, options=options) == text

@@ -103,6 +103,14 @@ class TestAdjustedScore:
     flat = (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0)
     lines = (10.0, 40.0, 20.0, 30.0, 90.0, 15.0, 60.0, 70.0)
     importers = (1.0, 5.0, 2.0, 9.0, 3.0, 4.0, 8.0, 7.0)
+    shared_measure = (1.0, 5.0, 4.0, 7.0, 2.0, 3.0, 8.0, 6.0)
+    shared_outcome = (1.0, 6.0, 2.0, 8.0, 3.0, 4.0, 7.0, 5.0)
+    shared_plain = 0.8809523809523809
+    shared_adjusted = -0.02844638949671789
+    hidden_measure = (2.0, 6.0, 1.0, 8.0, 3.0, 7.0, 5.0, 4.0)
+    hidden_outcome = (4.0, 7.0, 2.0, 3.0, 8.0, 5.0, 1.0, 6.0)
+    hidden_plain = 0.047619047619047616
+    hidden_adjusted = 0.8199774770511006
     triple_lines = (30.0, 120.0, 60.0, 90.0, 270.0, 45.0, 180.0, 210.0)
     controls = Controls(code_lines=lines, importers=importers)
 
@@ -119,6 +127,18 @@ class TestAdjustedScore:
         score = compute_adjusted_score(self.measure, self.lookalike, self.controls)
         assert score is not None
         assert score > 0.9
+
+    def test_an_agreement_through_file_length_alone_leaves_no_score(self) -> None:
+        plain = compute_rank_correlation(self.shared_measure, self.shared_outcome)
+        adjusted = compute_adjusted_score(self.shared_measure, self.shared_outcome, self.controls)
+        assert plain == pytest.approx(self.shared_plain)
+        assert adjusted == pytest.approx(self.shared_adjusted)
+
+    def test_controls_that_hide_an_agreement_are_removed_to_show_it(self) -> None:
+        plain = compute_rank_correlation(self.hidden_measure, self.hidden_outcome)
+        adjusted = compute_adjusted_score(self.hidden_measure, self.hidden_outcome, self.controls)
+        assert plain == pytest.approx(self.hidden_plain)
+        assert adjusted == pytest.approx(self.hidden_adjusted)
 
     def test_a_constant_measure_has_no_score(self) -> None:
         assert compute_adjusted_score(self.flat, self.outcome, self.controls) is None
@@ -169,7 +189,11 @@ class TestAdjustedScoreProperties:
         negated = tuple(-value for value in case.measure)
         before = compute_adjusted_score(case.measure, case.outcome, case.controls)
         after = compute_adjusted_score(negated, case.outcome, case.controls)
-        assert after == pytest.approx(None if before is None else -before)
+        expected = None
+        if before is not None:
+            expected = -before
+
+        assert after == pytest.approx(expected)
 
     @given(case=build_case())
     @example(case=FLAT_CASE)

@@ -6,6 +6,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 import pytest
+from radaway_placement.formulas import ModulePlacement
 from radaway_placement.rows import build_package_rows
 from radaway_placement.study import StudyPackage
 from radaway_testkit.repositories import IDENTITY, ScratchRepository
@@ -13,15 +14,18 @@ from radaway_testkit.repositories import IDENTITY, ScratchRepository
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from radaway_placement.rows import PackageRows
+    from radaway_placement.rows import FileRow, PackageRows
 
 DEMO_NAME = 'Demo App'
 HELPER = 'src/demo/sub/b.py'
 CALLER = 'src/demo/a.py'
+GUARDED_CALLER = 'src/demo/pkg/c.py'
 MOVED_CALLER = 'src/other/a.py'
 GONE = 'src/demo/gone.py'
 BROKEN = 'src/demo/broken.py'
 TEST_FILE = 'src/demo/tests/test_a.py'
+HELPER_CHURN = 4
+UNGUARDED_HELPER = ModulePlacement(importers=1, drift=1, move_gain=1.0, outside_share=1.0)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -48,6 +52,11 @@ def demo_study(tmp_path: Path) -> DemoStudy:
         'src/demo/__init__.py': '',
         CALLER: 'from demo.sub.b import helper\n\nkey = lambda value: helper(value)\n',
         'src/demo/sub/__init__.py': '',
+        'src/demo/pkg/__init__.py': '',
+        GUARDED_CALLER: (
+            'from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n'
+            '    from demo.sub.b import helper\n'
+        ),
         HELPER: '# a comment\n\ndef helper(value):\n    return value\n',
         GONE: 'ANSWER = 1\n',
         BROKEN: 'def (\n',
@@ -74,6 +83,11 @@ def demo_rows(demo_study: DemoStudy) -> PackageRows:
     return build_package_rows(demo_study.clones, demo_study.package)
 
 
+@pytest.fixture
+def helper_row(demo_rows: PackageRows) -> FileRow:
+    return next(row for row in demo_rows.rows if row.path == HELPER)
+
+
 class TestRows:
     def test_every_non_test_file_has_a_row(self, demo_rows: PackageRows) -> None:
         paths = {row.path for row in demo_rows.rows}
@@ -81,6 +95,8 @@ class TestRows:
         assert paths == {
             'src/demo/__init__.py',
             'src/demo/sub/__init__.py',
+            'src/demo/pkg/__init__.py',
+            GUARDED_CALLER,
             CALLER,
             HELPER,
             GONE,
@@ -108,8 +124,26 @@ class TestRows:
     def test_the_importer_count_comes_from_the_links(self, demo_rows: PackageRows) -> None:
         importers = {row.path: row.placement.importers for row in demo_rows.rows}
 
-        assert importers[HELPER] == 1
+        assert importers[HELPER] == 2
         assert importers[CALLER] == 0
+
+    def test_the_drift_is_the_distance_to_the_folder_all_importers_share(
+        self, helper_row: FileRow
+    ) -> None:
+        assert helper_row.placement.drift == 1
+
+    def test_the_move_gain_compares_the_folder_with_the_best_folder(
+        self, helper_row: FileRow
+    ) -> None:
+        assert helper_row.placement.move_gain == pytest.approx(1.0)
+
+    def test_the_outside_share_counts_the_links_to_other_folders(self, helper_row: FileRow) -> None:
+        assert helper_row.placement.outside_share == pytest.approx(1.0)
+
+    def test_the_unguarded_placement_leaves_out_a_type_checking_import(
+        self, helper_row: FileRow
+    ) -> None:
+        assert helper_row.unguarded == UNGUARDED_HELPER
 
     def test_an_unreadable_file_is_named_instead_of_given_a_row(
         self, demo_rows: PackageRows
@@ -124,6 +158,11 @@ class TestOutcomes:
 
         assert fixes[HELPER] == 1
         assert fixes[GONE] == 0
+
+    def test_later_churn_is_the_lines_changed_by_the_later_commits(
+        self, helper_row: FileRow
+    ) -> None:
+        assert helper_row.outcome.churn == HELPER_CHURN
 
     def test_a_moved_file_is_followed_to_its_last_name(self, demo_rows: PackageRows) -> None:
         moved = next(row for row in demo_rows.rows if row.path == CALLER)
