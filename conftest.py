@@ -1,13 +1,8 @@
 import os
-import tomllib
-from fnmatch import fnmatch
 from pathlib import Path
-from typing import Any
 
 import pytest
 from hypothesis import settings
-
-pytest_plugins = ['pytester']
 
 
 def resolve_hypothesis_profile() -> str:
@@ -25,32 +20,29 @@ TIER_NAMES = frozenset({'unit', 'integration', 'smoke', 'e2e'})
 SHORTEST_TIERED_PATH = 3
 
 
-def find_tests_parts(path: Path) -> tuple[str, ...] | None:
-    parts = path.parts
-    if TESTS_DIRECTORY not in parts:
-        return None
-
-    last = len(parts) - 1 - parts[::-1].index(TESTS_DIRECTORY)
-    return parts[last + 1 :]
+def find_tests_root(path: Path) -> Path | None:
+    return next((parent for parent in path.parents if parent.name == TESTS_DIRECTORY), None)
 
 
-def has_tier_directory(relative_parts: tuple[str, ...]) -> bool:
-    return len(relative_parts) >= SHORTEST_TIERED_PATH and relative_parts[-2] in TIER_NAMES
+def read_tier(path: Path) -> str:
+    tests_root = find_tests_root(path)
+    if not tests_root or len(path.relative_to(tests_root).parts) < SHORTEST_TIERED_PATH:
+        return ''
+
+    folder = path.parent.name
+    return folder if folder in TIER_NAMES else ''
 
 
 def is_test_module(config: pytest.Config, file_path: Path) -> bool:
-    patterns: list[str] = config.getini('python_files')
-    return file_path.suffix == '.py' and any(
-        fnmatch(file_path.name, pattern) for pattern in patterns
-    )
+    patterns = map(str, config.getini('python_files'))
+    return any(map(file_path.match, patterns))
 
 
 def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> None:
     if not is_test_module(parent.config, file_path):
         return
 
-    relative_parts = find_tests_parts(file_path)
-    if relative_parts is None or has_tier_directory(relative_parts):
+    if not find_tests_root(file_path) or read_tier(file_path):
         return
 
     tiers = ', '.join(sorted(TIER_NAMES))
@@ -62,12 +54,9 @@ def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> None:
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    for item in items:
-        relative_parts = find_tests_parts(item.path)
-        if relative_parts is None or not has_tier_directory(relative_parts):
-            continue
-
-        item.add_marker(relative_parts[-2])
+    tiered = (item for item in items if read_tier(item.path))
+    for item in tiered:
+        item.add_marker(read_tier(item.path))
 
 
 @pytest.fixture
@@ -76,30 +65,6 @@ def isolated_workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-@pytest.fixture
-def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    home = tmp_path.joinpath('home')
-    home.mkdir()
-
-    isolated_environment: dict[str, str] = dict.fromkeys(('HOME', 'USERPROFILE'), str(home))
-    isolated_environment.update({
-        'XDG_CONFIG_HOME': str(home.joinpath('.config')),
-        'XDG_CACHE_HOME': str(home.joinpath('.cache')),
-        'XDG_DATA_HOME': str(home.joinpath('.local', 'share')),
-    })
-
-    for env_var, value in isolated_environment.items():
-        monkeypatch.setenv(env_var, value)
-
-    return home
-
-
 @pytest.fixture(scope='session')
 def repository_root() -> Path:
     return Path(__file__).parent.resolve()
-
-
-@pytest.fixture
-def pyproject_file(repository_root: Path) -> dict[str, Any]:
-    contents = repository_root.joinpath('pyproject.toml').read_text('utf-8')
-    return tomllib.loads(contents)

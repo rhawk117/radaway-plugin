@@ -17,20 +17,24 @@ PAIRS = st.lists(st.tuples(st.sampled_from('abcd'), st.integers()))
 FIRST_LETTER = operator.itemgetter(0)
 
 
-def list_misplaced(grouped: dict[str, Sequence[str]]) -> set[str]:
-    placed = ((key, word) for key, words in grouped.items() for word in words)
-    return {word for key, word in placed if FIRST_LETTER(word) != key}
+def count_paired_values(pairs: Sequence[tuple[str, int]], key: str) -> Counter[int]:
+    return Counter(value for name, value in pairs if name == key)
 
 
 class TestGrouping:
     @given(words=WORDS)
     def test_every_item_lands_under_its_own_key(self, words: list[str]) -> None:
-        assert not list_misplaced(group_by(words, FIRST_LETTER))
+        grouped = group_by(words, FIRST_LETTER)
+        misplaced = {
+            key for key, members in grouped.items() if set(map(FIRST_LETTER, members)) != {key}
+        }
+        assert not misplaced
 
     @given(words=WORDS)
     def test_no_item_is_lost_or_doubled(self, words: list[str]) -> None:
         grouped = group_by(words, FIRST_LETTER)
-        assert Counter(itertools.chain.from_iterable(grouped.values())) == Counter(words)
+        members = itertools.chain.from_iterable(grouped.values())
+        assert Counter(members) == Counter(words)
 
     @given(words=WORDS)
     def test_keys_come_in_order(self, words: list[str]) -> None:
@@ -40,6 +44,5 @@ class TestGrouping:
 
     @given(pairs=PAIRS)
     def test_pairs_keep_each_value_under_its_key(self, pairs: list[tuple[str, int]]) -> None:
-        grouped = group_pairs(pairs)
-        regrouped = Counter((key, value) for key, values in grouped.items() for value in values)
-        assert regrouped == Counter(pairs)
+        counted = {key: Counter(values) for key, values in group_pairs(pairs).items()}
+        assert counted == {key: count_paired_values(pairs, key) for key in dict(pairs)}

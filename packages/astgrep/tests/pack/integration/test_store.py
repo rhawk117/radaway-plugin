@@ -10,9 +10,14 @@ from radaway_core.taxonomy import Principle
 
 if TYPE_CHECKING:
     from radaway_astgrep import RulePack
-
+    from radaway_astgrep.domain import RuleDocument
 
 KNOWN_PRINCIPLES = frozenset(Principle)
+
+
+def read_family(rule: RuleDocument) -> str:
+    family, _, _ = rule.rule_id.partition('-')
+    return family
 
 
 class TestPackagedPack:
@@ -24,13 +29,14 @@ class TestPackagedPack:
         assert pack.config.is_file()
 
     def test_rules_load_from_every_rule_file(self, pack: RulePack) -> None:
-        prefixes = {rule.rule_id.partition('-')[0] for rule in pack.load_rules()}
-        assert prefixes == {'flow', 'idiom', 'name', 'test', 'type'}
+        rules = pack.load_rules()
+        assert set(map(read_family, rules)) == {'flow', 'idiom', 'name', 'test', 'type'}
 
-    def test_notes_cover_rules_and_detectors(self, pack: RulePack) -> None:
-        notes = pack.load_notes()
-        assert 'flow-failure-as-none' in notes
-        assert 'tramp-parameters' in notes
+    def test_notes_cover_rules(self, pack: RulePack) -> None:
+        assert 'flow-failure-as-none' in pack.load_notes()
+
+    def test_notes_cover_detectors(self, pack: RulePack) -> None:
+        assert 'tramp-parameters' in pack.load_notes()
 
     def test_the_grades_are_the_six_stages_of_radiation_sickness(self, pack: RulePack) -> None:
         grades = pack.load_weights().grade

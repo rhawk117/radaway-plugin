@@ -1,5 +1,6 @@
 """A query matches when every term appears; ruff's settings dump tells which codes are on."""
 
+import msgspec
 import pytest
 from radaway_instructions.catalog.domain import Query, RuffRule, read_enabled_codes
 
@@ -32,23 +33,15 @@ class TestQuery:
         assert not explained.check_rule(RULE)
 
     def test_a_rule_without_a_code_never_matches(self, shallow: Query) -> None:
-        nameless = RuffRule(
-            code=None,
-            name=RULE.name,
-            linter=None,
-            summary=RULE.summary,
-            explanation='',
-            preview=False,
-            fix_availability='None',
-        )
-        assert not shallow.check_rule(nameless)
+        codeless = msgspec.structs.replace(RULE, code=None)
+        assert not shallow.check_rule(codeless)
 
 
 def test_enabled_codes_are_read_from_the_settings_dump() -> None:
-    settings = [
+    settings = (
         'linter.rules.enabled = [',
         '\tmutable-argument-default (B006),',
         '\tline-too-long (E501),',
         ']',
-    ]
+    )
     assert read_enabled_codes(settings) == {'B006', 'E501'}

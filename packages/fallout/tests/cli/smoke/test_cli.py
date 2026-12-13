@@ -1,10 +1,11 @@
 """The fallout command line: every function of a package weighed with its tests."""
 
-import json
 from typing import TYPE_CHECKING
 
+import msgspec
 from radaway_core.cli import EXIT_OK
 from radaway_fallout import main
+from radaway_fallout.weighing import FalloutReport
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -17,10 +18,11 @@ class TestFalloutCommand:
         self, repository_root: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         fixtures = repository_root.joinpath('harness', 'testkit', 'fixtures', 'pack', 'fallout')
-        roots = [str(fixtures.joinpath('ledger')), str(fixtures.joinpath('tests'))]
-        code = main([*roots, '--top', '1'])
-        weighed = json.loads(capsys.readouterr().out)
-        [heaviest] = weighed['weights']
+        ledger = str(fixtures.joinpath('ledger'))
+        tests = str(fixtures.joinpath('tests'))
+        code = main((ledger, tests, '--top', '1'))
+        report = msgspec.json.decode(capsys.readouterr().out, type=FalloutReport)
+        [heaviest] = report.weights
         assert code == EXIT_OK
-        assert heaviest['function'] == 'ledger.books:Book.__init__'
-        assert heaviest['weight'] == 27
+        assert heaviest.function == 'ledger.books:Book.__init__'
+        assert heaviest.weight == 27

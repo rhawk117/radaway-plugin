@@ -1,5 +1,7 @@
 """Weights price each source and grade a dose; a hit decodes from ast-grep's JSON."""
 
+import math
+
 import msgspec
 import pytest
 from hypothesis import example, given
@@ -11,15 +13,12 @@ WEIGHTS = Weights(
     scale=Scale(lines=1000, gray=20),
     severity={'error': 5, 'warning': 3},
     detector={'default': 3, 'import-cycle': 5},
-    note={},
-    grade=[
+    grade=(
         Grade(name='subclinical', ceiling=1.0, verdict='fine'),
         Grade(name='mild', ceiling=2.0, verdict='tired'),
-        Grade(name='lethal', ceiling=float('inf'), verdict='gone'),
-    ],
+        Grade(name='lethal', ceiling=math.inf, verdict='gone'),
+    ),
 )
-
-
 DOSES = st.floats(min_value=0, allow_nan=False, allow_infinity=False)
 CEILING = 1.0
 

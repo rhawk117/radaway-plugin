@@ -8,6 +8,7 @@ from radaway_fallout.weighing import weigh_package
 from radaway_testkit.ledger import HAND_WEIGHED
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
     from radaway_fallout.weighing import FalloutReport
@@ -15,12 +16,12 @@ if TYPE_CHECKING:
 
 class TestLedgerFallout:
     @pytest.fixture
-    def roots(self, repository_root: Path) -> list[Path]:
+    def roots(self, repository_root: Path) -> Sequence[Path]:
         fixtures = repository_root.joinpath('harness', 'testkit', 'fixtures', 'pack', 'fallout')
-        return [fixtures.joinpath('ledger'), fixtures.joinpath('tests')]
+        return (fixtures.joinpath('ledger'), fixtures.joinpath('tests'))
 
     @pytest.fixture
-    def whole(self, roots: list[Path]) -> FalloutReport:
+    def whole(self, roots: Sequence[Path]) -> FalloutReport:
         return weigh_package(roots)
 
     def test_weights_are_the_hand_worked_ones(self, whole: FalloutReport) -> None:
@@ -33,7 +34,7 @@ class TestLedgerFallout:
         }
         assert not rising
 
-    def test_weight_is_own_lines_plus_test_and_support_lines(self, whole: FalloutReport) -> None:
+    def test_weight_is_the_sum_of_its_line_counts(self, whole: FalloutReport) -> None:
         mismatched = {
             weight.function
             for weight in whole.weights
@@ -41,7 +42,7 @@ class TestLedgerFallout:
         }
         assert not mismatched
 
-    def test_scoping_to_a_file_weighs_only_its_functions(self, roots: list[Path]) -> None:
+    def test_scoping_to_a_file_weighs_only_its_functions(self, roots: Sequence[Path]) -> None:
         files = (roots[0].joinpath('report.py'),)
         scoped = weigh_package(roots, files)
         assert {weight.file for weight in scoped.weights} == {'ledger/report.py'}

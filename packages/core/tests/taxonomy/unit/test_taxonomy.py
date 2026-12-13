@@ -1,5 +1,7 @@
 """Reach is worked out from where a finding's sites are, never labelled by hand."""
 
+import itertools
+
 from hypothesis import given
 from hypothesis import strategies as st
 from radaway_core.taxonomy import Principle, Reach, measure_reach
@@ -31,7 +33,8 @@ class TestMeasureReach:
     def test_sites_in_two_modules_or_more_are_gamma(
         self, principle: Principle, distinct: list[str], extra: list[str]
     ) -> None:
-        assert measure_reach(principle, (*distinct, *extra)) is Reach.GAMMA
+        files = tuple(itertools.chain(distinct, extra))
+        assert measure_reach(principle, files) is Reach.GAMMA
 
     @given(files=st.lists(MODULES, min_size=2))
     def test_any_repeated_duplicate_is_neutron(self, files: list[str]) -> None:

@@ -22,8 +22,6 @@ from radaway_core.settings import (
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
-REPOSITORY_ENVY = 8
-GLOBAL_LINE_EXPRESSIONS = 8
 SETTINGS_KEYS = frozenset(field.encode_name for field in msgspec.structs.fields(Settings))
 LIMIT_NAMES = tuple(field.encode_name for field in msgspec.structs.fields(Limits))
 KEYS = st.from_regex(r'[a-z][a-z_]{2,15}', fullmatch=True)
@@ -36,19 +34,30 @@ def write_settings(folder: Path, settings: Mapping[str, object]) -> None:
 
 
 class TestLayers:
+    global_envy = 6
+    repository_envy = 8
+    global_line_expressions = 8
+
     @pytest.fixture
     def repository(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         claude = tmp_path.joinpath('claude-home')
         monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(claude))
         root = tmp_path.joinpath('shop')
         root.joinpath('.git').mkdir(parents=True)
+        global_limits = {
+            'envy_accesses': self.global_envy,
+            'line_expressions': self.global_line_expressions,
+        }
         write_settings(
             claude.joinpath('radaway'),
-            {'disable': ['name-too-short'], 'limits': {'envy_accesses': 6, 'line_expressions': 8}},
+            {'disable': ['name-too-short'], 'limits': global_limits},
         )
         write_settings(
             root.joinpath('.claude', 'radaway'),
-            {'exclude': ['src/shop/migrations/**'], 'limits': {'envy_accesses': 8}},
+            {
+                'exclude': ['src/shop/migrations/**'],
+                'limits': {'envy_accesses': self.repository_envy},
+            },
         )
         write_settings(
             root.joinpath('.claude', 'radaway', 'local'),
@@ -56,13 +65,20 @@ class TestLayers:
         )
         return root
 
-    def test_closer_files_win_and_lists_accumulate(self, repository: Path) -> None:
-        settings = load_configuration(repository.joinpath('src')).settings
-        [excluded] = settings.exclude
+    @pytest.fixture
+    def settings(self, repository: Path) -> Settings:
+        return load_configuration(repository.joinpath('src')).settings
+
+    def test_a_closer_file_wins(self, settings: Settings) -> None:
+        assert settings.limits.envy_accesses == self.repository_envy
+
+    def test_disabled_names_accumulate_across_files(self, settings: Settings) -> None:
         assert set(settings.disable) == {'name-too-short', 'lonely-abstraction'}
+
+    def test_a_setting_only_one_file_holds_is_kept(self, settings: Settings) -> None:
+        [excluded] = settings.exclude
+        assert settings.limits.line_expressions == self.global_line_expressions
         assert excluded == 'src/shop/migrations/**'
-        assert settings.limits.envy_accesses == REPOSITORY_ENVY
-        assert settings.limits.line_expressions == GLOBAL_LINE_EXPRESSIONS
         assert settings.weights.detector == {'data-clumps': 1}
 
     def test_the_repository_root_is_found_from_below(self, repository: Path) -> None:
@@ -102,9 +118,10 @@ def check_unknown_limit(key: str) -> bool:
 def open_repository(settings: Mapping[str, object]) -> Generator[Path]:
     with tempfile.TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
         root = Path(folder).joinpath('repository')
+        claude_home = Path(folder).joinpath('claude-home')
         root.joinpath('.git').mkdir(parents=True)
         write_settings(root.joinpath('.claude', 'radaway'), settings)
-        patch.setenv('CLAUDE_CONFIG_DIR', str(Path(folder).joinpath('claude-home')))
+        patch.setenv('CLAUDE_CONFIG_DIR', str(claude_home))
         yield root
 
 
@@ -120,7 +137,8 @@ def check_refused(settings: Mapping[str, object]) -> bool:
 class TestRefusals:
     @pytest.fixture
     def isolated_global(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(tmp_path.joinpath('claude-home')))
+        claude_home = tmp_path.joinpath('claude-home')
+        monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(claude_home))
 
     @pytest.fixture
     def root(self, tmp_path: Path) -> Path:

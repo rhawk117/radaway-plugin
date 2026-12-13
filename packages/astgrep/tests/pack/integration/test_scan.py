@@ -23,16 +23,16 @@ class TestRuleScanner:
         tmp_path.joinpath('sgconfig.yml').write_text('ruleDirs: [rules]\n', encoding='utf-8')
         return RulePack(root=tmp_path)
 
+    @pytest.fixture
+    def broken_scanner(self, broken_pack: RulePack, tmp_path: Path) -> RuleScanner:
+        configuration = Configuration(root=tmp_path.resolve())
+        return RuleScanner(pack=broken_pack, configuration=configuration)
+
     def test_a_pack_ast_grep_cannot_load_is_refused(
-        self, broken_pack: RulePack, tmp_path: Path
+        self, broken_scanner: RuleScanner, tmp_path: Path
     ) -> None:
-        scanner = RuleScanner(
-            pack=broken_pack,
-            executable=RuleScanner().executable,
-            configuration=Configuration(root=tmp_path.resolve()),
-        )
         with pytest.raises(RuleConfigError):
-            scanner.scan([tmp_path])
+            broken_scanner.scan((tmp_path,))
 
     def test_a_missing_ast_grep_is_named(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

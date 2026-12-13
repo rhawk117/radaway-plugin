@@ -132,14 +132,12 @@ def read_import_table(source: SourceFile) -> dict[str, ImportedName]:
 
 def choose_definition(found: Sequence[Definition], module: str) -> Resolution:
     exact = tuple(definition for definition in found if definition.module == module)
-    match exact or found:
-        case ():
-            return Resolution()
-        case (single,):
-            return Resolution(units=single.units)
-        case several:
-            units = itertools.chain.from_iterable(definition.units for definition in several)
-            return Resolution(candidates=tuple(units))
+    nearest = exact or found
+    units = tuple(itertools.chain.from_iterable(definition.units for definition in nearest))
+    if len(nearest) > SINGLE:
+        return Resolution(candidates=units)
+
+    return Resolution(units=units)
 
 
 def pick_single(candidates: Sequence[Unit]) -> Resolution:

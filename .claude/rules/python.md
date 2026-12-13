@@ -179,7 +179,8 @@ class CommandRouter:
 
 
 def create_command_router(room: Room) -> CommandRouter:
-    return CommandRouter().mount({
+    router = CommandRouter()
+    return router.mount({
         'join': JoinHandler(room=room),
         'leave': LeaveHandler(room=room),
     })

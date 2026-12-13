@@ -1,4 +1,4 @@
-"""hooks/roster.py, the shell hook that runs it and its wiring, each run as a child process."""
+"""hooks/roster.py run in this process, the shell hook that runs it as a child, and its wiring."""
 
 from typing import TYPE_CHECKING
 
@@ -40,6 +40,11 @@ def check_left_alone(finished: Finished) -> bool:
 
 
 class TestRosterHook:
+    def assert_denied_by_name(self, finished: Finished, callee: str) -> None:
+        decision = read_decision(finished.out)
+        assert decision.permission_decision == DENY
+        assert callee in decision.permission_decision_reason
+
     @given(callee=CALLEES)
     def test_the_primary_may_dispatch_anyone(self, roster_hook: RosterHook, callee: str) -> None:
         assert check_left_alone(roster_hook.dispatch(None, callee))
@@ -60,17 +65,13 @@ class TestRosterHook:
     def test_the_reviewer_is_denied_anyone_else_by_name(
         self, roster_hook: RosterHook, reviewer: str, callee: str
     ) -> None:
-        decision = read_decision(roster_hook.dispatch(reviewer, callee))
-        assert decision['permissionDecision'] == DENY
-        assert callee in decision['permissionDecisionReason']
+        self.assert_denied_by_name(roster_hook.dispatch(reviewer, callee), callee)
 
     @given(caller=st.sampled_from(SILENT), callee=CALLEES)
     def test_a_silent_agent_is_denied_every_dispatch_by_name(
         self, roster_hook: RosterHook, caller: str, callee: str
     ) -> None:
-        decision = read_decision(roster_hook.dispatch(caller, callee))
-        assert decision['permissionDecision'] == DENY
-        assert callee in decision['permissionDecisionReason']
+        self.assert_denied_by_name(roster_hook.dispatch(caller, callee), callee)
 
     @given(text=UNREADABLE)
     def test_unreadable_input_is_allowed(self, roster_hook: RosterHook, text: str) -> None:
@@ -99,8 +100,9 @@ class TestDispatchHook:
         assert roster_hook.wired_script == str(dispatch_hook.script)
 
     def test_the_roster_decision_reaches_claude_code(self, dispatch_hook: DispatchHook) -> None:
-        decision = read_decision(dispatch_hook.dispatch(NAVIGATOR, NAVIGATOR))
-        assert decision['permissionDecision'] == DENY
+        finished = dispatch_hook.dispatch(NAVIGATOR, NAVIGATOR)
+        decision = read_decision(finished.out)
+        assert decision.permission_decision == DENY
 
     def test_an_allowed_dispatch_is_left_alone(self, dispatch_hook: DispatchHook) -> None:
         assert check_left_alone(dispatch_hook.dispatch(None, NAVIGATOR))
@@ -121,5 +123,5 @@ class TestDispatchHook:
         assert finished.code == 0
         assert 'not checked' in finished.err
 
-    def test_a_stuck_roster_is_cut_off_and_refuses(self, stuck_hook: DispatchHook) -> None:
+    def test_a_stuck_roster_is_cut_off_with_a_refusal(self, stuck_hook: DispatchHook) -> None:
         assert stuck_hook.dispatch(NAVIGATOR, NAVIGATOR).code == REFUSED

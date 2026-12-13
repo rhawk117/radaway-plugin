@@ -8,9 +8,10 @@ from radaway_instructions.catalog import LintRepository, Query, create_catalog_r
 from radaway_instructions.errors import EslintMissingError, LinterMissingError
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
-    from radaway_instructions.catalog import CatalogRouter
+    from radaway_instructions.catalog import CatalogRouter, Match
 
 RUFF_CONFIG = """[lint]
 select = ["B006", "PLR0913"]
@@ -18,6 +19,10 @@ select = ["B006", "PLR0913"]
 [lint.pylint]
 max-args = 4
 """
+
+
+def map_enabled(matches: Sequence[Match]) -> dict[str, bool]:
+    return {match.identifier: match.enabled for match in matches}
 
 
 class TestCatalog:
@@ -31,25 +36,21 @@ class TestCatalog:
     def router(self) -> CatalogRouter:
         return create_catalog_router()
 
-    def test_a_selected_rule_is_found_and_marked_enabled(
+    def test_a_selected_rule_is_marked_enabled(
         self, router: CatalogRouter, repository: LintRepository
     ) -> None:
         query = Query(terms=('mutable', 'default'), deep=False)
-        found = {
-            match.identifier: match.enabled
-            for match in router.dispatch('ruff-rules', repository, query)
-        }
-        assert found['B006'] is True
+        matches = router.dispatch('ruff-rules', repository, query)
+        enabled = map_enabled(matches)
+        assert enabled['B006'] is True
 
     def test_a_rule_not_selected_is_found_but_not_enabled(
         self, router: CatalogRouter, repository: LintRepository
     ) -> None:
         query = Query(terms=('print',), deep=False)
-        found = {
-            match.identifier: match.enabled
-            for match in router.dispatch('ruff-rules', repository, query)
-        }
-        assert found['T201'] is False
+        matches = router.dispatch('ruff-rules', repository, query)
+        enabled = map_enabled(matches)
+        assert enabled['T201'] is False
 
     def test_a_setting_reports_its_current_value(
         self, router: CatalogRouter, repository: LintRepository

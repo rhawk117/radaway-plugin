@@ -18,25 +18,21 @@ class TestPackcheckCommand:
     def fixtures(self, repository_root: Path) -> Path:
         return repository_root.joinpath('harness', 'testkit', 'fixtures', 'pack')
 
+    @pytest.fixture
+    def smells(self, fixtures: Path) -> str:
+        return str(fixtures.joinpath('smells'))
+
     def test_noise_under_the_limit_passes(
-        self, fixtures: Path, capsys: pytest.CaptureFixture[str]
+        self, smells: str, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        code = main(['noise', str(fixtures.joinpath('smells')), '--limit', '100000'])
+        code = main(('noise', smells, '--limit', '100000'))
         assert code == EXIT_OK
         assert capsys.readouterr().out.startswith('PASS noise ')
 
     def test_noise_over_the_limit_fails_for_one_rule(
-        self, fixtures: Path, capsys: pytest.CaptureFixture[str]
+        self, smells: str, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        argv = [
-            'noise',
-            str(fixtures.joinpath('smells')),
-            '--rule',
-            'flow-failure-as-none',
-            '--limit',
-            '0',
-        ]
-        code = main(argv)
+        code = main(('noise', smells, '--rule', 'flow-failure-as-none', '--limit', '0'))
         assert code == EXIT_FAILED
         assert capsys.readouterr().out.startswith('FAIL noise flow-failure-as-none:')
 
@@ -45,7 +41,7 @@ class TestPackcheckCommand:
     ) -> None:
         copy = tmp_path.joinpath('pack')
         shutil.copytree(fixtures, copy)
-        main(['expect', str(copy)])
+        main(('expect', str(copy)))
         names = (RULES_FILE, DETECTORS_FILE, FALLOUT_FILE)
         _, mismatched, unreadable = filecmp.cmpfiles(copy, fixtures, names, shallow=False)
         assert not mismatched

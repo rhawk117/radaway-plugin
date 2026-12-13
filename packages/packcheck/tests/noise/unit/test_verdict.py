@@ -22,6 +22,6 @@ class TestNoiseVerdict:
         verdict = NoiseVerdict(rule='flow-x', hits=3, density=limit + margin, limit=limit)
         assert not verdict.passed
 
-    def test_the_line_says_fail_and_the_numbers(self) -> None:
+    def test_a_failing_line_states_its_numbers(self) -> None:
         verdict = NoiseVerdict(rule='flow-x', hits=40, density=5.5, limit=5.0)
         assert verdict.describe_line() == 'FAIL noise flow-x: 40 hits, 5.5 per KLOC (limit 5.0)'

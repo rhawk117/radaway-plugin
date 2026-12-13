@@ -39,8 +39,10 @@ NAMES = st.from_regex(r'[a-z][a-z-]{2,14}(:[a-z][a-z-]{2,14})?', fullmatch=True)
 FOREIGN = NAMES.filter(check_foreign)
 CALLEES = st.one_of(st.sampled_from(AGENTS), FOREIGN)
 REVIEWERS = st.sampled_from((REVIEWER, REVIEWER.removeprefix(PREFIX)))
-UNREADABLE = st.one_of(
-    st.text().filter(check_not_json),
-    st.one_of(st.lists(st.integers()), st.integers(), st.text()).map(json.dumps),
-    st.dictionaries(st.text().filter(check_not_a_payload_key), st.integers()).map(json.dumps),
-)
+NOT_JSON = st.text().filter(check_not_json)
+NUMBERS = st.integers()
+NOT_AN_OBJECT = st.one_of(st.lists(NUMBERS), NUMBERS, st.text())
+OTHER_KEYS = st.text().filter(check_not_a_payload_key)
+OTHER_OBJECT = st.dictionaries(OTHER_KEYS, NUMBERS)
+NOT_A_PAYLOAD = st.one_of(NOT_AN_OBJECT, OTHER_OBJECT)
+UNREADABLE = st.one_of(NOT_JSON, NOT_A_PAYLOAD.map(json.dumps))
