@@ -41,8 +41,12 @@ class TestJoinChoices:
 class TestRunApp:
     @pytest.fixture
     def app(self) -> App:
-        commands = [FixedCommand(name='pass'), FixedCommand(name='fail', outcome=EXIT_FAILED)]
-        return create_app(PROGRAM, [*commands, BrokenCommand()])
+        commands = (
+            FixedCommand(name='pass'),
+            FixedCommand(name='fail', outcome=EXIT_FAILED),
+            BrokenCommand(),
+        )
+        return create_app(PROGRAM, commands)
 
     def run_quietly(self, app: App, argv: list[str]) -> int:
         return run_app(PROGRAM.name, app, argv)
@@ -50,6 +54,13 @@ class TestRunApp:
     def test_a_command_returns_its_exit_code(self, app: App) -> None:
         assert self.run_quietly(app, ['pass']) == EXIT_OK
         assert self.run_quietly(app, ['fail']) == EXIT_FAILED
+
+    @pytest.mark.regression
+    def test_the_version_flag_is_answered(
+        self, app: App, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        assert self.run_quietly(app, ['--version']) == EXIT_OK
+        assert capsys.readouterr().out.strip()
 
     def test_a_missing_command_is_a_usage_error(
         self, app: App, capsys: pytest.CaptureFixture[str]
@@ -76,7 +87,7 @@ class TestRunApp:
 class TestGroupedApp:
     @pytest.fixture
     def app(self) -> App:
-        groups = {'First': [FixedCommand(name='one')], 'Second': [FixedCommand(name='two')]}
+        groups = {'First': (FixedCommand(name='one'),), 'Second': (FixedCommand(name='two'),)}
         return create_grouped_app(PROGRAM, groups)
 
     def test_grouped_commands_run(self, app: App) -> None:

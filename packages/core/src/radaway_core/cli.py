@@ -13,8 +13,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
 EXIT_OK = 0
-NO_VERSION_FLAGS = ()
-NO_NEGATIVE_FLAGS = ()
 EXIT_FAILED = 1
 EXIT_USAGE = 2
 
@@ -60,8 +58,6 @@ class Program:
         return App(
             name=self.name,
             help=self.help,
-            version_flags=NO_VERSION_FLAGS,
-            default_parameter=Parameter(negative=NO_NEGATIVE_FLAGS),
             exit_on_error=False,
             print_error=False,
             result_action='return_value',
