@@ -184,7 +184,7 @@ Do not decide these. Ask, with the evidence, and wait.
 
 | Decision | Context |
 | --- | --- |
-| Which spike starts first | the design is on hold until he chooses |
+| Which spike comes next | placement drift was chosen first and ran on 2026-12-13; it fails its gate (`docs/design.md`); hidden coupling and connascence by distance are left from step 1 |
 | Name of the shared code map | propose candidates as a table |
 | stdlib `ast` or ast-grep-py for the test-burden spike | `ast` is Python-only; ast-grep-py is language-neutral but unproven on every node kind |
 | Measuring test-suite correctness | Ryan has a specific idea he has not described yet; wait for it before designing anything in this area |

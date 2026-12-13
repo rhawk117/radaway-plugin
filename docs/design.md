@@ -182,6 +182,37 @@ The owner found our tests replacing stdin, stdout and stderr by hand where pytes
 - **The cause was `@given`.** `capsys` is function-scoped, so a property cannot take it, and `.claude/rules/testing.md` recommended `redirect_stderr` as the way round that. The properties now run on functions that return their answer: `answer_dispatch` in `hooks/roster.py` and `QueryPolicy.get_query_problem` in `radaway_astgrep`. What reaches the streams is checked by plain tests, with `capsys` or a child process.
 - **The read-only query could rewrite files.** `radaway-astgrep query` compared whole arguments with the rewriting flags, so `--rewrite=TEXT` and `-Up PATTERN` passed, and the two together edited a file. It now compares the flag each argument starts with. ast-grep accepts no value that starts with a hyphen as an argument of its own, so nothing legitimate is refused, and `--inline-rules=RULE`, refused before, works.
 
+### 2026-12-13 (placement drift spike): folder distance to importers does not predict fixes
+
+The owner picked placement drift as the first spike. `harness/placement` measures it, `harness/placement/results.md` holds every number, and nothing the plugin ships uses either.
+
+- **Verdict: plain drift fails.** No package of four supports it. The rule was fixed before any correlation was computed: a package supports a formula when its rank correlation with later fixes, with code lines and importer count removed, is at least 0.10, beats the pack's by at least 0.05, and also beats the pack's on later churn; three of four packages must support it. No detector, weight or dosimeter change follows.
+- **The two other formulas fail too.** Outside share comes nearest: SuperAGI supports it, and its combined range ends at 0.091, just under 0.10.
+
+| Formula | What it measures | Verdict | Packages in support | Combined score (95% range) | Combined lead over the pack (95% range) |
+| --- | --- | --- | --- | --- | --- |
+| plain drift | distance from a module's folder to the deepest common folder of its importers | fails | 0 of 4 | -0.028 (-0.098 to 0.041) | -0.006 (-0.106 to 0.094) |
+| move gain | mean distance to the importers saved by the best other folder | fails | 0 of 4 | -0.020 (-0.088 to 0.048) | 0.002 (-0.096 to 0.100) |
+| outside share | share of a module's import links that leave its folder | fails | 1 of 4 | 0.026 (-0.039 to 0.091) | 0.048 (-0.047 to 0.144) |
+
+Rank correlation with later fixes, plain and then with code lines and importer count removed:
+
+| Measure | SuperAGI (137 files) | dagster (489) | prefect (354) | conda (156) |
+| --- | --- | --- | --- | --- |
+| plain drift | -0.018, -0.011 | 0.166, 0.130 | -0.078, -0.093 | 0.054, -0.139 |
+| move gain | -0.032, -0.032 | -0.061, 0.018 | -0.019, 0.069 | -0.013, -0.134 |
+| outside share | 0.148, 0.129 | 0.037, 0.026 | 0.066, -0.028 | 0.162, -0.022 |
+| pack weight | 0.150, -0.039 | 0.419, -0.012 | 0.589, 0.094 | 0.376, -0.131 |
+| code lines | 0.234 | 0.463 | 0.621 | 0.497 |
+| importer count | -0.011 | 0.161 | 0.156 | 0.405 |
+
+- **The rule is stricter than SPEC.md's wording, and the answer is the same under both.** SPEC.md asks for a plain rank correlation that beats the pack's. Plain drift's is below the pack's in all four packages, against fixes and against churn.
+- **Placement comes before the fixes.** Each package is measured at one past commit, and fixes and churn are counted after it, following renames. Fix commits are found by whole words in the subject; of 177 subjects read by hand, 8 were not fixes and 9 were too vague to judge.
+- **Three extra runs do not change a verdict:** files with no importer scored 0, `TYPE_CHECKING` imports left out, and files deleted before the end left out.
+- **httpx and radaway could not test it.** SPEC.md names them beside SuperAGI. httpx has 23 modules in 2 folders, and radaway's history starts on 2026-12-12, too recent to have later fixes to count, so dagster, prefect and conda took their place.
+- **Drift does find misplaced files.** Of SuperAGI's ten highest, read by hand, seven are helpers that one tool uses and belong beside it, one is arguable and two are placed on purpose. Such files are not the ones that later need fixing. In dagster the highest values are deep files that the top `__init__.py` re-exports, which the formula cannot tell from misplaced ones.
+- **The pack's own ranking is mostly file length.** With length and importer count removed, its correlation with later fixes is between -0.131 and 0.094, and code lines alone rank files better in all four packages. The owner has not ruled on what to do about that.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -306,5 +337,5 @@ Checks before it ships: on held-out snippets it must rank comprehension time bet
 
 ## Status
 
-- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 311 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.2% line coverage, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub.
-- Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow on GitHub, which runs only from `main`.
+- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 311 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.2% line coverage, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
+- Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow's patch, minor and major paths, which have not run on GitHub; the workflow runs only from `main`.
