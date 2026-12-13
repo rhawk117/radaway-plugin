@@ -31,14 +31,19 @@ class PackPaths:
             *self.root.joinpath('packages').glob('*/src/radaway_*'),
             self.root.joinpath('hooks'),
             self.root.joinpath('harness', 'testkit', 'src', 'radaway_testkit'),
+            self.root.joinpath('harness', 'placement', 'src', 'radaway_placement'),
             self.root.joinpath('.claude', 'hooks'),
             self.root.joinpath('.github', 'actions', 'test-suite'),
         )
 
     @property
     def test_roots(self) -> Sequence[Path]:
+        package_tests = itertools.chain(
+            self.root.joinpath('packages').glob('*/tests'),
+            self.root.joinpath('harness').glob('*/tests'),
+        )
         return (
-            *self.root.joinpath('packages').glob('*/tests'),
+            *package_tests,
             self.root.joinpath('tests'),
             self.root.joinpath('conftest.py'),
         )
