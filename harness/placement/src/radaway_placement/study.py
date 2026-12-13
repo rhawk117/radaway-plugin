@@ -14,7 +14,7 @@ class StudyPackage:
 
 STUDY_PACKAGES = (
     StudyPackage(
-        name='superagi',
+        name='SuperAGI',
         folder=PurePosixPath('superagi'),
         measured='0ceb9eb68be57ce227ba594f6a2190594b407f97',
         counted_until='c3c1982e7bd6a11cfed53c5a193ea502f924b1b6',

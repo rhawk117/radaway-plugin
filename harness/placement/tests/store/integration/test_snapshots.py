@@ -1,5 +1,6 @@
 """A commit unpacks from a clone whatever is checked out there, and the clone stays as it was."""
 
+import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -10,13 +11,15 @@ from radaway_placement.study import STUDY_PACKAGES, StudyPackage
 from radaway_testkit.repositories import ScratchRepository
 
 DEMO = StudyPackage(
-    name='demo',
+    name='Demo App',
     folder=PurePosixPath('src/demo'),
     measured='0' * 40,
     counted_until='1' * 40,
 )
-COMMIT_LENGTH = 40
 ABSENT = 'f' * 40
+DATA_ROW = re.compile(
+    r'^\| (\S+) \| (\S+) \| ([0-9a-f]{40})[^|]*\| ([0-9a-f]{40})[^|]*\|$', re.MULTILINE
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -49,24 +52,23 @@ def list_files(folder: Path) -> dict[str, str]:
     return {path.relative_to(folder).as_posix(): path.read_text() for path in files}
 
 
+def read_readme_packages() -> dict[str, StudyPackage]:
+    readme = Path(__file__).parents[3].joinpath('README.md').read_text()
+    rows = DATA_ROW.findall(readme)
+    return {
+        name: StudyPackage(
+            name=name,
+            folder=PurePosixPath(folder),
+            measured=measured,
+            counted_until=counted_until,
+        )
+        for name, folder, measured, counted_until in rows
+    }
+
+
 class TestStudyPackages:
-    def test_four_packages_in_the_readme_order(self) -> None:
-        names = ' '.join(package.name for package in STUDY_PACKAGES)
-        assert names == 'superagi dagster prefect conda'
-
-    def test_each_folder_is_the_import_root(self) -> None:
-        folders = {package.name: package.folder.as_posix() for package in STUDY_PACKAGES}
-        assert folders == {
-            'superagi': 'superagi',
-            'dagster': 'python_modules/dagster/dagster',
-            'prefect': 'src/prefect',
-            'conda': 'conda',
-        }
-
-    def test_every_commit_has_forty_characters(self) -> None:
-        measured = {len(package.measured) for package in STUDY_PACKAGES}
-        counted = {len(package.counted_until) for package in STUDY_PACKAGES}
-        assert measured | counted == {COMMIT_LENGTH}
+    def test_the_packages_are_the_readme_data_table(self) -> None:
+        assert read_readme_packages() == {package.name: package for package in STUDY_PACKAGES}
 
 
 class TestUnpack:
@@ -91,12 +93,13 @@ class TestUnpack:
     def test_the_clone_is_unchanged(
         self, demo_clone: ScratchRepository, two_commits: TwoCommits, tmp_path: Path
     ) -> None:
-        before = (read_head(demo_clone), demo_clone.runner.run('git', 'status', '--short').out)
+        head_before = read_head(demo_clone)
+        status_before = demo_clone.runner.run('git', 'status', '--short').out
         with unpack_package(tmp_path, DEMO, two_commits.first):
             pass
 
-        after = (read_head(demo_clone), demo_clone.runner.run('git', 'status', '--short').out)
-        assert after == before
+        assert read_head(demo_clone) == head_before
+        assert demo_clone.runner.run('git', 'status', '--short').out == status_before
         assert demo_clone.root.joinpath('src/demo/a.py').read_text() == 'one\ntwo\n'
 
 
@@ -106,13 +109,13 @@ class TestRefusals:
         with pytest.raises(CloneLacksCommitError) as raised, unpack_package(tmp_path, DEMO, ABSENT):
             pass
 
-        assert raised.value.package == 'demo'
+        assert raised.value.package == DEMO.name
         assert raised.value.commit == ABSENT
-        assert 'demo' in str(raised.value)
+        assert DEMO.name in str(raised.value)
         assert ABSENT in str(raised.value)
 
     def test_a_missing_clone_names_the_package(self, tmp_path: Path) -> None:
         with pytest.raises(CloneUnreadableError) as raised, unpack_package(tmp_path, DEMO, ABSENT):
             pass
 
-        assert raised.value.package == 'demo'
+        assert raised.value.package == DEMO.name

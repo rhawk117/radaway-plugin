@@ -47,7 +47,7 @@ class Snapshot:
 def unpack_package(clones: Path, package: StudyPackage, commit: str) -> Generator[Path]:
     snapshot = Snapshot(clone=clones.joinpath(package.name), package=package, commit=commit)
     with tempfile.TemporaryDirectory(prefix='radaway-placement-') as folder:
-        unpacked = Path(folder).joinpath(package.name)
+        unpacked = Path(folder).joinpath(package.folder.name)
         try:
             snapshot.write(unpacked)
         except (GitError, KeyError) as error:
