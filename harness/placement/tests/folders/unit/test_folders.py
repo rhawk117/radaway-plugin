@@ -40,7 +40,7 @@ class TestFolderDistance:
         self, parent: PurePosixPath, first: str, second: str
     ) -> None:
         assume(first != second)
-        assert measure_folder_distance(parent / first, parent / second) == 2
+        assert measure_folder_distance(parent.joinpath(first), parent.joinpath(second)) == 2
 
     def test_a_folder_is_two_from_its_grandchild(self) -> None:
         grandchild = PurePosixPath('superagi/tools/email')
