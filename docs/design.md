@@ -219,7 +219,7 @@ The owner asked for parity with our own rules and for every finding of the task 
 
 - **`import-cycles` missed cycles behind a type-checking guard.** It treated everything under an `if` that mentions `TYPE_CHECKING` as guarded, so an import in the `else` or `elif` branch, under `if not TYPE_CHECKING`, under `TYPE_CHECKING or other`, or under a name that only contains the word never counted as a runtime import. Only the branch that a type checker alone reads is guarded now. A regression test holds nine shapes of guard. The spike's numbers did not move: the study, run again on separate clones, gives `harness/placement/results.md` byte for byte.
 - **History has a name for "no limit".** A negative commit count already meant the whole history; it is now `WHOLE_HISTORY` in `radaway_history`, and the experiment and the tests use it.
-- **A ternary may be returned or yielded.** `python.md` shows `name = a if cond else b`, and our code also has `return a if cond else b` on one line. That was read as the same standalone form and left alone. A ternary inside a call or an f-string is not, and those were rewritten.
+- **A ternary may be returned or yielded.** `python.md` shows `name = a if cond else b`, and our code also has `return a if cond else b` on one line. The owner ruled that this is the same standalone form, so it stays. A ternary inside a call or an f-string is not, and those were rewritten.
 - **The pack cannot see most of this.** The scan was clean before the pass. What it found was in the two rule files only: missing blank lines between `if` blocks, a ternary inside a call, arrangement and branching in test bodies, a mutable value type, a test file over 300 lines.
 
 ## Planned, not built
