@@ -34,10 +34,6 @@ class DemoStudy:
     package: StudyPackage
 
 
-def read_head(repository: ScratchRepository) -> str:
-    return repository.runner.run('git', 'rev-parse', 'HEAD').out.strip()
-
-
 def commit_as(repository: ScratchRepository, subject: str) -> None:
     repository.runner.run('git', 'add', '-A')
     repository.runner.run('git', *IDENTITY, 'commit', '-qm', subject)
@@ -62,7 +58,7 @@ def demo_study(tmp_path: Path) -> DemoStudy:
         BROKEN: 'def (\n',
         TEST_FILE: 'def test_a():\n    assert True\n',
     })
-    measured = read_head(repository)
+    measured = repository.read_head()
     repository.write_files({HELPER: 'def helper(value):\n    return value + 1\n'})
     commit_as(repository, 'fix helper bug')
     root.joinpath(MOVED_CALLER).parent.mkdir()
@@ -73,7 +69,7 @@ def demo_study(tmp_path: Path) -> DemoStudy:
         name=DEMO_NAME,
         folder=PurePosixPath('src/demo'),
         measured=measured,
-        counted_until=read_head(repository),
+        counted_until=repository.read_head(),
     )
     return DemoStudy(clones=tmp_path, package=package)
 
@@ -175,7 +171,7 @@ class TestOutcomes:
 
         assert deleted == {GONE}
 
-    def test_the_package_comes_back_with_its_rows(
+    def test_the_result_names_the_package_it_was_read_from(
         self, demo_study: DemoStudy, demo_rows: PackageRows
     ) -> None:
         assert demo_rows.package == demo_study.package

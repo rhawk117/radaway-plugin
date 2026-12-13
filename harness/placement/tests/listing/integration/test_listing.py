@@ -13,7 +13,7 @@ from radaway_testkit.repositories import ScratchRepository
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from radaway_placement.listing import Listing
+    from radaway_placement.listing import ListedModule, Listing
 
 DEMO_NAME = 'Demo App'
 DEEP = ('src/demo/deep/er/alpha.py', 'src/demo/deep/er/zeta.py')
@@ -73,9 +73,9 @@ def demo_listing(tmp_path: Path) -> Listing:
     root.mkdir()
     repository = ScratchRepository(root=root)
     repository.create(build_files())
-    measured = repository.runner.run('git', 'rev-parse', 'HEAD').out.strip()
+    measured = repository.read_head()
     repository.commit_files(build_main())
-    counted_until = repository.runner.run('git', 'rev-parse', 'HEAD').out.strip()
+    counted_until = repository.read_head()
     package = StudyPackage(
         name=DEMO_NAME,
         folder=PurePosixPath('src/demo'),
@@ -83,6 +83,11 @@ def demo_listing(tmp_path: Path) -> Listing:
         counted_until=counted_until,
     )
     return build_listing(tmp_path, package)
+
+
+@pytest.fixture
+def library_module(demo_listing: Listing) -> ListedModule:
+    return demo_listing.modules[2]
 
 
 class TestListing:
@@ -93,7 +98,7 @@ class TestListing:
         first, second, *_ = demo_listing.modules
 
         assert {first.path, second.path} == set(DEEP)
-        assert first.drift == second.drift == 2
+        assert {first.drift, second.drift} == {2}
 
     def test_ties_are_broken_by_path(self, demo_listing: Listing) -> None:
         keys = [(-module.drift, module.path) for module in demo_listing.modules]
@@ -102,11 +107,9 @@ class TestListing:
         assert not misordered
 
     def test_the_first_tie_after_the_deep_modules_is_the_lowest_path(
-        self, demo_listing: Listing
+        self, library_module: ListedModule
     ) -> None:
-        third = demo_listing.modules[2]
-
-        assert third.path == LIBRARY
+        assert library_module.path == LIBRARY
 
     def test_a_test_file_is_not_an_importer(self, demo_listing: Listing) -> None:
         folders = map(attrgetter('importer_folders'), demo_listing.modules)
@@ -114,14 +117,12 @@ class TestListing:
 
         assert 'src/demo/tests' not in listed
 
-    def test_the_importer_folders_come_with_their_counts(self, demo_listing: Listing) -> None:
-        library = demo_listing.modules[2]
-
-        assert dict(library.importer_folders) == {'src/demo/x': 2, 'src/demo/y': 1}
+    def test_the_importer_folders_come_with_their_counts(
+        self, library_module: ListedModule
+    ) -> None:
+        assert dict(library_module.importer_folders) == {'src/demo/x': 2, 'src/demo/y': 1}
 
     def test_the_common_folder_is_the_deepest_one_holding_every_importer(
-        self, demo_listing: Listing
+        self, library_module: ListedModule
     ) -> None:
-        library = demo_listing.modules[2]
-
-        assert library.common_folder == 'src/demo'
+        assert library_module.common_folder == 'src/demo'

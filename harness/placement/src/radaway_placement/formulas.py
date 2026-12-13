@@ -26,10 +26,10 @@ type FolderPair = tuple[PurePosixPath, PurePosixPath]
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ModulePlacement:
-    importers: int
-    drift: int | None
-    move_gain: float | None
-    outside_share: float | None
+    importers: int = 0
+    drift: int | None = None
+    move_gain: float | None = None
+    outside_share: float | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

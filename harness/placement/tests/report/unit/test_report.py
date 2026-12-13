@@ -182,8 +182,10 @@ class TestReportProperties:
         assert '-0.000' not in text
 
     @given(files=st.lists(rows, max_size=8))
-    def test_mdformat_never_changes_the_text(self, files: Sequence[FileRow]) -> None:
+    def test_mdformat_never_changes_the_text(
+        self, files: Sequence[FileRow], repository_root: Path
+    ) -> None:
         text = render_one_package(files)
-        options = {'wrap': 'keep', 'number': True, 'end_of_line': 'lf'}
+        options = read_mdformat_options(repository_root)
 
         assert mdformat.text(text, options=options) == text

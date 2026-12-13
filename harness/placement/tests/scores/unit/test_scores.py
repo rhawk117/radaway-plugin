@@ -22,7 +22,7 @@ from radaway_placement.scores import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from radaway_placement.scores import Series
+    from radaway_placement.scores import Score, Series
 
 SIZE_RANGE = st.integers(min_value=6, max_value=12)
 VALUE = st.integers(min_value=-50, max_value=50)
@@ -39,6 +39,17 @@ class Case:
     outcome: Series = ()
     controls: Controls
     order: Sequence[int] = ()
+
+    @property
+    def reordered(self) -> Case:
+        lines = select_by_order(self.controls.code_lines, self.order)
+        importers = select_by_order(self.controls.importers, self.order)
+        return Case(
+            measure=select_by_order(self.measure, self.order),
+            outcome=select_by_order(self.outcome, self.order),
+            controls=Controls(code_lines=lines, importers=importers),
+            order=self.order,
+        )
 
 
 @st.composite
@@ -60,6 +71,13 @@ FLAT_CASE = Case(
 
 def select_by_order(values: Series, order: Sequence[int]) -> Series:
     return tuple(values[index] for index in order)
+
+
+def flip_score(score: Score) -> Score:
+    if score is None:
+        return None
+
+    return -score
 
 
 def compute_cube(value: float) -> float:
@@ -113,6 +131,12 @@ class TestAdjustedScore:
     hidden_adjusted = 0.8199774770511006
     triple_lines = (30.0, 120.0, 60.0, 90.0, 270.0, 45.0, 180.0, 210.0)
     controls = Controls(code_lines=lines, importers=importers)
+    flat_controls = Controls(code_lines=flat, importers=flat)
+    twin_controls = Controls(code_lines=lines, importers=triple_lines)
+    single_controls = Controls(code_lines=lines, importers=flat)
+    short_measure = measure[:4]
+    short_outcome = outcome[:4]
+    short_controls = Controls(code_lines=lines[:4], importers=importers[:4])
 
     def test_it_matches_the_residuals_of_ranks_regressed_on_the_controls(self) -> None:
         expected = compute_oracle(self.measure, self.outcome, self.controls)
@@ -144,22 +168,20 @@ class TestAdjustedScore:
         assert compute_adjusted_score(self.flat, self.outcome, self.controls) is None
 
     def test_a_constant_control_removes_nothing(self) -> None:
-        flat_controls = Controls(code_lines=self.flat, importers=self.flat)
         plain = compute_rank_correlation(self.measure, self.outcome)
-        assert compute_adjusted_score(self.measure, self.outcome, flat_controls) == pytest.approx(
-            plain
-        )
+        adjusted = compute_adjusted_score(self.measure, self.outcome, self.flat_controls)
+        assert adjusted == pytest.approx(plain)
 
     def test_a_control_explained_by_the_other_is_skipped(self) -> None:
-        twin = Controls(code_lines=self.lines, importers=self.triple_lines)
-        single = Controls(code_lines=self.lines, importers=self.flat)
-        assert compute_adjusted_score(self.measure, self.outcome, twin) == pytest.approx(
-            compute_adjusted_score(self.measure, self.outcome, single)
-        )
+        twin = compute_adjusted_score(self.measure, self.outcome, self.twin_controls)
+        single = compute_adjusted_score(self.measure, self.outcome, self.single_controls)
+        assert twin == pytest.approx(single)
 
     def test_fewer_than_five_files_have_no_score(self) -> None:
-        controls = Controls(code_lines=self.lines[:4], importers=self.importers[:4])
-        assert compute_adjusted_score(self.measure[:4], self.outcome[:4], controls) is None
+        assert (
+            compute_adjusted_score(self.short_measure, self.short_outcome, self.short_controls)
+            is None
+        )
 
 
 class TestAdjustedScoreProperties:
@@ -176,24 +198,17 @@ class TestAdjustedScoreProperties:
 
     @given(case=build_case())
     def test_reordering_the_files_together_changes_nothing(self, case: Case) -> None:
-        lines = select_by_order(case.controls.code_lines, case.order)
-        importers = select_by_order(case.controls.importers, case.order)
-        measure = select_by_order(case.measure, case.order)
-        outcome = select_by_order(case.outcome, case.order)
+        moved = case.reordered
         before = compute_adjusted_score(case.measure, case.outcome, case.controls)
-        shuffled = Controls(code_lines=lines, importers=importers)
-        assert compute_adjusted_score(measure, outcome, shuffled) == pytest.approx(before)
+        after = compute_adjusted_score(moved.measure, moved.outcome, moved.controls)
+        assert after == pytest.approx(before)
 
     @given(case=build_case())
     def test_negating_the_measure_flips_the_sign(self, case: Case) -> None:
         negated = tuple(-value for value in case.measure)
         before = compute_adjusted_score(case.measure, case.outcome, case.controls)
         after = compute_adjusted_score(negated, case.outcome, case.controls)
-        expected = None
-        if before is not None:
-            expected = -before
-
-        assert after == pytest.approx(expected)
+        assert after == pytest.approx(flip_score(before))
 
     @given(case=build_case())
     @example(case=FLAT_CASE)

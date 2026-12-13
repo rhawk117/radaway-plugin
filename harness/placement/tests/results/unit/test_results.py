@@ -1,5 +1,6 @@
 """The runs, the scores and the verdicts the study computes from file rows."""
 
+import itertools
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -39,22 +40,23 @@ UNGUARDED_AWAY = 2
 DELETED = 8
 
 
-def place_module(importers: int, drift: int | None) -> ModulePlacement:
-    gain = None if drift is None else float(drift)
-    share = None if drift is None else drift / SHARE_SCALE
-    return ModulePlacement(importers=importers, drift=drift, move_gain=gain, outside_share=share)
+UNPLACED = ModulePlacement()
 
 
-def make_row(offset: int) -> FileRow:
-    index = offset + 1
-    linked = index <= LINKED
-    placement = place_module(int(linked), index if linked else None)
-    unguarded = place_module(0, None) if index == UNGUARDED_AWAY else placement
-    outcome = FileOutcome(fixes=index if linked else 0, churn=CHURN_STEP * index, last_name='x.py')
+def place_module(drift: int) -> ModulePlacement:
+    return ModulePlacement(
+        importers=1, drift=drift, move_gain=float(drift), outside_share=drift / SHARE_SCALE
+    )
+
+
+def make_linked_row(index: int) -> FileRow:
+    placement = place_module(index)
+    unguarded = UNPLACED if index == UNGUARDED_AWAY else placement
+    outcome = FileOutcome(fixes=index, churn=CHURN_STEP * index, last_name='x.py')
     return FileRow(
         path=f'src/demo/m{index}.py',
         code_lines=10,
-        pack_weight=PACK_WEIGHTS[offset] if linked else 0,
+        pack_weight=PACK_WEIGHTS[index - 1],
         placement=placement,
         unguarded=unguarded,
         outcome=outcome,
@@ -62,24 +64,50 @@ def make_row(offset: int) -> FileRow:
     )
 
 
+def make_unlinked_row(index: int) -> FileRow:
+    outcome = FileOutcome(fixes=0, churn=CHURN_STEP * index, last_name='x.py')
+    return FileRow(
+        path=f'src/demo/m{index}.py',
+        code_lines=10,
+        pack_weight=0,
+        placement=UNPLACED,
+        unguarded=UNPLACED,
+        outcome=outcome,
+        deleted=False,
+    )
+
+
+def make_row(index: int) -> FileRow:
+    if index > LINKED:
+        return make_unlinked_row(index)
+
+    return make_linked_row(index)
+
+
 def build_rows(count: int) -> PackageRows:
-    rows = tuple(make_row(index) for index in range(count))
+    indexes = range(1, count + 1)
+    rows = tuple(map(make_row, indexes))
     return PackageRows(package=PACKAGE, rows=rows)
 
 
-def build_study(files: int) -> StudyResults:
-    package_rows = tuple(build_rows(files) for _ in range(PACKAGE_COUNT))
+def build_study(files: int, packages: int) -> StudyResults:
+    package_rows = tuple(build_rows(files) for _ in range(packages))
     return compute_study(package_rows)
 
 
 @pytest.fixture(scope='module')
 def single_study() -> StudyResults:
-    return compute_study((build_rows(LINKED + 1),))
+    return build_study(ALL_FILES, 1)
 
 
 @pytest.fixture(scope='module')
 def repeated_study() -> StudyResults:
-    return build_study(ALL_FILES)
+    return build_study(ALL_FILES, PACKAGE_COUNT)
+
+
+@pytest.fixture(scope='module')
+def few_files_study() -> StudyResults:
+    return build_study(FEW_FILES, PACKAGE_COUNT)
 
 
 def list_scores(scores: MeasureScores) -> Sequence[Score]:
@@ -147,29 +175,31 @@ class TestScores:
 
         assert first.scores[CODE_LINES.label].fixes_adjusted is None
 
-    def test_a_package_with_few_files_has_no_score(self) -> None:
-        [package] = compute_study((build_rows(FEW_FILES),)).main.packages
+    def test_a_package_with_few_files_has_no_score(self, few_files_study: StudyResults) -> None:
+        [first, *_] = few_files_study.main.packages
 
-        assert package.scores[PLAIN_DRIFT.label].fixes_plain is None
+        assert first.scores[PLAIN_DRIFT.label].fixes_plain is None
 
     def test_a_formula_that_beats_the_pack_in_every_package_passes(
         self, repeated_study: StudyResults
     ) -> None:
         assert repeated_study.main.formulas[PLAIN_DRIFT.label].verdict == 'passes'
 
-    def test_packages_with_few_files_leave_the_verdict_open(self) -> None:
-        study = build_study(FEW_FILES)
+    def test_packages_with_few_files_leave_the_verdict_open(
+        self, few_files_study: StudyResults
+    ) -> None:
+        assert few_files_study.main.formulas[PLAIN_DRIFT.label].verdict == 'cannot be told'
 
-        assert study.main.formulas[PLAIN_DRIFT.label].verdict == 'cannot be told'
+    def find_missing_verdicts(self, study: StudyResults) -> set[str]:
+        results = (study.main, *study.extras)
+        return {
+            f'{result.run.label}: {label}'
+            for result, label in itertools.product(results, FORMULA_LABELS)
+            if label not in result.formulas
+        }
 
     def test_every_formula_has_a_verdict_in_every_run(self, repeated_study: StudyResults) -> None:
-        results = (repeated_study.main, *repeated_study.extras)
-        missing = set()
-        for result in results:
-            absent = {label for label in FORMULA_LABELS if label not in result.formulas}
-            missing |= {(result.run.label, label) for label in absent}
-
-        assert not missing
+        assert not self.find_missing_verdicts(repeated_study)
 
 
 class TestScoreBounds:

@@ -37,16 +37,12 @@ def demo_clone(tmp_path: Path) -> ScratchRepository:
     return ScratchRepository(root=root)
 
 
-def read_head(demo_clone: ScratchRepository) -> str:
-    return demo_clone.runner.run('git', 'rev-parse', 'HEAD').out.strip()
-
-
 @pytest.fixture
 def two_commits(demo_clone: ScratchRepository) -> TwoCommits:
     demo_clone.create({'src/demo/a.py': 'one\n', 'src/demo/sub/b.py': 'bee\n', 'other.py': 'x\n'})
-    first = read_head(demo_clone)
+    first = demo_clone.read_head()
     demo_clone.commit_files({'src/demo/a.py': 'one\ntwo\n', 'src/demo/c.py': 'sea\n'})
-    return TwoCommits(first=first, second=read_head(demo_clone))
+    return TwoCommits(first=first, second=demo_clone.read_head())
 
 
 def list_files(folder: Path) -> dict[str, str]:
@@ -72,6 +68,7 @@ def read_readme_packages() -> dict[str, StudyPackage]:
 
 
 class TestStudyPackages:
+    @pytest.mark.regression
     def test_the_packages_are_the_readme_data_table(self) -> None:
         assert read_readme_packages() == {package.name: package for package in STUDY.packages}
 
@@ -81,11 +78,17 @@ class TestUnpack:
         self, two_commits: TwoCommits, tmp_path: Path
     ) -> None:
         with unpack_package(tmp_path, DEMO, two_commits.first) as folder:
-            assert folder.name == 'demo'
             assert list_files(folder) == {'a.py': 'one\n', 'sub/b.py': 'bee\n'}
             unpacked = folder
 
         assert not unpacked.exists()
+
+    @pytest.mark.regression
+    def test_the_package_is_unpacked_under_its_folder_name(
+        self, two_commits: TwoCommits, tmp_path: Path
+    ) -> None:
+        with unpack_package(tmp_path, DEMO, two_commits.first) as folder:
+            assert folder.name == 'demo'
 
     def test_either_commit_can_be_asked_for(self, two_commits: TwoCommits, tmp_path: Path) -> None:
         with unpack_package(tmp_path, DEMO, two_commits.second) as folder:
@@ -98,12 +101,12 @@ class TestUnpack:
     def test_the_clone_is_unchanged(
         self, demo_clone: ScratchRepository, two_commits: TwoCommits, tmp_path: Path
     ) -> None:
-        head_before = read_head(demo_clone)
+        head_before = demo_clone.read_head()
         status_before = demo_clone.runner.run('git', 'status', '--short').out
         with unpack_package(tmp_path, DEMO, two_commits.first):
             pass
 
-        assert read_head(demo_clone) == head_before
+        assert demo_clone.read_head() == head_before
         assert demo_clone.runner.run('git', 'status', '--short').out == status_before
         assert demo_clone.root.joinpath('src/demo/a.py').read_text() == 'one\ntwo\n'
 
