@@ -5,7 +5,7 @@
       "Edit(ruff.toml)",
       "Edit(pytest.toml)",
       "Edit(ty.toml)",
-      "Edit(CLAUDE.md)"
+      "Edit(.claude/CLAUDE.md)"
     ],
     "deny": ["Edit(uv.lock)"]
   },

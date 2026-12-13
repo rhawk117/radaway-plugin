@@ -12,14 +12,23 @@ root = [
     "packages/instructions/src",
     "packages/packcheck/src",
     "harness/testkit/src",
+    ".github/actions/test-suite",
     ".",
 ]
 
 [src]
-include = ["packages", "harness", "tests", "hooks"]
+include = [
+    "packages",
+    "harness",
+    "tests",
+    "hooks",
+    ".claude/hooks",
+    ".github/actions",
+    "conftest.py",
+]
 exclude = ["harness/testkit/fixtures"]
 respect-ignore-files = true
-exclude-scripts = true
+exclude-scripts = false
 
 [analysis]
 respect-type-ignore-comments = true

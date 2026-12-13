@@ -11,6 +11,7 @@ readonly RELEASE_BOT_EMAIL="41898282+github-actions[bot]@users.noreply.github.co
 
 release_version=""
 release_tag=""
+member_projects=()
 
 main() {
   setup_environment
@@ -31,6 +32,8 @@ setup_environment() {
   local repository_root
   repository_root=$(git rev-parse --show-toplevel)
   cd "$repository_root"
+
+  member_projects=(packages/*/pyproject.toml harness/*/pyproject.toml)
 
   # shellcheck source=scripts/log.sh
   source "$LOGGING_UTILS"
@@ -100,11 +103,20 @@ bump_release() {
   release_version=$(uv version --package "$PACKAGE_NAME" --short)
   release_tag="v${release_version}"
 
+  synchronize_workspace_members
+
   if git show-ref --verify --quiet "refs/tags/$release_tag"; then
     panic "Release tag already exists: $release_tag"
   fi
 
   log::step_end
+}
+
+synchronize_workspace_members() {
+  local project
+  for project in "${member_projects[@]}"; do
+    uv version --project "${project%/*}" "$release_version" --no-sync
+  done
 }
 
 synchronize_plugin_manifest() {
@@ -134,7 +146,7 @@ record_version_bump() {
 
   configure_release_identity
 
-  git add -- pyproject.toml uv.lock "$PLUGIN_MANIFEST"
+  git add -- pyproject.toml uv.lock "$PLUGIN_MANIFEST" "${member_projects[@]}"
 
   git commit -m "release: $release_tag"
   create_release_tag

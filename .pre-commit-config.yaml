@@ -63,7 +63,7 @@ repos:
     rev: 0.13.1
     hooks:
       - id: uv-lock
-        files: ^(uv\.lock|pyproject\.toml|uv\.toml|packages/[^/]+/pyproject\.toml)$
+        files: ^(uv\.lock|pyproject\.toml|uv\.toml|(packages|harness)/[^/]+/pyproject\.toml)$
         groups: [python, format]
         priority: 10
 
@@ -101,7 +101,7 @@ repos:
       - id: ty
         name: ty
         language: system
-        entry: uv run ty check --config-file ty.toml --output-format concise .
+        entry: uv run ty check --config-file ty.toml --output-format concise
         files: (\.pyi?|(^|/)pyproject\.toml|^uv\.lock|^ty\.toml)$
         include_deleted: true
         pass_filenames: false

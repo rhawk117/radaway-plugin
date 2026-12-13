@@ -1,6 +1,9 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = ["msgspec"]
+#
+# [tool.ty.environment]
+# root = ["."]
 # ///
 """Claude Code hooks: format writes, diagnose reads, ask before new suppressions."""
 
@@ -14,49 +17,21 @@ from dataclasses import dataclass, field
 from enum import StrEnum, auto
 from itertools import chain
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import msgspec
+from hook_messages import HookInput, create_context_response, create_permission_response
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
+
+    from hook_messages import HookResponse
 
 
 class HookCommand(StrEnum):
     FORMAT = auto()
     DIAGNOSE = auto()
     SUPPRESSIONS = auto()
-
-
-class ToolInput(msgspec.Struct, frozen=True, kw_only=True):
-    file_path: str = ''
-    content: str = ''
-    old_string: str = ''
-    new_string: str = ''
-
-
-class HookInput(msgspec.Struct, frozen=True, kw_only=True):
-    tool_name: str
-    tool_input: ToolInput
-    cwd: str = ''
-
-
-class HookOutput(msgspec.Struct, frozen=True, kw_only=True, rename='camel'): ...
-
-
-class ContextOutput(HookOutput, frozen=True, kw_only=True):
-    additional_context: str
-    hook_event_name: Literal['PostToolUse'] = 'PostToolUse'
-
-
-class PermissionOutput(HookOutput, frozen=True, kw_only=True):
-    permission_decision_reason: str
-    hook_event_name: Literal['PreToolUse'] = 'PreToolUse'
-    permission_decision: Literal['ask'] = 'ask'
-
-
-class HookResponse(HookOutput, frozen=True, kw_only=True):
-    hook_specific_output: ContextOutput | PermissionOutput
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -161,15 +136,6 @@ class Toolchain:
             errors=errors.decode(),
             failure_exit_code=self.failure_exit_code,
         )
-
-
-def create_context_response(text: str) -> HookResponse:
-    return HookResponse(hook_specific_output=ContextOutput(additional_context=text))
-
-
-def create_permission_response(reason: str) -> HookResponse:
-    output = PermissionOutput(permission_decision_reason=reason)
-    return HookResponse(hook_specific_output=output)
 
 
 def describe_change(hook_input: HookInput) -> TextChange:

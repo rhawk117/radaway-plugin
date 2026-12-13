@@ -10,7 +10,9 @@
   "homepage": "https://github.com/rhawk117/radaway-plugin",
   "repository": "https://github.com/rhawk117/radaway-plugin",
   "license": "MIT",
-  "skills": ["./skills/agents/"],
+  "skills": [
+    "./skills/agents/"
+  ],
   "keywords": [
     "code-review",
     "technical-debt",
