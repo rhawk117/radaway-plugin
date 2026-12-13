@@ -11,14 +11,14 @@ from radaway_placement.listing import build_listing
 from radaway_placement.report import render_report
 from radaway_placement.results import compute_study
 from radaway_placement.rows import build_package_rows
-from radaway_placement.study import STUDY_PACKAGES
+from radaway_placement.study import STUDY
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from cyclopts import App
 
-    from radaway_placement.study import StudyPackage
+    from radaway_placement.study import Study
 
 PROGRAM = 'radaway-placement'
 
@@ -31,22 +31,20 @@ type ClonesArgument = Annotated[
 class StudyCommand:
     name: str = 'study'
     summary: str = 'Print the placement drift study: tables, verdicts and the drift listing.'
-    packages: Sequence[StudyPackage] = STUDY_PACKAGES
+    study: Study = STUDY
 
     def run(self, clones: ClonesArgument, /) -> int:
         base = clones.resolve()
-        rows = tuple(build_package_rows(base, package) for package in self.packages)
-        listing = build_listing(base, self.packages[0])
+        rows = tuple(build_package_rows(base, package) for package in self.study.packages)
+        listing = build_listing(base, self.study.listed)
         results = compute_study(rows)
         print(render_report(rows, results, listing), end='')
         return EXIT_OK
 
 
-def create_study_app(packages: Sequence[StudyPackage] = STUDY_PACKAGES) -> App:
-    return create_single_app(PROGRAM, StudyCommand(packages=packages))
+def create_study_app(study: Study = STUDY) -> App:
+    return create_single_app(PROGRAM, StudyCommand(study=study))
 
 
-def main(
-    argv: Sequence[str] | None = None, packages: Sequence[StudyPackage] = STUDY_PACKAGES
-) -> int:
-    return run_app(PROGRAM, create_study_app(packages), argv)
+def main(argv: Sequence[str] | None = None, study: Study = STUDY) -> int:
+    return run_app(PROGRAM, create_study_app(study), argv)

@@ -13,7 +13,7 @@ from radaway_placement.outcomes import FileOutcome
 from radaway_placement.report import render_report
 from radaway_placement.results import FORMULAS, compute_study
 from radaway_placement.rows import FileRow, PackageRows
-from radaway_placement.study import STUDY_PACKAGES
+from radaway_placement.study import STUDY
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -31,7 +31,7 @@ CHURNS = (0, 5, 2, 9, 1, 7)
 DELETIONS = (True, False, False, False)
 UNREADABLE = ('x_y/bad*.py',)
 LISTING = Listing(
-    package=STUDY_PACKAGES[0],
+    package=STUDY.packages[0],
     modules=(
         ListedModule(
             path='superagi/helper_one/__init__.py',
@@ -56,13 +56,13 @@ def render_packages(packages: Sequence[PackageRows]) -> str:
 def render_study(rows_by_package: Sequence[Sequence[FileRow]]) -> str:
     rows = tuple(
         PackageRows(package=package, rows=package_rows, unreadable=UNREADABLE)
-        for package, package_rows in zip(STUDY_PACKAGES, rows_by_package, strict=True)
+        for package, package_rows in zip(STUDY.packages, rows_by_package, strict=True)
     )
     return render_packages(rows)
 
 
 def render_one_package(files: Sequence[FileRow]) -> str:
-    first = PackageRows(package=STUDY_PACKAGES[0], rows=files, unreadable=UNREADABLE)
+    first = PackageRows(package=STUDY.packages[0], rows=files, unreadable=UNREADABLE)
     return render_packages((first,))
 
 
@@ -96,7 +96,7 @@ def build_files() -> Sequence[FileRow]:
 
 
 class TestReport:
-    rich = tuple(build_files() for _ in STUDY_PACKAGES)
+    rich = tuple(build_files() for _ in STUDY.packages)
     headings = (
         '\n## Verdicts\n',
         '\n## Formulas by package\n',
@@ -105,7 +105,7 @@ class TestReport:
         '\n## Extra runs\n',
         '\n## Listing\n',
     )
-    poor = tuple(() for _ in STUDY_PACKAGES)
+    poor = tuple(() for _ in STUDY.packages)
 
     def test_the_first_line_after_the_title_gives_the_headline(self) -> None:
         title, blank, headline, *_ = render_study(self.rich).splitlines()

@@ -73,7 +73,7 @@ def read_renamed_names(renames: Iterable[Rename]) -> set[str]:
     return set(itertools.chain.from_iterable(pairs))
 
 
-@dataclass(slots=True, kw_only=True)
+@dataclass(slots=True, kw_only=True, frozen=True)
 class OutcomeTally:
     names: dict[str, str] = field(default_factory=dict)
     last_names: dict[str, str] = field(default_factory=dict)

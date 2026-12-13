@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 import pytest
 from radaway_placement.errors import CloneLacksCommitError, CloneUnreadableError
 from radaway_placement.store import unpack_package
-from radaway_placement.study import STUDY_PACKAGES, StudyPackage
+from radaway_placement.study import STUDY, StudyPackage
 from radaway_testkit.repositories import ScratchRepository
 
 DEMO = StudyPackage(
@@ -73,7 +73,7 @@ def read_readme_packages() -> dict[str, StudyPackage]:
 
 class TestStudyPackages:
     def test_the_packages_are_the_readme_data_table(self) -> None:
-        assert read_readme_packages() == {package.name: package for package in STUDY_PACKAGES}
+        assert read_readme_packages() == {package.name: package for package in STUDY.packages}
 
 
 class TestUnpack:

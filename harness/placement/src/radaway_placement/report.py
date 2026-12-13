@@ -74,6 +74,7 @@ def render_verdicts(formulas: Mapping[str, FormulaEvidence]) -> str:
 
 
 def render_support_row(label: str, name: str, package: PackageEvidence) -> Sequence[str]:
+    verdict = 'yes' if package.supports_formula else 'no'
     return (
         label,
         name,
@@ -82,7 +83,7 @@ def render_support_row(label: str, name: str, package: PackageEvidence) -> Seque
         format_score(package.lead),
         format_score(package.formula_churn),
         format_score(package.pack_churn),
-        'yes' if package.supports_formula else 'no',
+        verdict,
     )
 
 
