@@ -74,3 +74,28 @@ rule:
       all:
         - has: {field: function, regex: '^pytest\.fixture$'}
         - has: {field: arguments, has: {kind: keyword_argument, regex: '^params\s*='}}
+---
+id: test-patched-stream
+language: Python
+severity: warning
+message: stdin, stdout or stderr replaced by hand in a test.
+metadata:
+  principle: testability
+files: ['**/test_*.py', '**/*_test.py', '**/conftest.py', '**/tests/**/*.py']
+note: pytest already captures the streams, so a hand-made one hides output from the failure report and swaps state the whole process shares. Read what the code printed with `capsys`, or `capfd` when a child process printed it. For stdin, test a function that takes the text as an argument and leave the reading to one test that starts a real process. A hypothesis property cannot take `capsys`, so state it on the function that returns the text.
+rule:
+  any:
+    - kind: call
+      has: {field: function, regex: '(?:^|\.)redirect_(?:stdout|stderr)$'}
+    - kind: assignment
+      has: {field: left, regex: '^sys\.(?:stdin|stdout|stderr)$'}
+    - kind: call
+      all:
+        - has: {field: function, regex: '(?:^|\.)(?:setattr|patch|patch\.object)$'}
+        - has:
+            field: arguments
+            any:
+              - has: {nthChild: 1, kind: string, regex: '\bsys\.(?:stdin|stdout|stderr)\b'}
+              - all:
+                  - has: {nthChild: 1, regex: '^sys$'}
+                  - has: {nthChild: 2, kind: string, regex: '\b(?:stdin|stdout|stderr)\b'}

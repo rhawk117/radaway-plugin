@@ -11,9 +11,9 @@ radaway is a Claude Code plugin, a Python uv workspace, that measures structural
 | Area | State |
 | --- | --- |
 | Packages | `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck`, plus `harness/testkit` |
-| Rule pack | 64 ast-grep rules, 4 of them for test files only (`tests.yml`); every rule carries one principle |
+| Rule pack | 65 ast-grep rules, 5 of them for test files only (`tests.yml`); every rule carries one principle |
 | Detectors | 28 dynamically evaluated detectors in `radengine` (data clumps, tramp parameters, import cycles, `enum-spelled-values`, `defensive-none` and more) |
-| Tests | 306, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.1% line coverage |
+| Tests | 311, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.2% line coverage |
 | Self-check | every rule and detector runs over the packages, the hooks, `harness/testkit/src`, the CI scripts and all tests, with no hits |
 | Doses | package alone: httpx 13.07 Gy, SuperAGI 18.81 Gy, radaway 0.0 Gy; with tests: 7.01, 14.13 and 0.0 Gy |
 | Git | committed in batches on `feat/repository-setup` |
@@ -37,7 +37,7 @@ These rules decide whether work is accepted. Each one exists because it was brok
 ### Code and test rules already in force
 
 - `.claude/rules/python.md`: `Annotated` aliases; no lambdas, recursion, `del`, `else`/`elif` blocks or nested ternaries; no module-level lookup tables; methods read their instance; `joinpath`, never `/`; no comments; ruff max-args 3, max-locals 10, max-public-methods 10; `functools.partial` banned.
-- `.claude/rules/testing.md`: one claim per `assert`; no packed tuples, no ordered-collection equality, no `all()`/`any()` in asserts; collect failures into a set and assert it empty; hypothesis properties, never `pytest.mark.parametrize` or `pytest.param` (banned in ruff and by `test-parametrize`).
+- `.claude/rules/testing.md`: one claim per `assert`; no packed tuples, no ordered-collection equality, no `all()`/`any()` in asserts; collect failures into a set and assert it empty; hypothesis properties, never `pytest.mark.parametrize` or `pytest.param` (banned in ruff and by `test-parametrize`); printed output through `capsys`, never a replaced stream (`test-patched-stream`).
 - Every gate before reporting: `ruff check` and `ruff format`, `ty check` (what it reads is listed in `ty.toml`), the full pytest run with coverage, `uv run --no-sync prek run --all-files`, `claude plugin validate --strict .`.
 
 ## Planned: dependencies

@@ -1,4 +1,9 @@
-"""The owner's test smells: packed, sequence-equal and all() assertions, and parametrize."""
+"""The owner's test smells: packed, sequence-equal and all() assertions, parametrize, and patched streams."""
+
+import contextlib
+import io
+import sys
+from unittest.mock import patch
 
 import pytest
 
@@ -35,3 +40,31 @@ def number(request):
 
 def test_order_is_saved_and_mailed(order):
     assert order
+
+
+def test_redirected_output(report):
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        report.show()
+    assert 'total' in printed.getvalue()
+
+
+def test_replaced_input(report, monkeypatch):
+    monkeypatch.setattr(sys, 'stdin', io.StringIO('yes'))
+    assert report.confirm()
+
+
+def test_replaced_input_by_path(report, monkeypatch):
+    monkeypatch.setattr('sys.stdin', io.StringIO('yes'))
+    assert report.confirm()
+
+
+@patch('sys.stdout')
+def test_mocked_output(printed, report):
+    report.show()
+    assert printed.write.called
+
+
+def test_assigned_errors(report):
+    sys.stderr = io.StringIO()
+    report.warn()
+    assert 'late' in sys.stderr.getvalue()

@@ -57,7 +57,7 @@ Every rule and detector belongs to exactly one principle, so a group name tells 
 | `fail-fast` | 3 | 2 | failures swallowed, guessed or found late |
 | `tell-dont-ask` | 2 | 2 | callers inspecting state to decide what an object should do |
 | `law-of-demeter` | 1 | 2 | values threaded through, or reached for, past their owner |
-| `testability` | 6 | 1 | state and time a test cannot control, and tests that check less than they claim |
+| `testability` | 7 | 1 | state and time a test cannot control, and tests that check less than they claim |
 
 ### Reach
 

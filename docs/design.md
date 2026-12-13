@@ -158,7 +158,7 @@ The owner's rule: debt found on a branch is fixed on that branch, because a list
 - **The port fixed what the old parsing got wrong.** With `diff.mnemonicPrefix` set, `judge` found no changed line in any tracked file. File names with spaces, quotes or letters outside ASCII were dropped. A scope such as `part[1].py` also matched `part1.py`, files marked `export-ignore` were missing from the base reading, and an absolute symlink ended `judge` in a traceback. Each has a regression test that failed on the old code.
 - **The base tree is unpacked through `tarfile`'s `data` filter.** radaway reads repositories nobody vouches for, and a crafted tree can hold one name as both a link and a folder, so that a file written "inside" the folder lands wherever the link points. Links that lead outside are left out, and a tree that contradicts itself is refused.
 - **Only files are read as Python.** A dangling link or a folder named `x.py` ended every reading in a traceback; `find_python_files` in `radaway_core` is now the one place that lists them.
-- **The roster's properties run in this process.** Each example started a Python process, so a thorough run of that file took four minutes and one property sat seconds under the 60 second limit. The script now runs through `runpy`, and the shell hook is still tested as a child process.
+- **The roster's properties run in this process.** Each example started a Python process, so a thorough run of that file took four minutes and one property sat seconds under the 60 second limit. The shell hook is still tested as a child process.
 - **`--version` works.** The shared command line had switched cyclopts' version flag off and changed its negative flags, two defaults overridden without a reason. Both overrides are gone.
 - **A release bumps every workspace member.** `release.sh` bumped the root project and the manifest only, so the first release would have failed the test that keeps all versions equal. It was checked with a full release against a scratch origin.
 - **ty reads everything.** `ty.toml` now includes `.claude/hooks`, `.github/actions` and `conftest.py`, and no longer skips PEP 723 scripts; the prek hook runs on that list instead of on `.`, which skips hidden folders.
@@ -173,6 +173,14 @@ What the corpora read now, always with the same two scopes:
 | radaway | 0.0 Gy | 0.0 Gy |
 
 Entries above quote httpx with its tests and SuperAGI without, which made the two look further apart than they are.
+
+### 2026-12-13 (repository setup): tests leave the standard streams alone
+
+The owner found our tests replacing stdin, stdout and stderr by hand where pytest has `capsys`, and made it a rule.
+
+- **New rule, test files only: `test-patched-stream`.** It flags `redirect_stdout` and `redirect_stderr`, `setattr` or `patch` on `sys.stdin`, `sys.stdout` or `sys.stderr`, and an assignment to one of them. The owner picked the name and chose to ship it. It caught both of our own offenders and has no hits on httpx or SuperAGI.
+- **The cause was `@given`.** `capsys` is function-scoped, so a property cannot take it, and `.claude/rules/testing.md` recommended `redirect_stderr` as the way round that. The properties now run on functions that return their answer: `answer_dispatch` in `hooks/roster.py` and `QueryPolicy.get_query_problem` in `radaway_astgrep`. What reaches the streams is checked by plain tests, with `capsys` or a child process.
+- **The read-only query could rewrite files.** `radaway-astgrep query` compared whole arguments with the rewriting flags, so `--rewrite=TEXT` and `-Up PATTERN` passed, and the two together edited a file. It now compares the flag each argument starts with. ast-grep accepts no value that starts with a hyphen as an argument of its own, so nothing legitimate is refused, and `--inline-rules=RULE`, refused before, works.
 
 ## Planned, not built
 
@@ -298,5 +306,5 @@ Checks before it ships: on held-out snippets it must rank comprehension time bet
 
 ## Status
 
-- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 306 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.1% line coverage, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub.
+- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 311 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.2% line coverage, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub.
 - Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow on GitHub, which runs only from `main`.

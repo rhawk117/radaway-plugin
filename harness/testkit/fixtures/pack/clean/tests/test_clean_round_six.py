@@ -1,6 +1,7 @@
 """The shapes that replace the owner's test smells: one claim per assert, sets, properties."""
 
 import filecmp
+import sys
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -49,3 +50,17 @@ def test_count_of_open_or_closed_orders(count):
 @given(rows=st.lists(st.tuples(st.sampled_from(('open', 'closed')), st.integers(min_value=1))))
 def test_rows_keep_their_state(rows):
     assert rows
+
+
+def test_report_is_printed(report, capsys):
+    report.show()
+    assert 'total' in capsys.readouterr().out
+
+
+def test_answer_is_read(report):
+    assert report.confirm('yes')
+
+
+def test_arguments_are_read(report, monkeypatch):
+    monkeypatch.setattr(sys, 'argv', ['report', '--all'])
+    assert report.is_complete

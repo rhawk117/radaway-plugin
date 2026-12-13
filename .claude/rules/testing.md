@@ -37,12 +37,19 @@ The `test-*` rules of the pack enforce this section (`tests.yml`); `radaway-astg
 - Never put `all()` or `any()` in an assertion (`test-assert-all`): it fails with `False` and no member. Collect the failing members into a set and `assert not failures`, which names every one at once. The same goes for a fixed set the test enumerates (every agent, every launcher, every rule): one test over all of them, failures collected.
 - Compare files with `filecmp.cmpfiles(..., shallow=False)` and assert its mismatch and error lists empty.
 
+## Standard streams
+
+- Never replace `sys.stdin`, `sys.stdout` or `sys.stderr` in a test (`test-patched-stream`): no `monkeypatch.setattr`, no `patch`, no `redirect_stdout` or `redirect_stderr`, no assignment. pytest already captures them.
+- Read printed output with `capsys`, or with `capfd` when a child process printed it.
+- Keep the reading and printing in `main()` and the decision in a function from text to text (`answer_dispatch` in `hooks/roster.py`). Test that function directly, and cover stdin with one test that starts the real program through `ChildRunner(...).run(..., stdin=text)`.
+- `capsys` is function-scoped, so a `@given` test cannot take it. State the property on the function that returns the text or the problem, and check what is printed in one plain test.
+
 ## Helpers
 
 - A repeated act-and-assert becomes a helper method on the class, named for the outcome it proves, so each test body reads as one scenario and one expectation.
 - A helper takes the scenario and the harness as arguments; building collaborators stays in fixtures or in a module-level factory the fixtures share.
 - A helper that only acts is named for what it returns and leaves the assert to the test (`find_storage_issue` below).
-- A property needs per-example state (a scratch folder, an environment variable, captured output) built inside a helper: `tempfile.TemporaryDirectory()`, `pytest.MonkeyPatch.context()`, `contextlib.redirect_stderr(io.StringIO())`.
+- A property needs per-example state (a scratch folder, an environment variable) built inside a helper: `tempfile.TemporaryDirectory()`, `pytest.MonkeyPatch.context()`.
 
 ```python
 @dataclass(slots=True, kw_only=True, frozen=True)
