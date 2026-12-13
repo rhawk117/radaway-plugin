@@ -1,0 +1,126 @@
+"""A parameter is a tramp only when it reaches, by binding, a callee that only forwards it too."""
+
+import builtins
+import keyword
+import tempfile
+from pathlib import Path
+
+from hypothesis import assume, given
+from hypothesis import strategies as st
+from radaway_radengine.detectors.domain import Limits
+from radaway_radengine.detectors.tramps import TrampParameters
+from radaway_testkit.sources import SourceTree
+
+RELAY = """
+def save(report):
+    return len(report)
+
+
+def publish(report):
+    return save(report)
+"""
+
+
+RESERVED = frozenset(('report', 'publish', 'save', 'self', 'run', 'super', 'len'))
+CALLER = 'pkg.caller:'
+
+
+def check_free_name(name: str) -> bool:
+    return not keyword.iskeyword(name) and name not in RESERVED and name not in BUILTIN_NAMES
+
+
+BUILTIN_NAMES = frozenset(dir(builtins))
+NAMES = st.from_regex(r'[a-z][a-z_]{2,9}', fullmatch=True).filter(check_free_name)
+
+
+def find_threaded(caller: str) -> set[str]:
+    with tempfile.TemporaryDirectory() as folder:
+        corpus = SourceTree(root=Path(folder)).load({
+            'pkg/relay.py': RELAY,
+            'pkg/caller.py': caller,
+        })
+        found = TrampParameters(limits=Limits()).find_problems(corpus)
+        return {finding.summary for finding in found if CALLER in finding.summary}
+
+
+class TestThreadedChains:
+    @given(parameter=NAMES)
+    def test_a_parameter_handed_to_a_relay_is_threaded(self, parameter: str) -> None:
+        caller = f"""
+            from pkg.relay import publish
+
+
+            def run({parameter}):
+                return publish({parameter})
+            """
+        assert find_threaded(caller)
+
+    @given(parameter=NAMES, method=NAMES)
+    def test_an_own_method_that_relays_threads_it(self, parameter: str, method: str) -> None:
+        assume(parameter != method)
+        caller = f"""
+            from pkg.relay import save
+
+
+            class Desk:
+                def {method}(self, {parameter}):
+                    return save({parameter})
+
+                def run(self, {parameter}):
+                    return self.{method}({parameter})
+            """
+        assert find_threaded(caller)
+
+    @given(parameter=NAMES)
+    def test_a_base_initialiser_that_relays_threads_it(self, parameter: str) -> None:
+        caller = f"""
+            from pkg.relay import save
+
+
+            class Base:
+                def __init__(self, {parameter}):
+                    self.size = save({parameter})
+
+
+            class Child(Base):
+                def __init__(self, {parameter}):
+                    super().__init__({parameter})
+            """
+        assert find_threaded(caller)
+
+
+class TestUnthreadedChains:
+    @given(parameter=NAMES, helper=NAMES)
+    def test_a_callee_that_uses_the_value_breaks_the_chain(
+        self, parameter: str, helper: str
+    ) -> None:
+        caller = f"""
+            from pkg.relay import publish
+
+
+            def {helper}(path):
+                return path.strip()
+
+
+            def run({parameter}):
+                target = {helper}({parameter})
+                return publish(target)
+            """
+        assert not find_threaded(caller)
+
+    @given(parameter=NAMES)
+    def test_a_method_call_on_an_unrelated_receiver_is_not_a_relay(self, parameter: str) -> None:
+        caller = f"""
+            def run({parameter}):
+                return {parameter}.encode().publish({parameter})
+            """
+        assert not find_threaded(caller)
+
+    @given(parameter=NAMES)
+    def test_a_base_outside_the_package_is_not_a_relay(self, parameter: str) -> None:
+        caller = f"""
+            class Failure(Exception):
+                def __init__(self, {parameter}):
+                    super().__init__({parameter})
+            """
+        assert not find_threaded(caller)

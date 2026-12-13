@@ -1,0 +1,292 @@
+"""Detectors for knowledge spread across call sites instead of owned by a type."""
+
+import ast
+import itertools
+import operator
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, TypeIs
+
+from radaway_core.grouping import group_by
+from radaway_core.taxonomy import Principle
+
+from radaway_radengine.corpus.scope import check_named
+from radaway_radengine.detectors.domain import Finding, keep_crowded
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Sequence
+
+    from radaway_radengine.corpus.domain import ClassInfo, Corpus, FunctionInfo, Site, SourceFile
+    from radaway_radengine.detectors.domain import Limits
+
+
+TYPED_DICT_BASE = 'TypedDict'
+SINGLE_COMPARISON = 1
+SELF_NAME = 'self'
+GET_METHOD = 'get'
+VALUE_JOIN = ', '
+NAME_JOIN = ', '
+MODULE_JOIN = ', '
+
+COLLECTION_TYPES = ast.Tuple | ast.Set | ast.List
+ATTRIBUTE_KEY = operator.attrgetter('attribute')
+CLUMP_KEY = operator.attrgetter('clump_key')
+CARRIERS_KEY = operator.attrgetter('carriers_key')
+NAMES_PART = operator.attrgetter('names')
+FUNCTION_PART = operator.attrgetter('function')
+KEY_PART = operator.attrgetter('key')
+USERS_KEY = operator.attrgetter('users_key')
+USES_PART = operator.attrgetter('uses')
+SITE_PART = operator.attrgetter('site')
+SITE_ORDER = operator.attrgetter('file', 'line')
+
+
+def read_literals(expression: ast.expr) -> Sequence[str]:
+    elements = expression.elts if isinstance(expression, COLLECTION_TYPES) else (expression,)
+    return tuple(repr(element.value) for element in elements if isinstance(element, ast.Constant))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Discrimination:
+    attribute: str
+    values: str
+    node: ast.AST
+
+
+def check_shared_attribute(side: ast.expr) -> TypeIs[ast.Attribute]:
+    if not isinstance(side, ast.Attribute):
+        return False
+
+    return not check_named(side.value, SELF_NAME)
+
+
+def read_compared(node: ast.Compare) -> Discrimination | None:
+    if len(node.ops) != SINGLE_COMPARISON:
+        return None
+
+    [right] = node.comparators
+    sides = (node.left, right)
+    attribute = next((side.attr for side in sides if check_shared_attribute(side)), None)
+    literals = itertools.chain.from_iterable(map(read_literals, sides))
+    values = VALUE_JOIN.join(literals)
+    if attribute is None:
+        return None
+
+    if not values:
+        return None
+
+    return Discrimination(attribute=attribute, values=values, node=node)
+
+
+def read_matched(node: ast.Match) -> Discrimination | None:
+    patterns = (case.pattern for case in node.cases)
+    values = tuple(
+        ast.unparse(pattern.value) for pattern in patterns if isinstance(pattern, ast.MatchValue)
+    )
+    if not values or not check_shared_attribute(node.subject):
+        return None
+
+    return Discrimination(attribute=node.subject.attr, values=VALUE_JOIN.join(values), node=node)
+
+
+def read_discrimination(node: ast.AST) -> Discrimination | None:
+    if isinstance(node, ast.Compare):
+        return read_compared(node)
+    if isinstance(node, ast.Match):
+        return read_matched(node)
+    return None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Sighting:
+    source: SourceFile
+    found: Discrimination
+
+    @property
+    def attribute(self) -> str:
+        return self.found.attribute
+
+    @property
+    def site(self) -> Site:
+        return self.source.locate_node(self.found.node)
+
+
+def list_sightings(source: SourceFile) -> Iterator[Sighting]:
+    nodes = ast.walk(source.tree)
+    found = filter(None, map(read_discrimination, nodes))
+    return (Sighting(source=source, found=item) for item in found)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ScatteredDiscriminator:
+    limits: Limits
+
+    name: str = 'scattered-discriminator'
+    principle: Principle = Principle.TELL_DONT_ASK
+
+    def find_problems(self, corpus: Corpus) -> Iterator[Finding]:
+        sightings = itertools.chain.from_iterable(map(list_sightings, corpus.code_files))
+        grouped = group_by(sightings, ATTRIBUTE_KEY)
+        scattered = keep_crowded(grouped, self.limits.scatter_sites)
+        return (self.describe_attribute(attribute, found) for attribute, found in scattered.items())
+
+    def describe_attribute(self, attribute: str, found: Sequence[Sighting]) -> Finding:
+        sites = tuple(map(SITE_PART, found))
+        files = len({site.file for site in sites})
+        values = sorted({sighting.found.values for sighting in found})
+        summary = (
+            f'.{attribute} is switched on at {len(found)} sites in {files} files, values {values}'
+        )
+        return Finding(detector=self.name, summary=summary, measure=len(found), sites=sites)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Carrier:
+    function: FunctionInfo
+    names: frozenset[str] = frozenset()
+
+    @property
+    def clump_key(self) -> str:
+        return NAME_JOIN.join(sorted(self.names))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Clump:
+    names: frozenset[str] = frozenset()
+    functions: Sequence[FunctionInfo] = ()
+
+    @property
+    def carriers_key(self) -> str:
+        return NAME_JOIN.join(sorted(function.qualified_name for function in self.functions))
+
+
+def build_clump(carriers: Sequence[Carrier]) -> Clump:
+    names = frozenset().union(*map(NAMES_PART, carriers))
+    functions = tuple(map(FUNCTION_PART, carriers))
+    return Clump(names=names, functions=functions)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DataClumps:
+    limits: Limits
+
+    name: str = 'data-clumps'
+    principle: Principle = Principle.DRY
+
+    def list_carriers(self, function: FunctionInfo) -> Iterator[Carrier]:
+        groups = itertools.combinations(sorted(function.parameters), self.limits.clump_size)
+        return (Carrier(names=frozenset(group), function=function) for group in groups)
+
+    def find_problems(self, corpus: Corpus) -> Iterator[Finding]:
+        widest = self.limits.clump_max_params
+        sized = (
+            function for function in corpus.code_functions if len(function.parameters) <= widest
+        )
+        carriers = itertools.chain.from_iterable(map(self.list_carriers, sized))
+        shared = keep_crowded(group_by(carriers, CLUMP_KEY), self.limits.clump_functions)
+        clumps = map(build_clump, shared.values())
+        return map(self.describe_clumps, group_by(clumps, CARRIERS_KEY).values())
+
+    def describe_clumps(self, clumps: Sequence[Clump]) -> Finding:
+        first, *_ = clumps
+        merged = frozenset().union(*map(NAMES_PART, clumps))
+        names = NAME_JOIN.join(sorted(merged))
+        count = len(first.functions)
+        summary = f'parameters {names} travel together through {count} functions'
+        sites = sorted((function.site for function in first.functions), key=SITE_ORDER)
+        return Finding(detector=self.name, summary=summary, measure=count, sites=sites)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class KeyUse:
+    key: str
+    module: str
+    site: Site
+
+
+def read_literal_key(node: ast.AST) -> ast.expr | None:
+    if isinstance(node, ast.Subscript):
+        return node.slice
+    fetched = isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+    if fetched and node.func.attr == GET_METHOD:
+        return next(iter(node.args), None)
+    return None
+
+
+def read_key_use(node: ast.AST, source: SourceFile) -> KeyUse | None:
+    key = read_literal_key(node)
+    if not isinstance(key, ast.Constant):
+        return None
+
+    if not isinstance(key.value, str):
+        return None
+    return KeyUse(key=key.value, module=source.module, site=source.locate_node(node))
+
+
+def read_key_uses(source: SourceFile) -> Iterator[KeyUse]:
+    uses = map(read_key_use, ast.walk(source.tree), itertools.repeat(source))
+    return filter(None, uses)
+
+
+def read_field_names(body: Sequence[ast.stmt]) -> Iterator[str]:
+    annotated = (statement for statement in body if isinstance(statement, ast.AnnAssign))
+    return (node.target.id for node in annotated if isinstance(node.target, ast.Name))
+
+
+def list_declared_keys(classes: Sequence[ClassInfo]) -> set[str]:
+    fields = (
+        read_field_names(info.node.body) for info in classes if TYPED_DICT_BASE in info.base_names
+    )
+    return set(itertools.chain.from_iterable(fields))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class KeySchema:
+    key: str
+    uses: Sequence[KeyUse] = ()
+
+    @property
+    def modules(self) -> frozenset[str]:
+        return frozenset(use.module for use in self.uses)
+
+    @property
+    def users_key(self) -> str:
+        return MODULE_JOIN.join(sorted(self.modules))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ImplicitSchema:
+    limits: Limits
+
+    name: str = 'implicit-schema'
+    principle: Principle = Principle.FAIL_FAST
+
+    def find_problems(self, corpus: Corpus) -> Iterator[Finding]:
+        declared = list_declared_keys(corpus.classes)
+        uses = itertools.chain.from_iterable(map(read_key_uses, corpus.code_files))
+        undeclared = (use for use in uses if use.key not in declared)
+        schemas = (
+            KeySchema(key=key, uses=found) for key, found in group_by(undeclared, KEY_PART).items()
+        )
+        shared = group_by(schemas, USERS_KEY)
+        inspected = map(self.inspect_schemas, shared.values())
+        return filter(None, inspected)
+
+    def inspect_schemas(self, schemas: Sequence[KeySchema]) -> Finding | None:
+        first, *_ = schemas
+        users = first.modules
+        keys = tuple(map(KEY_PART, schemas))
+        narrow = len(users) < self.limits.schema_modules
+        if narrow or len(keys) < self.limits.schema_keys:
+            return None
+        uses = itertools.chain.from_iterable(map(USES_PART, schemas))
+        sites = tuple(map(SITE_PART, uses))
+        return self.describe_schema(users, keys, sites)
+
+    def describe_schema(
+        self, users: frozenset[str], keys: Sequence[str], found: Sequence[Site]
+    ) -> Finding:
+        summary = (
+            f'keys {sorted(keys)} are indexed in {len(users)} '
+            f'modules {sorted(users)} with no declared type'
+        )
+        return Finding(detector=self.name, summary=summary, measure=len(found), sites=found)

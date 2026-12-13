@@ -1,0 +1,24 @@
+[project]
+name = "radaway-radengine"
+version = "0.1.0"
+description = "The dynamically evaluated rules of radaway: a code model of a package and its tests, and the detectors that read it"
+readme = "README.md"
+authors = [
+    { name = "rhawk117", email = "noplaceLike127dot0dot0dot1@proton.me" },
+]
+requires-python = ">=3.14"
+dependencies = [
+    "cyclopts==5.5.3",
+    "msgspec>=0.22.0",
+    "radaway-core",
+]
+
+[project.scripts]
+radaway-detect = "radaway_radengine:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+radaway-core = { workspace = true }
