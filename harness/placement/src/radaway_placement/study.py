@@ -1,6 +1,6 @@
 """The four study packages, each with its measured commit and the commit it is counted until."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 
@@ -10,9 +10,9 @@ class StudyPackage:
     folder: PurePosixPath
     measured: str
     counted_until: str
-    subjects_read: int = field(default=0, compare=False)
-    not_a_fix: int = field(default=0, compare=False)
-    too_vague: int = field(default=0, compare=False)
+    subjects_read: int = 0
+    not_a_fix: int = 0
+    too_vague: int = 0
 
 
 STUDY_PACKAGES = (

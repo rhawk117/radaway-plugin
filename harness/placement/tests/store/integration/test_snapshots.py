@@ -18,7 +18,9 @@ DEMO = StudyPackage(
 )
 ABSENT = 'f' * 40
 DATA_ROW = re.compile(
-    r'^\| (\S+) \| (\S+) \| ([0-9a-f]{40})[^|]*\| ([0-9a-f]{40})[^|]*\|$', re.MULTILINE
+    r'^\| (\S+) \| (\S+) \| ([0-9a-f]{40})[^|]*\| ([0-9a-f]{40})[^|]*'
+    r'\| (\d+) \| (\d+) \| (\d+) \|$',
+    re.MULTILINE,
 )
 
 
@@ -61,8 +63,11 @@ def read_readme_packages() -> dict[str, StudyPackage]:
             folder=PurePosixPath(folder),
             measured=measured,
             counted_until=counted_until,
+            subjects_read=int(subjects_read),
+            not_a_fix=int(not_a_fix),
+            too_vague=int(too_vague),
         )
-        for name, folder, measured, counted_until in rows
+        for name, folder, measured, counted_until, subjects_read, not_a_fix, too_vague in rows
     }
 
 
