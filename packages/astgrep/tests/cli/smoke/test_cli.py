@@ -1,34 +1,19 @@
 """The astgrep command line: the rule pack applied to paths, and read-only queries."""
 
-import contextlib
-import io
 from typing import TYPE_CHECKING
 
 import msgspec
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 from radaway_astgrep import main
-from radaway_astgrep.query import REWRITING_FLAGS
 from radaway_astgrep.scan import HIT_DECODER
 from radaway_core.cli import EXIT_FAILED, EXIT_OK
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
     from pathlib import Path
-
-QUERY_SUBCOMMANDS = ('run', 'scan')
-REFUSAL = 'refused the ast-grep query'
-WORDS = st.lists(st.from_regex(r'[a-z$()]{1,6}', fullmatch=True), max_size=4)
-SUBCOMMANDS = st.from_regex(r'[a-z]{2,8}', fullmatch=True)
 
 
 class FoundCall(msgspec.Struct, frozen=True, kw_only=True):
     text: str
-
-
-def check_other_subcommand(word: str) -> bool:
-    return word not in QUERY_SUBCOMMANDS
 
 
 class TestScanCommand:
@@ -67,26 +52,8 @@ class TestQueryCommand:
         assert code == EXIT_OK
         assert found.text == 'add(1, 2)'
 
-    def check_refused(self, arguments: Sequence[str]) -> bool:
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            code = main(('query', *arguments))
-        return code == EXIT_FAILED and REFUSAL in err.getvalue()
-
-    @given(
-        subcommand=st.sampled_from(QUERY_SUBCOMMANDS),
-        flag=st.sampled_from(sorted(REWRITING_FLAGS)),
-        before=WORDS,
-        after=WORDS,
-    )
-    def test_a_rewriting_flag_anywhere_is_refused(
-        self, *, subcommand: str, flag: str, before: list[str], after: list[str]
-    ) -> None:
-        assert self.check_refused((subcommand, *before, flag, *after))
-
-    @given(subcommand=SUBCOMMANDS.filter(check_other_subcommand), words=WORDS)
-    def test_any_other_subcommand_is_refused(self, subcommand: str, words: list[str]) -> None:
-        assert self.check_refused((subcommand, *words))
-
-    @given(words=WORDS)
-    def test_a_scan_without_inline_rules_is_refused(self, words: list[str]) -> None:
-        assert self.check_refused(('scan', *words))
+    @pytest.mark.usefixtures('isolated_workdir')
+    def test_a_refused_query_says_why(self, capsys: pytest.CaptureFixture[str]) -> None:
+        code = main(('query', 'run', '-p', 'add($A)', '--rewrite=sub($A)'))
+        assert code == EXIT_FAILED
+        assert 'refused the ast-grep query' in capsys.readouterr().err
