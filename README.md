@@ -11,19 +11,19 @@ radaway is a Claude Code plugin that measures AI slop and structural rot in Pyth
 
 ## How it works
 
-1. **Measure.** Two instruments see what a linter cannot. Declarative ast-grep rules find smells that need judgment at one site: a failure turned into None, a predicate extracted for a single `if`, a name with no verb. Dynamically evaluated detectors find debt that only shows across call sites, files and tests: scattered discriminators, data clumps, tramp parameters, lonely abstractions, structural clones, operators on collections, lists nothing changes, enum values spelled out by hand, import cycles and 18 more.
+1. **Measure.** Two instruments see what a linter cannot. Declarative ast-grep rules find smells that need judgment at one site: a failure turned into None, a predicate extracted for a single `if`, a name with no verb. Dynamically evaluated detectors find debt that only shows across call sites, files and tests: scattered discriminators, data clumps, tramp parameters, lonely abstractions, structural clones, operators on collections, lists nothing changes, enum values spelled out by hand, None tests the type makes pointless, import cycles and 18 more.
 2. **Classify.** Every finding names the principle it breaks and its reach, worked out from where its sites are.
 3. **Weigh.** Fallout links each function to every test that reaches it and to the fixtures (with conftest scoping and autouse), helpers, setup methods and fakes those tests use, so "how risky is this change" has a number.
 4. **Report.** The skills write a report under `.radaway/` in the repository you work on: every finding with its excerpt, owner, principle, reach, why it rots, the fallout of its function, and a decision. The report tool refuses to sign off while anything is pending, a section is empty, a correctness row is open, a fix has no passing gate, or a finding marked fixed still fires.
 5. **Treat.** You choose what gets fixed. The liquidator fixes one finding at a time, behaviour pinned by tests first, and the dosimeter proves the dose went down.
 
-Here is httpx 0.29, read by the dosimeter:
+Here is httpx 0.29 with its tests, read by the dosimeter:
 
 ```text
-Dosimeter: 7.08 Gy, grade 4 (very severe): Intensive care: nothing changes without a fight.
-weight 1955 from 675 findings over 13800 code lines
+Dosimeter: 7.01 Gy, grade 4 (very severe): Intensive care: nothing changes without a fight.
+weight 1936 from 658 findings over 13800 code lines
 heaviest: flow-literal-in-loop 567, tramp-parameters 148, name-too-short 117, type-wide-union 117, structural-clone 116
-principles broken: intention-revealing-names 989, kiss 329, dry 190, law-of-demeter 151, tell-dont-ask 147
+principles broken: intention-revealing-names 989, kiss 329, dry 171, law-of-demeter 151, tell-dont-ask 147
 ```
 
 One of those findings: `.scheme is switched on at 8 sites in 4 files`, a scattered discriminator that breaks tell-dont-ask with gamma reach.
@@ -41,7 +41,7 @@ Each finding weighs what its severity or detector is worth in `weights.toml`. Th
 | 4 | very severe | up to 8 Gy | Intensive care: nothing changes without a fight. |
 | 5 | lethal | over 8 Gy | Survival unlikely without cutting out the worst of it. |
 
-The bands were calibrated on real code before the stricter round of rules: radaway's own packages read subclinical, httpx moderate (3.98 Gy), SuperAGI lethal (8.28 Gy). Two stricter rounds of rules later httpx reads very severe (7.08 Gy, most of the rise from literals in loops) and SuperAGI 18.9 Gy; the bands have not been recalibrated since.
+The scale is fixed: one gray is always 20 weight per thousand code lines, and the ceilings are those of the medical table. No project sets the standard for healthy code, so a dose says most beside another reading of the same code, before a change and after it. Compare doses only over the same scope, because tests carry fewer findings per line than the package they test: httpx reads 7.01 Gy with its tests and 13.07 Gy without them.
 
 ### Principles
 
@@ -51,7 +51,7 @@ Every rule and detector belongs to exactly one principle, so a group name tells 
 | --- | --- | --- | --- |
 | `kiss` | 28 | 2 | control flow and idioms more complicated than the problem |
 | `intention-revealing-names` | 15 | 3 | names, positions, literals and operators the reader has to decode |
-| `dry` | 7 | 5 | the same knowledge written in two places |
+| `dry` | 6 | 6 | the same knowledge written in two places |
 | `single-responsibility` | 2 | 6 | a function, class or module doing several jobs |
 | `yagni` | 1 | 4 | abstraction and flexibility nothing uses |
 | `fail-fast` | 3 | 2 | failures swallowed, guessed or found late |
@@ -77,7 +77,7 @@ Reach is computed from a finding's sites, never labelled by hand:
 | [Claude Code](https://code.claude.com/docs/en/setup) | It loads the plugin. CI validates the plugin with Claude Code 2.1.346. |
 | [uv](https://docs.astral.sh/uv/getting-started/installation/) on your `PATH` | Every launcher and the roster hook start through `uv run`. |
 | Python 3.14 | The packages require it. uv downloads it when it is missing. |
-| `git` | The reports read diffs, history and the base revision. |
+| `git` | The agents read diffs and blame with it, and the skills check and commit fixes. The launchers read git history without it. |
 | Linux, macOS or WSL | The launchers are `bash` scripts. Native Windows is not supported. |
 | Network access on first use | uv downloads Python and each launcher's dependencies, ast-grep included, the first time. |
 
@@ -209,7 +209,7 @@ make setup
 
 CI's integration job runs `pytest -q -m integration` and `claude plugin validate --strict .`. To match CI before you open a pull request, run `make quality`, then `uv run pytest -q -m integration`.
 
-The pack obeys itself: a test runs every rule and detector over all of radaway's own Python (the packages, the hooks, the test support and the CI script) and fails on any hit. When it fails, fix the code, or fix the rule when the catch is wrong; never exempt the plugin.
+The pack obeys itself: a test runs every rule and detector over all of radaway's own Python (the packages, the hooks, the tests and their support, and the CI script) and fails on any hit. When it fails, fix the code, or fix the rule when the catch is wrong; never exempt the plugin.
 
 ### Layout
 

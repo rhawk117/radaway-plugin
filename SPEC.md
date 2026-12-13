@@ -11,11 +11,11 @@ radaway is a Claude Code plugin, a Python uv workspace, that measures structural
 | Area | State |
 | --- | --- |
 | Packages | `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck`, plus `harness/testkit` |
-| Rule pack | 65 ast-grep rules, 4 of them for test files only (`tests.yml`); every rule carries one principle |
-| Detectors | dynamically evaluated detectors in `radengine` (data clumps, tramp parameters, import cycles, `enum-spelled-values` and more) |
-| Tests | 240, hypothesis properties instead of parametrize; the 235 from before the repository setup also pass at 1000 examples per property; 97.7% line coverage |
-| Self-check | the pack obeys itself with no hits, over the packages, the hooks, `harness/testkit/src` and the CI script |
-| Doses | httpx 7.08 Gy, SuperAGI 18.9 Gy, radaway 0.02 Gy; the grade bands have not been recalibrated |
+| Rule pack | 64 ast-grep rules, 4 of them for test files only (`tests.yml`); every rule carries one principle |
+| Detectors | 28 dynamically evaluated detectors in `radengine` (data clumps, tramp parameters, import cycles, `enum-spelled-values`, `defensive-none` and more) |
+| Tests | 306, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.1% line coverage |
+| Self-check | every rule and detector runs over the packages, the hooks, `harness/testkit/src`, the CI scripts and all tests, with no hits |
+| Doses | package alone: httpx 13.07 Gy, SuperAGI 18.81 Gy, radaway 0.0 Gy; with tests: 7.01, 14.13 and 0.0 Gy |
 | Git | committed in batches on `feat/repository-setup` |
 
 The source of truth for every decision is `docs/design.md`. Read its Decisions and "Planned, not built" sections before changing anything, and add a dated entry for every decision you make.
@@ -38,15 +38,14 @@ These rules decide whether work is accepted. Each one exists because it was brok
 
 - `.claude/rules/python.md`: `Annotated` aliases; no lambdas, recursion, `del`, `else`/`elif` blocks or nested ternaries; no module-level lookup tables; methods read their instance; `joinpath`, never `/`; no comments; ruff max-args 3, max-locals 10, max-public-methods 10; `functools.partial` banned.
 - `.claude/rules/testing.md`: one claim per `assert`; no packed tuples, no ordered-collection equality, no `all()`/`any()` in asserts; collect failures into a set and assert it empty; hypothesis properties, never `pytest.mark.parametrize` or `pytest.param` (banned in ruff and by `test-parametrize`).
-- Every gate before reporting: `ruff check` and `ruff format`, `ty check packages tests hooks harness`, the full pytest run with coverage, `uv run --no-sync prek run --all-files`, `claude plugin validate --strict .`.
+- Every gate before reporting: `ruff check` and `ruff format`, `ty check` (what it reads is listed in `ty.toml`), the full pytest run with coverage, `uv run --no-sync prek run --all-files`, `claude plugin validate --strict .`.
 
 ## Planned: dependencies
 
-Five dependencies are worth taking on; each replaces hand-written code or adds a measured mode. None is added yet.
+Four dependencies are worth taking on; each replaces hand-written code or adds a measured mode. None is added yet. A fifth, pygit2, is in: `history` and `report` read git through it.
 
 | Dependency | Replaces | Gain | Check first |
 | --- | --- | --- | --- |
-| pygit2 | every `git` subprocess in `history` and `report` (`log --numstat`, `diff -U0`, `rev-parse`, `ls-files`, `ls-tree`, `archive`, `branch`) | hunks as fields instead of regexes over diff text; per-file line counts without parsing the log; no `LC_ALL`, no `surrogateescape`, no S603 exemption | outputs match the current ones on the fixture repositories; libgit2 ignores some git config (diff drivers), which line ranges do not need |
 | libcst | fallout's name resolution (`resolve.py`, import tables, receiver guessing, `read_tail_name`), the hand-built parent map, the mutation index in `bodies.py` | qualified names from scope analysis instead of guesses; the liquidator could apply fixes as formatting-preserving codemods | speed: only fallout and the fixer move to it, not every detector |
 | grimp | the import-cycle detector's graph building and `read_import_targets` | a Rust-built import graph that separates TYPE_CHECKING imports and reports each import's line | it needs importable package names; radaway scans folders that may not be importable |
 | coverage contexts (`--cov-context=test`) | nothing; adds a measured fallout mode | which test ran which line, measured instead of resolved statically | it runs the user's suite, so opt-in only |
@@ -122,7 +121,7 @@ Every structural measure must end in a diagnosis a reviewer could say out loud, 
 | Exception surface | exceptions raisable, own and from callees, against what callers catch | "callers cannot know what to handle" |
 | Argument order drift | same parameter names in different orders across functions | "every call site must remember which order" |
 
-### From history (needs pygit2)
+### From history (read with pygit2)
 
 | Measure | How | What it says |
 | --- | --- | --- |
@@ -164,11 +163,11 @@ Nothing starts until Ryan names the first spike. When he does, work in this orde
 
 1. **Spikes on existing data, no new dependency.** Placement drift, hidden coupling and connascence by distance reuse imports, co-change and current detectors. Gate: each one, on httpx, SuperAGI and radaway, ranks files against fix commits and churn better than the existing pack, by rank correlation.
 2. **The shared code map.** One model built per run that every later measure queries. Gate: existing detectors produce identical findings when moved onto it.
-3. **pygit2 in `history` and `report`.** Gate: outputs identical to the subprocess versions on the fixture repositories.
+3. **pygit2 in `history` and `report`.** Done 2026-12-12; outputs matched the subprocess versions.
 4. **Test burden.** Gate: it predicts covering tests (coverage contexts) and fix-touched functions better than cyclomatic complexity alone.
 5. **History measures and the rest of the structure table** (blame, vocabulary, folder clusters). Same gate as step 1; overlapping measures compete, the best predictor stays.
 6. **Reading time.** Gate: on held-out Zenodo snippets it beats cognitive complexity and Halstead time.
-7. **Weighting into the dose.** Only measures that passed a gate get a weight; the grade bands are recalibrated with Ryan's approval.
+7. **Weighting into the dose.** Only measures that passed a gate get a weight. The grade bands stay: one gray is 20 weight per thousand code lines, and no project is the benchmark.
 
 Each step is accepted only when:
 
@@ -189,8 +188,5 @@ Do not decide these. Ask, with the evidence, and wait.
 | Name of the shared code map | propose candidates as a table |
 | stdlib `ast` or ast-grep-py for the test-burden spike | `ast` is Python-only; ast-grep-py is language-neutral but unproven on every node kind |
 | Measuring test-suite correctness | Ryan has a specific idea he has not described yet; wait for it before designing anything in this area |
-| Should tests answer to the whole pack | held to it, test code has 281 more hits (63 `idiom-list-handed-away`, 61 `flow-literal-in-loop`, 42 `flow-nested-call-arguments`) |
-| Breadth of `idiom-defensive-none` | it matches any `x is not None and y`, broader than its message |
-| `flow-literal-in-loop` weight against recalibrating the grade bands | it weighs 567 of httpx's 1955 |
-| Keep or revert the 7 earlier rule changes | listed in `docs/design.md` |
-| Names of the newer rules | not yet confirmed |
+
+Settled 2026-12-12 and recorded in `docs/design.md` (repository setup): tests answer to the whole pack, `defensive-none` is a type-aware detector, the grade bands and weights stay, and so do the seven earlier rule changes and every name.
