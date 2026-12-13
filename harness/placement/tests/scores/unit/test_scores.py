@@ -1,0 +1,245 @@
+"""Scores rank a measure against an outcome with file length and importers removed."""
+
+import math
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
+from radaway_placement.scores import (
+    Controls,
+    Estimate,
+    build_jackknife,
+    compute_adjusted_score,
+    compute_rank_correlation,
+    compute_ranks,
+    estimate_lead,
+    estimate_score,
+    merge_estimates,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from radaway_placement.scores import Series
+
+SIZE_RANGE = st.integers(min_value=6, max_value=12)
+VALUE = st.integers(min_value=-50, max_value=50)
+ESTIMATE = st.builds(
+    Estimate,
+    value=st.floats(min_value=-1, max_value=1),
+    error=st.floats(min_value=0, max_value=1),
+)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Case:
+    measure: Series = ()
+    outcome: Series = ()
+    controls: Controls
+    order: Sequence[int] = ()
+
+
+@st.composite
+def build_case(draw: st.DrawFn) -> Case:
+    size = draw(SIZE_RANGE)
+    column = st.lists(VALUE, min_size=size, max_size=size).map(tuple)
+    controls = Controls(code_lines=draw(column), importers=draw(column))
+    order = draw(st.permutations(range(size)))
+    return Case(measure=draw(column), outcome=draw(column), controls=controls, order=tuple(order))
+
+
+FLAT_CASE = Case(
+    measure=(3, 3, 3, 3, 3, 3),
+    outcome=(1, 2, 3, 4, 5, 6),
+    controls=Controls(code_lines=(1, 2, 3, 4, 5, 6), importers=(6, 5, 4, 3, 2, 1)),
+    order=(0, 1, 2, 3, 4, 5),
+)
+
+
+def select_by_order(values: Series, order: Sequence[int]) -> Series:
+    return tuple(values[index] for index in order)
+
+
+def compute_cube(value: float) -> float:
+    return value * value * value
+
+
+def compute_dot(left: Series, right: Series) -> float:
+    return sum(first * second for first, second in zip(left, right, strict=True))
+
+
+def compute_centered(values: Series) -> Series:
+    mean = sum(values) / len(values)
+    return tuple(value - mean for value in values)
+
+
+def remove_direction(target: Series, basis: Series) -> Series:
+    weight = compute_dot(target, basis) / compute_dot(basis, basis)
+    return tuple(item - weight * anchor for item, anchor in zip(target, basis, strict=True))
+
+
+def compute_residuals(values: Series, first: Series, second: Series) -> Series:
+    centered = compute_centered(compute_ranks(values))
+    without_first = remove_direction(centered, first)
+    return remove_direction(without_first, second)
+
+
+def compute_oracle(measure: Series, outcome: Series, controls: Controls) -> float:
+    first = compute_centered(compute_ranks(controls.code_lines))
+    importer_ranks = compute_centered(compute_ranks(controls.importers))
+    second = remove_direction(importer_ranks, first)
+    left = compute_residuals(measure, first, second)
+    right = compute_residuals(outcome, first, second)
+    spread = compute_dot(left, left) * compute_dot(right, right)
+    return compute_dot(left, right) / math.sqrt(spread)
+
+
+class TestAdjustedScore:
+    measure = (3.0, 1.0, 4.0, 1.5, 9.0, 2.6, 5.3, 8.9)
+    outcome = (2.0, 7.0, 1.0, 8.2, 2.8, 1.8, 4.5, 9.0)
+    lookalike = (6.0, 2.0, 8.0, 3.5, 18.0, 5.2, 10.6, 17.0)
+    flat = (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0)
+    lines = (10.0, 40.0, 20.0, 30.0, 90.0, 15.0, 60.0, 70.0)
+    importers = (1.0, 5.0, 2.0, 9.0, 3.0, 4.0, 8.0, 7.0)
+    triple_lines = (30.0, 120.0, 60.0, 90.0, 270.0, 45.0, 180.0, 210.0)
+    controls = Controls(code_lines=lines, importers=importers)
+
+    def test_it_matches_the_residuals_of_ranks_regressed_on_the_controls(self) -> None:
+        expected = compute_oracle(self.measure, self.outcome, self.controls)
+        assert compute_adjusted_score(self.measure, self.outcome, self.controls) == pytest.approx(
+            expected
+        )
+
+    def test_a_measure_that_follows_file_length_has_no_signal(self) -> None:
+        assert compute_adjusted_score(self.lines, self.outcome, self.controls) is None
+
+    def test_a_measure_independent_of_the_controls_keeps_a_high_score(self) -> None:
+        score = compute_adjusted_score(self.measure, self.lookalike, self.controls)
+        assert score is not None
+        assert score > 0.9
+
+    def test_a_constant_measure_has_no_score(self) -> None:
+        assert compute_adjusted_score(self.flat, self.outcome, self.controls) is None
+
+    def test_a_constant_control_removes_nothing(self) -> None:
+        flat_controls = Controls(code_lines=self.flat, importers=self.flat)
+        plain = compute_rank_correlation(self.measure, self.outcome)
+        assert compute_adjusted_score(self.measure, self.outcome, flat_controls) == pytest.approx(
+            plain
+        )
+
+    def test_a_control_explained_by_the_other_is_skipped(self) -> None:
+        twin = Controls(code_lines=self.lines, importers=self.triple_lines)
+        single = Controls(code_lines=self.lines, importers=self.flat)
+        assert compute_adjusted_score(self.measure, self.outcome, twin) == pytest.approx(
+            compute_adjusted_score(self.measure, self.outcome, single)
+        )
+
+    def test_fewer_than_five_files_have_no_score(self) -> None:
+        controls = Controls(code_lines=self.lines[:4], importers=self.importers[:4])
+        assert compute_adjusted_score(self.measure[:4], self.outcome[:4], controls) is None
+
+
+class TestAdjustedScoreProperties:
+    @given(case=build_case())
+    def test_the_score_lies_within_the_unit_range(self, case: Case) -> None:
+        score = compute_adjusted_score(case.measure, case.outcome, case.controls)
+        assert score is None or -1 <= score <= 1
+
+    @given(case=build_case())
+    def test_an_increasing_transform_of_the_measure_changes_nothing(self, case: Case) -> None:
+        cubed = tuple(map(compute_cube, case.measure))
+        before = compute_adjusted_score(case.measure, case.outcome, case.controls)
+        assert compute_adjusted_score(cubed, case.outcome, case.controls) == pytest.approx(before)
+
+    @given(case=build_case())
+    def test_reordering_the_files_together_changes_nothing(self, case: Case) -> None:
+        lines = select_by_order(case.controls.code_lines, case.order)
+        importers = select_by_order(case.controls.importers, case.order)
+        measure = select_by_order(case.measure, case.order)
+        outcome = select_by_order(case.outcome, case.order)
+        before = compute_adjusted_score(case.measure, case.outcome, case.controls)
+        shuffled = Controls(code_lines=lines, importers=importers)
+        assert compute_adjusted_score(measure, outcome, shuffled) == pytest.approx(before)
+
+    @given(case=build_case())
+    def test_negating_the_measure_flips_the_sign(self, case: Case) -> None:
+        negated = tuple(-value for value in case.measure)
+        before = compute_adjusted_score(case.measure, case.outcome, case.controls)
+        after = compute_adjusted_score(negated, case.outcome, case.controls)
+        assert after == pytest.approx(None if before is None else -before)
+
+    @given(case=build_case())
+    @example(case=FLAT_CASE)
+    def test_a_constant_measure_never_stops_the_run(self, case: Case) -> None:
+        constant = (case.measure[0],) * len(case.measure)
+        assert compute_adjusted_score(constant, case.outcome, case.controls) is None
+
+
+class TestEstimates:
+    measure = (3.0, 1.0, 4.0, 1.5, 9.0, 2.6, 5.3, 8.9, 7.0, 6.0)
+    other = (1.0, 3.0, 2.0, 8.0, 5.0, 9.0, 4.0, 7.0, 6.0, 2.2)
+    outcome = (2.0, 7.0, 1.0, 8.2, 2.8, 1.8, 4.5, 9.0, 3.0, 5.0)
+    flat = (2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0)
+    lines = (10.0, 40.0, 20.0, 30.0, 90.0, 15.0, 60.0, 70.0, 5.0, 8.0)
+    importers = (1.0, 5.0, 2.0, 9.0, 3.0, 4.0, 8.0, 7.0, 6.0, 10.0)
+    controls = Controls(code_lines=lines, importers=importers)
+    held_out = (1.0, 2.0, 3.0, 4.0)
+    held_out_error = math.sqrt(3.75)
+
+    def test_the_jackknife_error_follows_the_formula(self) -> None:
+        estimate = build_jackknife(0.5, self.held_out)
+        assert estimate is not None
+        assert estimate.error == pytest.approx(self.held_out_error)
+
+    def test_a_missing_leave_one_out_score_gives_no_estimate(self) -> None:
+        assert build_jackknife(0.5, (0.1, None, 0.3)) is None
+
+    def test_the_same_rows_give_the_same_estimate(self) -> None:
+        first = estimate_score(self.measure, self.outcome, self.controls)
+        assert first == estimate_score(self.measure, self.outcome, self.controls)
+
+    def test_the_estimate_value_is_the_full_sample_score(self) -> None:
+        estimate = estimate_score(self.measure, self.outcome, self.controls)
+        assert estimate is not None
+        assert estimate.value == compute_adjusted_score(self.measure, self.outcome, self.controls)
+
+    def test_a_lead_is_the_difference_of_two_scores(self) -> None:
+        lead = estimate_lead((self.measure, self.other), self.outcome, self.controls)
+        first = compute_adjusted_score(self.measure, self.outcome, self.controls)
+        second = compute_adjusted_score(self.other, self.outcome, self.controls)
+        assert lead is not None
+        assert first is not None
+        assert second is not None
+        assert lead.value == pytest.approx(first - second)
+
+    def test_a_constant_measure_has_no_estimate(self) -> None:
+        assert estimate_score(self.flat, self.outcome, self.controls) is None
+
+
+class TestMergedEstimates:
+    first = Estimate(value=0.2, error=0.3)
+    second = Estimate(value=0.4, error=0.4)
+    average = 0.3
+    margin = 0.49
+
+    def test_the_range_is_the_average_plus_or_minus_1_96_errors(self) -> None:
+        merged = merge_estimates((self.first, self.second))
+        assert merged is not None
+        assert merged.average == pytest.approx(self.average)
+        assert merged.high == pytest.approx(self.average + self.margin)
+        assert merged.low == pytest.approx(self.average - self.margin)
+
+    def test_a_package_without_an_estimate_gives_no_combination(self) -> None:
+        assert merge_estimates((self.first, None)) is None
+
+    def test_no_packages_give_no_combination(self) -> None:
+        assert merge_estimates(()) is None
+
+    @given(estimates=st.lists(ESTIMATE, min_size=1, max_size=6).map(tuple))
+    def test_the_average_lies_inside_the_range(self, estimates: Sequence[Estimate]) -> None:
+        merged = merge_estimates(estimates)
+        assert merged is not None
+        assert merged.low <= merged.average <= merged.high
