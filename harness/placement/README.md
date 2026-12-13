@@ -60,3 +60,5 @@ uv run python -m radaway_placement clones
 ```
 
 The report is one Markdown text on standard output. It opens with plain drift's verdict, then gives each formula's verdict, the scores per package, the correlation table, the packages table, the three extra runs and a listing of the ten SuperAGI modules with the highest drift, listed at the end commit (Counted until) and not at the measured commit, with the folders their importers sit in. It holds no date, duration or machine path, so two runs print the same text. A problem with a clone ends the command with exit code 1 and the message on standard error.
+
+`results.md` is the output of the command on the pinned commits, produced twice from separately made clones with identical output on 2026-12-13.
