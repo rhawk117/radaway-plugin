@@ -1,9 +1,9 @@
 # radaway
 
-[![CI](https://github.com/rhawk117/radaway/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/rhawk117/radaway/actions/workflows/ci.yml)
-[![Weekly Supply Chain Audit](https://github.com/rhawk117/radaway/actions/workflows/weekly-security-scan.yml/badge.svg?branch=main)](https://github.com/rhawk117/radaway/actions/workflows/weekly-security-scan.yml)
-[![Create Release](https://github.com/rhawk117/radaway/actions/workflows/cd.yml/badge.svg?branch=main)](https://github.com/rhawk117/radaway/actions/workflows/cd.yml)
-[![Latest release](https://img.shields.io/github/v/release/rhawk117/radaway?sort=semver)](https://github.com/rhawk117/radaway/releases/latest)
+[![CI](https://github.com/rhawk117/radaway-plugin/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/rhawk117/radaway-plugin/actions/workflows/ci.yml)
+[![Weekly Supply Chain Audit](https://github.com/rhawk117/radaway-plugin/actions/workflows/weekly-security-scan.yml/badge.svg?branch=main)](https://github.com/rhawk117/radaway-plugin/actions/workflows/weekly-security-scan.yml)
+[![Create Release](https://github.com/rhawk117/radaway-plugin/actions/workflows/cd.yml/badge.svg?branch=main)](https://github.com/rhawk117/radaway-plugin/actions/workflows/cd.yml)
+[![Latest release](https://img.shields.io/github/v/release/rhawk117/radaway-plugin?sort=semver)](https://github.com/rhawk117/radaway-plugin/releases/latest)
 [![Python 3.14+](https://img.shields.io/badge/python-3.14%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -86,7 +86,7 @@ ast-grep is not a prerequisite: it ships with radaway as the pinned `ast-grep-cl
 To check your machine, run [`precheck.sh`](precheck.sh). It lists what is installed and, for anything missing, where to get it. It exits non-zero only when a required tool is missing.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rhawk117/radaway/main/precheck.sh | bash
+curl -fsSL https://raw.githubusercontent.com/rhawk117/radaway-plugin/main/precheck.sh | bash
 ```
 
 ## Install
@@ -95,8 +95,8 @@ curl -fsSL https://raw.githubusercontent.com/rhawk117/radaway/main/precheck.sh |
 > No marketplace lists radaway yet. Load it from a clone:
 
 ```sh
-git clone https://github.com/rhawk117/radaway
-claude --plugin-dir ./radaway
+git clone https://github.com/rhawk117/radaway-plugin
+claude --plugin-dir ./radaway-plugin
 ```
 
 Then, in a session opened in the repository you work on:
@@ -120,7 +120,7 @@ radaway reads up to three `config.json` files, each beside a `rules/` folder of 
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/rhawk117/radaway/main/schemas/settings.schema.json",
+  "$schema": "https://raw.githubusercontent.com/rhawk117/radaway-plugin/main/schemas/settings.schema.json",
   "exclude": ["src/shop/migrations/**", "src/shop/_generated/**"],
   "disable": ["lonely-abstraction"],
   "limits": { "envy_accesses": 6, "line_expressions": 5 },
@@ -191,8 +191,8 @@ Each launcher runs one package through `uv run --no-project`, so nothing is inst
 You need the prerequisites above, plus `make` and `bash`. uv installs the Python tooling (ruff, ty, pytest, prek, shellcheck, shfmt and mdformat), and the `claude` CLI runs `claude plugin validate` and the evals.
 
 ```sh
-git clone https://github.com/rhawk117/radaway.git
-cd radaway
+git clone https://github.com/rhawk117/radaway-plugin.git
+cd radaway-plugin
 make setup
 ```
 

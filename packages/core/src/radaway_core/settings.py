@@ -20,7 +20,9 @@ PLUGIN_FOLDER = 'radaway'
 CLAUDE_FOLDER = '.claude'
 CONFIG_DIRECTORY_VARIABLE = 'CLAUDE_CONFIG_DIR'
 SCHEMA_DIALECT = 'https://json-schema.org/draft/2020-12/schema'
-SCHEMA_ID = 'https://raw.githubusercontent.com/rhawk117/radaway/main/schemas/settings.schema.json'
+SCHEMA_ID = (
+    'https://raw.githubusercontent.com/rhawk117/radaway-plugin/main/schemas/settings.schema.json'
+)
 SCHEMA_DESCRIPTION = (
     'One of ~/.claude/radaway/config.json, .claude/radaway/config.json or '
     '.claude/radaway/local/config.json; later files override earlier ones.'

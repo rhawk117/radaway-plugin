@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/rhawk117/radaway/main/schemas/settings.schema.json",
+  "$id": "https://raw.githubusercontent.com/rhawk117/radaway-plugin/main/schemas/settings.schema.json",
   "title": "radaway settings",
   "description": "One of ~/.claude/radaway/config.json, .claude/radaway/config.json or .claude/radaway/local/config.json; later files override earlier ones.",
   "$ref": "#/$defs/Settings",
