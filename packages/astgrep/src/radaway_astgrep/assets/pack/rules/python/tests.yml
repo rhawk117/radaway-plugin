@@ -1,0 +1,76 @@
+id: test-packed-assertion
+language: Python
+severity: warning
+message: Several facts packed into one tuple and asserted together.
+metadata:
+  principle: testability
+files: ['**/test_*.py', '**/*_test.py', '**/conftest.py', '**/tests/**/*.py']
+note: When it fails the reader gets two tuples and has to find the position that differs, and a boolean in the tuple says only that something was false. Assert each fact on its own line, with the comparison that states it (`in`, `<`, `is`).
+rule:
+  kind: assert_statement
+  has:
+    kind: comparison_operator
+    has:
+      nthChild: 1
+      any: [{kind: tuple}, {kind: parenthesized_expression, has: {kind: tuple}}, {kind: list}]
+---
+id: test-sequence-equality
+language: Python
+severity: warning
+message: Order-sensitive equality on a collection in an assertion.
+metadata:
+  principle: testability
+files: ['**/test_*.py', '**/*_test.py', '**/conftest.py', '**/tests/**/*.py']
+note: Comparing whole lists or tuples makes the order part of the contract, which is why the code under test gets sorted to make it pass. Assert what the test is about instead - the length, a membership, a property every element has, a single item unpacked (`[item] = items`), or `not found` for nothing - and write ordering itself as a property (`itertools.pairwise`) when it is the contract.
+rule:
+  kind: assert_statement
+  has:
+    kind: comparison_operator
+    regex: '(?:==|!=)'
+    not:
+      has:
+        nthChild: 1
+        any: [{kind: tuple}, {kind: parenthesized_expression, has: {kind: tuple}}, {kind: list}]
+    has:
+      any:
+        - kind: list
+        - kind: tuple
+        - kind: parenthesized_expression
+          has: {kind: tuple}
+        - kind: list_comprehension
+        - kind: call
+          has: {field: function, regex: '^(?:sorted|list|tuple)$'}
+---
+id: test-assert-all
+language: Python
+severity: warning
+message: all() or any() inside an assertion.
+metadata:
+  principle: testability
+files: ['**/test_*.py', '**/*_test.py', '**/conftest.py', '**/tests/**/*.py']
+note: When it fails the message is `assert False`, with no word on which element broke it. Collect the offenders (`mismatched = {name for name in names if ...}`) and assert there are none (`assert not mismatched`), so the failure lists them; for files, `filecmp.cmpfiles` returns the mismatches already.
+rule:
+  kind: assert_statement
+  has:
+    stopBy: end
+    kind: call
+    has: {field: function, regex: '^(?:all|any)$'}
+    not:
+      inside: {kind: argument_list, stopBy: end}
+---
+id: test-parametrize
+language: Python
+severity: error
+message: Hand-picked parameter cases.
+metadata:
+  principle: testability
+files: ['**/test_*.py', '**/*_test.py', '**/conftest.py', '**/tests/**/*.py']
+note: A table of cases tests the examples someone thought of. Describe the input space with hypothesis strategies and assert the property that must hold for all of it; keep a specific case with `@example` when it documents a known bug. For every member of a fixed, known set, check them all in one test and assert that the set of failures is empty.
+rule:
+  any:
+    - pattern: pytest.mark.parametrize($$$)
+    - pattern: pytest.param($$$)
+    - kind: call
+      all:
+        - has: {field: function, regex: '^pytest\.fixture$'}
+        - has: {field: arguments, has: {kind: keyword_argument, regex: '^params\s*='}}

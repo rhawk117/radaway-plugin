@@ -1,0 +1,502 @@
+id: idiom-lambda
+language: Python
+severity: warning
+message: lambda.
+metadata:
+  principle: intention-revealing-names
+note: Anonymous code cannot be named in a traceback, tested alone, or found by reference. Name it, or use operator.attrgetter/itemgetter.
+rule:
+  kind: lambda
+---
+id: idiom-unpack-concat
+language: Python
+severity: info
+message: Collections concatenated by unpacking into a literal.
+metadata:
+  principle: kiss
+note: itertools.chain says concatenate and does not materialize an intermediate list.
+rule:
+  any: [{kind: list}, {kind: tuple}, {kind: set}]
+  regex: '(?s)^[\[\(\{]\s*\*[^,]+,\s*\*'
+---
+id: idiom-sort-misuse
+language: Python
+severity: warning
+message: Sorting where no order is needed.
+metadata:
+  principle: kiss
+note: min, max, heapq or plain set/len do the job without O(n log n) and without implying order matters.
+rule:
+  any:
+    - pattern: sorted($$$)[$I]
+    - pattern: set(sorted($$$))
+    - pattern: len(sorted($$$))
+    - pattern: sum(sorted($$$))
+    - pattern: any(sorted($$$))
+    - pattern: all(sorted($$$))
+    - pattern: sorted(sorted($$$))
+    - pattern: list(sorted($$$))
+    - pattern: reversed(sorted($$$))
+    - pattern: min(sorted($$$))
+    - pattern: max(sorted($$$))
+    - pattern: heapq.nlargest($N or $M, $$$)
+    - pattern: heapq.nsmallest($N or $M, $$$)
+---
+id: idiom-needless-copy
+language: Python
+severity: warning
+message: Copy that nothing needs.
+metadata:
+  principle: kiss
+note: Every copy is a question for the reader (who mutates this?) and work for the machine.
+rule:
+  any:
+    - pattern: list([$$$])
+    - pattern: list(list($$$))
+    - pattern: tuple(tuple($$$))
+    - pattern: '[$V for $V in $X]'
+      not: {regex: '\basync\s+for\b'}
+    - pattern: copy.deepcopy($$$)
+    - pattern: copy.copy($$$)
+    - pattern: dict(**$D)
+    - kind: for_statement
+      has: {field: right, pattern: list($X)}
+---
+id: idiom-string-gymnastics
+language: Python
+severity: warning
+message: Dense string manipulation.
+metadata:
+  principle: kiss
+note: Three chained string operations or split-then-index is parsing by hand. Use partition, a regex with names, or parse once into a type.
+rule:
+  any:
+    - pattern: next(iter($X.split($$$)), $D)
+    - pattern: $X.split($$$)[$I]
+    - kind: call
+      regex: '\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\([^()]*\)\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\([^()]*\)\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\('
+      not: {inside: {kind: call, regex: '\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\([^()]*\)\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\([^()]*\)\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\('}}
+---
+id: idiom-low-level
+language: Python
+severity: warning
+message: Hand-written low-level mechanics.
+metadata:
+  principle: kiss
+note: Index arithmetic, os.path string juggling and manual counters are what enumerate, pathlib and slicing already own.
+rule:
+  any:
+    - pattern: range(len($X))
+    - pattern: os.path.$F($$$)
+    - pattern: $X[len($X) - $N]
+    - pattern: $X[::-1][$I]
+    - kind: while_statement
+      has: {field: condition, pattern: $I < len($X)}
+---
+id: idiom-single-use-instance
+language: Python
+severity: warning
+message: Object built only to call one method.
+metadata:
+  principle: yagni
+note: The class exists so a function can be called. That is coupling to a constructor for no state; make it a function, or inject the instance.
+rule:
+  pattern: $C($$$).$M($$$)
+constraints:
+  C:
+    kind: identifier
+    regex: '^[A-Z]'
+    not:
+      regex: '^(?:Path|PurePath|PurePosixPath|PureWindowsPath|Decimal|Fraction|Counter|ArgumentParser|ExitStack)$'
+---
+id: idiom-defensive-none
+language: Python
+severity: info
+message: Explicit None test next to a truthiness test.
+metadata:
+  principle: dry
+note: If None and empty mean the same here, `if value` says it once. Keep `is None` only where a falsy value is legitimate and different.
+rule:
+  any:
+    - pattern: $X is not None and $$$
+    - pattern: $X is None or $$$
+    - pattern: $X is not None and $X.$A
+    - pattern: $X is None or not $$$
+---
+id: idiom-stored-bool
+language: Python
+severity: warning
+message: Derived boolean stored as an attribute.
+metadata:
+  principle: dry
+note: It is computed once and goes stale the moment its inputs change. Make it a property.
+rule:
+  kind: assignment
+  not: {pattern: self.$A = not self.$A}
+  all:
+    - has: {field: left, pattern: self.$A}
+    - has:
+        field: right
+        any:
+          - kind: comparison_operator
+          - kind: not_operator
+          - pattern: bool($$$)
+          - kind: boolean_operator
+            all:
+              - has: {field: left, any: [{kind: comparison_operator}, {kind: not_operator}, {pattern: bool($$$)}, {kind: boolean_operator}]}
+              - has: {field: right, any: [{kind: comparison_operator}, {kind: not_operator}, {pattern: bool($$$)}]}
+  inside: {kind: function_definition, stopBy: end}
+---
+id: idiom-magic-literal
+language: Python
+severity: info
+message: Unnamed numeric literal in logic.
+metadata:
+  principle: intention-revealing-names
+note: A number nobody named is a requirement nobody can find. Name it where it is owned.
+rule:
+  any: [{kind: integer}, {kind: float}]
+  inside: {kind: function_definition, stopBy: end}
+  all:
+    - not: {regex: '^(?:0|1|2|0\.0|1\.0|0\.5)$'}
+    - not: {inside: {kind: comparison_operator, stopBy: end}}
+    - not: {inside: {any: [{kind: default_parameter}, {kind: typed_default_parameter}, {kind: keyword_argument}]}}
+    - not: {inside: {kind: subscript, stopBy: end}}
+    - not: {inside: {kind: slice, stopBy: end}}
+---
+id: idiom-config-template
+language: Python
+severity: warning
+message: Large table of constructor calls written as code.
+metadata:
+  principle: dry
+note: This is data pretending to be code. Put it in a TOML/YAML file, load it once into typed records, and the table stops needing a code review to change.
+rule:
+  any:
+    - kind: dictionary
+      has: {kind: pair, nthChild: 8, has: {field: value, kind: call, has: {field: function, regex: '^(?:\w+\.)*[A-Z]'}}}
+    - kind: list
+      has: {kind: call, nthChild: 8, has: {field: function, regex: '^(?:\w+\.)*[A-Z]'}}
+---
+id: idiom-mutable-global
+language: Python
+severity: error
+message: Mutable container shared at module or class level.
+metadata:
+  principle: testability
+note: Every import and every instance shares one object; tests leak into each other. Own it in a class with a lifecycle, or make it immutable (tuple, frozenset, MappingProxyType).
+rule:
+  kind: assignment
+  has:
+    field: right
+    any: [{kind: list}, {kind: dictionary}, {kind: set}, {pattern: list()}, {pattern: dict()}, {pattern: set()}, {pattern: defaultdict($$$)}]
+  not: {has: {field: left, regex: '^__\w+__$'}}
+  any:
+    - inside: {kind: expression_statement, inside: {kind: module}}
+    - inside:
+        kind: expression_statement
+        inside:
+          kind: block
+          inside:
+            kind: class_definition
+            not: {inside: {kind: decorated_definition, has: {kind: decorator, regex: 'dataclass'}}}
+---
+id: idiom-list-for-constants
+language: Python
+severity: info
+message: List literal used as a fixed sequence.
+metadata:
+  principle: kiss
+note: Nothing mutates it, so a tuple says so.
+rule:
+  kind: list
+  not: {has: {kind: list_splat}}
+  any:
+    - inside: {kind: for_statement, field: right}
+    - inside: {kind: for_in_clause, field: right}
+---
+id: idiom-generator-into-constructor
+language: Python
+severity: info
+message: Collection built by passing a generator to its constructor.
+metadata:
+  principle: kiss
+note: A set, list or dict comprehension says the same thing in one construct. A generator assigned to a name and wrapped on the next line is the same smell spread over two lines.
+rule:
+  kind: call
+  has: {field: function, kind: identifier, regex: '^(?:set|list|dict)$'}
+  any:
+    - has: {field: arguments, kind: generator_expression}
+    - all:
+        - has: {field: arguments, has: {kind: identifier, pattern: $NAME}}
+        - inside:
+            kind: block
+            stopBy: end
+            has:
+              stopBy: end
+              kind: assignment
+              all:
+                - has: {field: left, pattern: $NAME}
+                - has: {field: right, kind: generator_expression}
+---
+id: idiom-count-with-ones
+language: Python
+severity: info
+message: Counting with sum(1 for ... if ...).
+metadata:
+  principle: kiss
+note: A comparison is already 1 or 0. Sum the condition itself, so the reader sees what is counted rather than a 1 and a filter.
+rule:
+  kind: call
+  all:
+    - has: {field: function, regex: '^sum$'}
+    - has: {field: arguments, regex: '^\(\s*1\s+for\b'}
+---
+id: idiom-argv-slice
+language: Python
+severity: info
+message: sys.argv[1:] passed by hand.
+metadata:
+  principle: law-of-demeter
+note: argparse reads sys.argv itself when parse_args is called with nothing. Threading argv through an entry point adds a parameter every function on the way has to carry.
+rule:
+  pattern: sys.argv[1:]
+---
+id: idiom-enumerate-slice
+language: Python
+severity: warning
+message: enumerate over a slice.
+metadata:
+  principle: kiss
+note: The slice copies the sequence and the index no longer matches the source, so every reader has to work out the offset. Enumerate the whole sequence with start=, take a window with itertools.islice, or pair neighbours with itertools.pairwise.
+rule:
+  kind: call
+  all:
+    - has:
+        field: function
+        kind: identifier
+        regex: ^enumerate$
+    - has:
+        field: arguments
+        has:
+          kind: subscript
+          has:
+            kind: slice
+---
+id: idiom-dunder-not-tuple
+language: Python
+severity: warning
+message: __all__ or __slots__ that is not a tuple.
+metadata:
+  principle: kiss
+note: Both are fixed for the life of the module or class; a list invites an append nothing should ever make. Write a tuple.
+rule:
+  kind: assignment
+  all:
+    - has:
+        field: left
+        kind: identifier
+        regex: ^__(?:all|slots)__$
+    - has:
+        field: right
+        not:
+          kind: tuple
+---
+id: idiom-factory-fills-default
+language: Python
+severity: info
+message: A classmethod factory fills a field with a call that takes no arguments.
+metadata:
+  principle: dry
+note: Every factory has to remember to build the same value, and the next factory will forget. Give the field default_factory=that function and let each factory pass only what differs. Heuristic, confirm by reading the class.
+rule:
+  kind: keyword_argument
+  has:
+    field: value
+    kind: call
+    all:
+      - has:
+          field: function
+          kind: identifier
+      - has:
+          field: arguments
+          regex: ^\(\s*\)$
+  inside:
+    kind: argument_list
+    inside:
+      kind: call
+      has:
+        field: function
+        regex: ^cls$
+      inside:
+        kind: decorated_definition
+        stopBy: end
+        has:
+          kind: decorator
+          regex: ^@classmethod$
+---
+id: idiom-print-in-loop
+language: Python
+severity: warning
+message: print called once per item in a loop.
+metadata:
+  principle: kiss
+note: Each call writes, and on a terminal flushes, once per item. Build the lines and print them once with '\n'.join(...).
+rule:
+  kind: expression_statement
+  has:
+    kind: call
+    has:
+      field: function
+      regex: ^print$
+  inside:
+    kind: block
+    inside:
+      any:
+        - kind: for_statement
+        - kind: while_statement
+---
+id: idiom-sort-twice
+language: Python
+severity: warning
+message: A sorted list sorted again.
+metadata:
+  principle: kiss
+note: The first sort exists only to break ties in the second, which leans on sort stability the reader has to know about. Sort once with a key that returns every criterion in order.
+rule:
+  kind: expression_statement
+  has: {pattern: $SORTED = sorted($$$)}
+  precedes:
+    stopBy: end
+    has:
+      stopBy: end
+      any:
+        - pattern: heapq.nlargest($$$, $SORTED, $$$)
+        - pattern: heapq.nsmallest($$$, $SORTED, $$$)
+        - pattern: sorted($SORTED, $$$)
+        - pattern: $SORTED.sort($$$)
+---
+id: idiom-subscript-call-result
+language: Python
+severity: warning
+message: Indexing or slicing the result of a call.
+metadata:
+  principle: intention-revealing-names
+note: The position is an unnamed part of whatever the call returned, and the reader has to know its shape to know what was kept. Unpack it into names (head, _, _ = name.partition('.')), or call something that returns the part you want.
+rule:
+  kind: subscript
+  has: {field: value, kind: call}
+---
+id: idiom-nested-comprehension
+language: Python
+severity: warning
+message: Comprehension with nested for clauses.
+metadata:
+  principle: kiss
+note: The for clauses read left to right but nest inside out, and every extra clause is another loop the reader has to hold. Flatten with itertools.chain.from_iterable(map(produce, sources)), or give the inner iteration a function that returns what one source contributes.
+rule:
+  any: [{kind: list_comprehension}, {kind: set_comprehension}, {kind: dictionary_comprehension}, {kind: generator_expression}]
+  has:
+    kind: for_in_clause
+    precedes: {kind: for_in_clause, stopBy: end}
+---
+id: idiom-manual-grouping
+language: Python
+severity: warning
+message: Grouping by filling a dictionary of collections inside a loop.
+metadata:
+  principle: kiss
+note: The loop, the key and the bucket are three things the reader assembles into "group by". Group with itertools.groupby over the items sorted by the same key, or with one shared helper that does.
+rule:
+  any:
+    - pattern: $GROUPS[$KEY].append($ITEM)
+    - pattern: $GROUPS[$KEY].add($ITEM)
+    - pattern: $GROUPS[$KEY].extend($ITEMS)
+    - pattern: $GROUPS[$KEY].update($ITEMS)
+    - pattern: $GROUPS[$KEY].$PART.append($ITEM)
+    - pattern: $GROUPS[$KEY].$PART.add($ITEM)
+    - pattern: $GROUPS[$KEY].$PART.extend($ITEMS)
+    - pattern: $GROUPS[$KEY].$PART.update($ITEMS)
+  inside: {stopBy: end, kind: for_statement}
+---
+id: idiom-truthy-then-index
+language: Python
+severity: warning
+message: Truthiness check guarding an index into the same value.
+metadata:
+  principle: kiss
+note: bool(items) and items[0] spells out a first-item check by hand, and the index is an unnamed part. Take the first item once with next(iter(items), None) and test that, or unpack the shape you expect.
+rule:
+  kind: boolean_operator
+  any:
+    - all:
+        - pattern: bool($VALUE) and $REST
+        - has: {field: right, stopBy: end, pattern: '$VALUE[$INDEX]'}
+    - all:
+        - pattern: $VALUE and $REST
+        - has: {field: right, stopBy: end, pattern: '$VALUE[$INDEX]'}
+---
+id: idiom-identity-filter
+language: Python
+severity: warning
+message: Comprehension that only drops empty or None items.
+metadata:
+  principle: kiss
+note: filter(None, items) says it in one call. When falsy values other than None must survive, keep the comprehension and say why.
+rule:
+  any:
+    - pattern: '[$ITEM for $ITEM in $ITEMS if $ITEM]'
+    - pattern: '[$ITEM for $ITEM in $ITEMS if $ITEM is not None]'
+    - pattern: '($ITEM for $ITEM in $ITEMS if $ITEM)'
+    - pattern: '($ITEM for $ITEM in $ITEMS if $ITEM is not None)'
+    - pattern: '{$ITEM for $ITEM in $ITEMS if $ITEM}'
+    - pattern: '{$ITEM for $ITEM in $ITEMS if $ITEM is not None}'
+---
+id: idiom-list-handed-away
+language: Python
+severity: warning
+message: List built and handed away.
+metadata:
+  principle: kiss
+note: A list returned, passed or stored says the receiver may change it. When nothing does, build a tuple, and type the receiver as Sequence.
+rule:
+  all:
+    - any:
+        - kind: list_comprehension
+        - kind: list
+          has: {kind: identifier, stopBy: end}
+    - any:
+        - inside: {kind: return_statement}
+        - inside: {kind: keyword_argument}
+        - inside: {kind: argument_list}
+        - inside: {kind: pair}
+---
+id: idiom-empty-keyword-arguments
+language: Python
+severity: warning
+message: Caller spells out empty values the callee should default.
+metadata:
+  principle: dry
+note: Every caller has to know and repeat what "nothing" is for each field, and the next field added breaks them all. Give the fields defaults (default_factory for lists and dictionaries) and pass only what differs; if a group of fields is always empty together, it is a nested object.
+utils:
+  empty-collection:
+    any:
+      - pattern: '[]'
+      - pattern: '{}'
+      - pattern: '()'
+      - pattern: list()
+      - pattern: dict()
+      - pattern: set()
+      - pattern: tuple()
+  empty-value:
+    any:
+      - matches: empty-collection
+      - regex: ^(?:''|""|0|0\.0|None)$
+rule:
+  kind: argument_list
+  any:
+    - has: {kind: keyword_argument, has: {field: value, matches: empty-collection}}
+    - has:
+        kind: keyword_argument
+        has: {field: value, matches: empty-value}
+        precedes: {stopBy: end, kind: keyword_argument, has: {field: value, matches: empty-value}}

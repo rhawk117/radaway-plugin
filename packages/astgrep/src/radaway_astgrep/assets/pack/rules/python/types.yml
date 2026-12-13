@@ -1,0 +1,185 @@
+id: type-wide-union
+language: Python
+severity: warning
+message: Annotation admitting three or more types.
+metadata:
+  principle: tell-dont-ask
+note: Every consumer must handle every member. The function has several result shapes; split it, or name a closed type.
+rule:
+  kind: type
+  all:
+    - any:
+        - regex: '(?s)\|.*\|'
+        - regex: '^(?:typing\.)?Union\[[^\]]*,[^\]]*,'
+    - any:
+        - inside: {kind: function_definition, field: return_type}
+        - inside: {any: [{kind: typed_parameter}, {kind: typed_default_parameter}]}
+        - inside: {kind: assignment, inside: {kind: expression_statement, inside: {kind: block, inside: {kind: class_definition}}}}
+    - not: {inside: {kind: type, stopBy: end}}
+---
+id: type-inline-nested
+language: Python
+severity: info
+message: Generic nested three deep, written inline.
+metadata:
+  principle: intention-revealing-names
+note: Give the shape a name with a type alias; inline it is unreadable and gets copied.
+rule:
+  kind: type
+  regex: '\[[^\]]*\[[^\]]*\['
+  all:
+    - not: {inside: {kind: type, stopBy: end}}
+    - not: {inside: {kind: type_alias_statement, stopBy: end}}
+---
+id: type-variadic-tuple
+language: Python
+severity: info
+message: tuple[T, ...] where no caller needs a tuple.
+metadata:
+  principle: kiss
+note: If callers only iterate or index, accept Sequence or Iterable and let them pass what they have.
+rule:
+  kind: type
+  regex: '^tuple\[[^,\]]+,\s*\.\.\.\]$'
+  any:
+    - inside: {kind: function_definition, field: return_type}
+    - inside: {any: [{kind: typed_parameter}, {kind: typed_default_parameter}]}
+---
+id: type-literal-introspection
+language: Python
+severity: warning
+message: Enumerating a type's members at runtime.
+metadata:
+  principle: kiss
+note: If the values must be enumerated, they are data or an enum; a Literal is for the checker, not for iteration.
+rule:
+  any:
+    - pattern: get_args($$$)
+    - pattern: typing.get_args($$$)
+    - pattern: $X.__args__
+---
+id: type-constant-factory
+language: Python
+severity: info
+message: Zero-argument free function that returns a fixed instance of its return type.
+metadata:
+  principle: single-responsibility
+note: With no inputs this is a named value of the type, so it belongs on the type as a classmethod.
+rule:
+  pattern: |
+    def $F() -> $T:
+        return $T($$$)
+---
+id: type-dataclass-positional
+language: Python
+severity: warning
+message: Dataclass that can be built with positional arguments.
+metadata:
+  principle: intention-revealing-names
+note: A call like Reading(73.1, 'Wrath') binds by position, so reordering or inserting a field silently rebinds every call site. kw_only=True makes each argument name the field it fills.
+rule:
+  kind: decorator
+  any:
+    - regex: '^@(?:dataclasses\.)?dataclass$'
+    - all:
+        - regex: '^@(?:dataclasses\.)?dataclass\('
+        - not: {regex: 'kw_only\s*=\s*True'}
+---
+id: type-positional-parameters
+language: Python
+severity: warning
+message: More than three parameters, and none of them keyword-only.
+metadata:
+  principle: intention-revealing-names
+note: Callers must remember the order, and a swapped pair of arguments of the same type passes every check. Put the parameters after the third behind `*`, or give them a type that owns them.
+rule:
+  kind: parameters
+  any:
+    - all:
+        - inside: {kind: function_definition, not: {inside: {kind: class_definition, stopBy: end}}}
+        - has: &fourth
+            nthChild: 4
+            any: [{kind: identifier}, {kind: typed_parameter}, {kind: default_parameter}, {kind: typed_default_parameter}]
+            not:
+              any:
+                - has: {any: [{kind: list_splat_pattern}, {kind: dictionary_splat_pattern}]}
+                - follows: {stopBy: end, any: [{kind: keyword_separator}, {kind: list_splat_pattern}, {kind: typed_parameter, has: {kind: list_splat_pattern}}]}
+    - all:
+        - inside: {kind: function_definition, inside: {kind: class_definition, stopBy: end}}
+        - has:
+            nthChild: 5
+            any: [{kind: identifier}, {kind: typed_parameter}, {kind: default_parameter}, {kind: typed_default_parameter}]
+            not:
+              any:
+                - has: {any: [{kind: list_splat_pattern}, {kind: dictionary_splat_pattern}]}
+                - follows: {stopBy: end, any: [{kind: keyword_separator}, {kind: list_splat_pattern}, {kind: typed_parameter, has: {kind: list_splat_pattern}}]}
+---
+id: type-tuple-return
+language: Python
+severity: warning
+message: Function returns or yields a fixed-size tuple.
+metadata:
+  principle: intention-revealing-names
+note: Positions are not names. Every caller unpacks by index or order and breaks when a member is added. Return a small frozen dataclass whose fields say what each part is.
+rule:
+  kind: function_definition
+  has:
+    field: return_type
+    has:
+      stopBy: end
+      any:
+        - kind: generic_type
+          regex: '^(?:tuple|Tuple)\['
+          not:
+            has:
+              kind: type_parameter
+              has: {kind: type, has: {kind: ellipsis}}
+        - kind: subscript
+          has: {field: value, regex: '^(?:typing\.)?(?:tuple|Tuple)$'}
+          not: {has: {kind: ellipsis}}
+---
+id: type-inline-annotated
+language: Python
+severity: warning
+message: Annotated[...] written inline in an annotation.
+metadata:
+  principle: intention-revealing-names
+note: The constraint has no name, so it is copied wherever it is needed and drifts. Declare it once as an alias (Threshold = Annotated[int, Meta(ge=0)]) and annotate with the alias.
+rule:
+  kind: type
+  regex: \bAnnotated\[
+  any:
+    - inside:
+        any:
+          - kind: typed_parameter
+          - kind: typed_default_parameter
+    - inside:
+        kind: assignment
+        field: type
+    - inside:
+        kind: function_definition
+        field: return_type
+---
+id: type-collection-field-without-default
+language: Python
+severity: warning
+message: Collection field without a default.
+metadata:
+  principle: dry
+note: Every constructor call has to pass the empty collection itself. Give lists, dictionaries and sets default_factory, and sequences and mappings an empty default, so callers pass only what they have.
+rule:
+  kind: expression_statement
+  has:
+    kind: assignment
+    not: {has: {field: right, regex: '.'}}
+    has:
+      field: type
+      regex: '^(?:list|dict|set|frozenset|Sequence|Mapping|MutableMapping|MutableSequence|MutableSet|AbstractSet)\b'
+  inside:
+    kind: block
+    inside:
+      any:
+        - kind: class_definition
+          inside: {kind: decorated_definition, has: {kind: decorator, regex: '^@(?:dataclasses\.)?dataclass\b'}}
+        - kind: class_definition
+          has: {field: superclasses, regex: '\bStruct\b'}

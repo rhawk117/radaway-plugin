@@ -1,0 +1,100 @@
+[scale]
+lines = 1000
+gray = 20
+
+[severity]
+error = 5
+warning = 3
+info = 1
+hint = 0
+
+[detector]
+default = 3
+import-cycle = 5
+repeated-error-mapping = 5
+implicit-state-machine = 5
+lonely-abstraction = 4
+low-cohesion = 4
+scattered-discriminator = 4
+structural-clone = 4
+tramp-parameters = 4
+data-clumps = 3
+dead-flexibility = 3
+feature-envy = 3
+implicit-schema = 3
+namespace-class = 3
+parameter-member-only = 3
+test-seam-gap = 3
+thin-wrapper = 3
+constant-dependencies = 2
+costly-guard-first = 2
+partition-twice = 2
+repeated-index = 2
+dense-line = 2
+comment-load = 1
+script-function = 4
+collection-operator = 3
+unmutated-list = 1
+accumulator-locals = 3
+enum-spelled-values = 1
+
+# The dose is weight per thousand code lines, divided by [scale] gray, read in grays (Gy).
+# The ceilings are the acute radiation sickness stages for a whole-body dose.
+[[grade]]
+name = "subclinical"
+ceiling = 1.0
+verdict = "No symptoms. Keep it that way."
+
+[[grade]]
+name = "mild"
+ceiling = 2.0
+verdict = "Fatigue: the next change takes a little longer than it should."
+
+[[grade]]
+name = "moderate"
+ceiling = 4.0
+verdict = "Nausea within hours: every change needs a second look."
+
+[[grade]]
+name = "severe"
+ceiling = 6.0
+verdict = "Bleeding: changes break things far from where they were made."
+
+[[grade]]
+name = "very severe"
+ceiling = 8.0
+verdict = "Intensive care: nothing changes without a fight."
+
+[[grade]]
+name = "lethal"
+ceiling = inf
+verdict = "Survival unlikely without cutting out the worst of it."
+
+[note]
+import-cycle = "Modules that import each other cannot be understood, tested or moved apart. Extract what both need into a third module that imports neither."
+repeated-error-mapping = "The same exception is translated into the same error in several places, so the policy lives nowhere. Translate it once, at the boundary layer."
+implicit-state-machine = "An attribute walks through literal states set from several methods, so the legal transitions exist only in the reader's head. Declare the states as an enum and the transitions in one place."
+lonely-abstraction = "A base class or Protocol with one implementation and no test fake is indirection with nothing to vary. Inline it until a second implementation exists."
+low-cohesion = "Groups of methods that share no state are separate classes sharing a name. Split them along the groups."
+scattered-discriminator = "The same attribute is switched on in many places, so adding a case means finding all of them. Give the type the behaviour, or dispatch from one table."
+structural-clone = "Function bodies identical up to names drift apart the first time one is fixed. Keep one and parameterise what differs."
+tramp-parameters = "A parameter threaded through functions that only forward it couples every layer to a detail one of them needs. Give it to the one that uses it, or bundle it into the object that owns it."
+data-clumps = "Parameters that always travel together are a type nobody named. Name it and pass one value."
+dead-flexibility = "An option no caller sets, or a value every caller passes the same, is a branch nobody exercises. Delete the option or make the constant the code."
+feature-envy = "A method that reads another object more than its own belongs to that object. Move it there."
+implicit-schema = "String keys indexed across modules are a schema with no declaration, so a typo is a runtime KeyError. Declare a TypedDict or a dataclass."
+namespace-class = "A class with no state is a namespace for functions, paid for with a self that means nothing. Use module-level functions."
+parameter-member-only = "A function that takes an object but reads one member depends on more than it needs and is harder to call and test. Take the member."
+test-seam-gap = "Tests that patch the same import path in several files show the code has no seam for injecting that dependency. Add the seam: pass it in."
+thin-wrapper = "A function that only renames one expression, or a predicate extracted for a single if, makes the reader jump to learn nothing. Inline it."
+constant-dependencies = "Loose constants imported across many modules are configuration with no owner. Group them in the type or module that uses them."
+costly-guard-first = "An expensive check runs before a cheap one that could have exited early. Put the cheap guard first."
+partition-twice = "Filtering the same collection by the same attribute several times walks it repeatedly and repeats the policy. Group it once into a dict."
+repeated-index = "Reaching for the same constant index repeatedly hides what the item is. Name it once."
+dense-line = "Lines packed with a dozen operations are read inside out. Split them with named intermediates."
+comment-load = "Comments explain what the code should have said itself, and they rot first. Rename, extract or delete until they are unnecessary."
+script-function = "A long function threading single-use locals from step to step is a script, not a design. Give the steps a type that owns them, with named methods."
+collection-operator = "An operator on collections reads as arithmetic unless the reader already knows both types. difference(), union(), intersection() and unpacking say what happens."
+unmutated-list = "A list says it will change. When nothing appends to it, sorts it or returns it, a tuple says it is fixed."
+enum-spelled-values = "Values typed out that enum.auto() would produce are a pattern every new member has to copy by hand, and the one that gets it wrong reads like a deliberate exception."
+accumulator-locals = "Several empty collections filled side by side in one loop are one value with no name. A dataclass with default_factory fields and an add method owns them, and the loop body becomes one call."

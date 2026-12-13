@@ -1,0 +1,339 @@
+id: flow-branchy-loop
+language: Python
+severity: warning
+message: Loop body over five lines with several branches, not extracted.
+metadata:
+  principle: single-responsibility
+note: The reader simulates the loop and every branch at once. Extract the body into a named function that handles one item.
+rule:
+  any: [{kind: for_statement}, {kind: while_statement}]
+  has:
+    field: body
+    all:
+      - regex: '^(?:[^\n]*\n){4,}'
+      - regex: '(?s)(?:^|\n)[ \t]*(?:if|elif)\b[^\n]*:[ \t]*\n.*\n[ \t]*(?:if|elif)\b[^\n]*:[ \t]*(?:\n|$)'
+---
+id: flow-missing-guard
+language: Python
+severity: warning
+message: Long conditional block where a guard clause would do.
+metadata:
+  principle: kiss
+note: Invert the condition and return early; the main path should not live inside an if.
+rule:
+  kind: if_statement
+  inside: {kind: block, inside: {kind: function_definition}}
+  has: {field: consequence, regex: '^(?:[^\n]*\n){3,}'}
+  any:
+    - all:
+        - not: {has: {kind: elif_clause}}
+        - not: {has: {kind: else_clause}}
+        - any:
+            - nthChild: {position: 1, reverse: true}
+            - precedes: {kind: return_statement}
+    - has:
+        kind: else_clause
+        regex: '^else\s*:\s*\n?\s*(?:return|raise|continue|break)\b[^\n]*$'
+---
+id: flow-complex-match
+language: Python
+severity: warning
+message: match statement doing an if's job, or hiding logic in guards.
+metadata:
+  principle: kiss
+note: A match with guards or with two cases is an if/else in costume; it earns its keep only on structural patterns over a closed type.
+rule:
+  kind: match_statement
+  any:
+    - has: {kind: case_clause, stopBy: end, has: {kind: if_clause, field: guard}}
+    - has: {field: body, not: {has: {kind: case_clause, nthChild: 3}}}
+---
+id: flow-recursion
+language: Python
+severity: warning
+message: Recursive function.
+metadata:
+  principle: kiss
+note: Depth is bounded by input you do not control, and the call stack becomes hidden state. Use an explicit stack or iteration.
+rule:
+  kind: function_definition
+  has: {field: name, pattern: $F}
+  any:
+    - has: {stopBy: end, kind: call, has: {field: function, kind: identifier, pattern: $F}}
+    - has: {stopBy: end, kind: call, has: {field: function, pattern: self.$F}}
+---
+id: flow-literal-membership
+language: Python
+severity: warning
+message: Membership test against a collection literal.
+metadata:
+  principle: intention-revealing-names
+note: The set of values is a concept with no name and no type. Name it with a type (Literal alias, enum) or a predicate on the type that owns it.
+rule:
+  kind: comparison_operator
+  regex: '\bin\b'
+  has: {nthChild: {position: 1, reverse: true}, any: [{kind: set}, {kind: tuple}, {kind: list}]}
+  not:
+    inside:
+      stopBy: {kind: function_definition}
+      any: [{kind: for_statement}, {kind: while_statement}, {kind: list_comprehension}, {kind: set_comprehension}, {kind: dictionary_comprehension}, {kind: generator_expression}]
+---
+id: flow-literal-membership-in-loop
+language: Python
+severity: error
+message: Membership test against a collection literal inside a loop.
+metadata:
+  principle: intention-revealing-names
+note: The unnamed set of values is rebuilt and re-tested per item. Name the concept, and usually the loop is a filter on that type.
+rule:
+  kind: comparison_operator
+  regex: '\bin\b'
+  has: {nthChild: {position: 1, reverse: true}, any: [{kind: set}, {kind: tuple}, {kind: list}]}
+  inside:
+    stopBy: {kind: function_definition}
+    any: [{kind: for_statement}, {kind: while_statement}, {kind: list_comprehension}, {kind: set_comprehension}, {kind: dictionary_comprehension}, {kind: generator_expression}]
+---
+id: flow-expensive-first
+language: Python
+severity: info
+message: Boolean expression evaluates a call before a cheap check.
+metadata:
+  principle: fail-fast
+note: Short-circuiting only helps if the cheap, likely-to-fail test goes first.
+rule:
+  kind: boolean_operator
+  all:
+    - has:
+        field: left
+        any:
+          - {kind: call, has: {field: function, kind: identifier, not: {regex: '^(?:len|bool|isinstance|issubclass|int|str|float|callable|hasattr|type|id)$'}}}
+          - has: {stopBy: end, kind: call, has: {field: function, kind: identifier, not: {regex: '^(?:len|bool|isinstance|issubclass|int|str|float|callable|hasattr|type|id)$'}}}
+    - has:
+        field: right
+        all:
+          - not: {kind: call, has: {field: function, kind: identifier, not: {regex: '^(?:len|bool|isinstance|issubclass|int|str|float|callable|hasattr|type|id)$'}}}
+          - not: {any: [{kind: string}, {kind: integer}, {kind: float}, {kind: none}, {kind: 'true'}, {kind: 'false'}, {kind: list}, {kind: dictionary}, {kind: tuple}]}
+          - not: {has: {stopBy: end, kind: call, has: {field: function, kind: identifier, not: {regex: '^(?:len|bool|isinstance|issubclass|int|str|float|callable|hasattr|type|id)$'}}}}
+---
+id: flow-time-compare
+language: Python
+severity: warning
+message: Time compared with a comparison operator.
+metadata:
+  principle: testability
+note: Wall clocks jump, time zones differ, and equality on floats never holds. Compare durations from a monotonic clock, or use an injected clock with an explicit deadline type.
+rule:
+  kind: comparison_operator
+  not:
+    inside:
+      kind: function_definition
+      stopBy: end
+      has: {field: name, regex: '^__(?:eq|ne|lt|le|gt|ge|hash)__$'}
+  has:
+    stopBy: end
+    any:
+      - pattern: datetime.now($$$)
+      - pattern: datetime.utcnow()
+      - pattern: datetime.datetime.now($$$)
+      - pattern: date.today()
+      - pattern: time.time()
+      - pattern: time.monotonic()
+      - pattern: time.perf_counter()
+      - pattern: $X.timestamp()
+      - {kind: identifier, regex: '(?i)(?:_at|_time|timestamp|deadline|expires?|expiry|started|elapsed)$'}
+      - {kind: attribute, regex: '(?i)(?:_at|_time|timestamp|deadline|expires?|expiry)$'}
+---
+id: flow-check-then-use
+language: Python
+severity: error
+message: Check-then-use on the filesystem (time of check vs time of use).
+metadata:
+  principle: tell-dont-ask
+note: The file can change between the check and the use. Just do the operation and handle the failure.
+rule:
+  kind: if_statement
+  has:
+    field: condition
+    any:
+      - any: &checks
+          - pattern: os.path.exists($P)
+          - pattern: os.path.isfile($P)
+          - pattern: os.path.isdir($P)
+          - pattern: os.access($$$)
+          - pattern: $P.exists()
+          - pattern: $P.is_file()
+          - pattern: $P.is_dir()
+      - has: {stopBy: end, any: *checks}
+---
+id: flow-log-and-raise
+language: Python
+severity: warning
+message: Exception logged and re-raised.
+metadata:
+  principle: dry
+note: Someone up the stack will log it again. Handle it here or let it go; not both.
+rule:
+  kind: except_clause
+  all:
+    - has: {kind: call, stopBy: end, regex: '^(?:log|logger|logging|LOGGER|_log|_logger)\.\w+\('}
+    - has: {kind: raise_statement, stopBy: end}
+---
+id: flow-failure-as-none
+language: Python
+severity: warning
+message: Failure turned into None.
+metadata:
+  principle: fail-fast
+note: Every caller must now check for None, and none of them knows why it happened. Let it raise, or return a typed problem.
+rule:
+  kind: except_clause
+  regex: ':\s*return(?:\s+None)?\s*$'
+---
+id: flow-wide-try
+language: Python
+severity: warning
+message: try block wrapping six or more lines.
+metadata:
+  principle: fail-fast
+note: The handler cannot know which line failed, so it handles failures it was never meant to see. Wrap only the call that raises.
+rule:
+  kind: try_statement
+  has: {field: body, regex: '^(?:[^\n]*\n){5,}'}
+---
+id: flow-lookup-exception
+language: Python
+severity: info
+message: Exception used for an ordinary missing key, index or attribute.
+metadata:
+  principle: kiss
+note: dict.get, getattr with a default, or a length check say the same thing without the control-flow jump.
+rule:
+  kind: except_clause
+  regex: '^except\s*\(?\s*(?:KeyError|IndexError|AttributeError)\b'
+---
+id: flow-nested-generator
+language: Python
+severity: warning
+message: Comprehension or loop whose source is another comprehension.
+metadata:
+  principle: kiss
+note: Two filters stacked inside one expression read inside out. Write the loop with guard clauses (continue), or name the first stage.
+rule:
+  any: [{kind: for_in_clause}, {kind: for_statement}]
+  has:
+    field: right
+    any: [{kind: generator_expression}, {kind: list_comprehension}, {kind: set_comprehension}]
+---
+id: flow-generator-pipeline
+language: Python
+severity: warning
+message: A generator fed by another generator defined just before it.
+metadata:
+  principle: kiss
+note: Each stage is used once, so the names add nothing but a place to hide filters. One loop with guard clauses, or one comprehension with one condition, says it plainly.
+rule:
+  kind: assignment
+  all:
+    - has: {field: right, kind: generator_expression, has: {stopBy: end, kind: for_in_clause, has: {field: right, kind: identifier, pattern: $SOURCE}}}
+    - inside:
+        kind: block
+        stopBy: end
+        has:
+          stopBy: end
+          kind: assignment
+          all:
+            - has: {field: left, pattern: $SOURCE}
+            - has: {field: right, kind: generator_expression}
+---
+id: flow-nested-call-arguments
+language: Python
+severity: warning
+message: Calls nested three deep in arguments.
+metadata:
+  principle: kiss
+note: The reader evaluates inside out and holds every intermediate in their head. Name the inner results.
+rule:
+  kind: call
+  has:
+    field: arguments
+    has:
+      stopBy: end
+      kind: call
+      has:
+        field: arguments
+        has: {stopBy: end, kind: call}
+  not:
+    inside:
+      stopBy: end
+      kind: call
+      has:
+        field: arguments
+        has:
+          stopBy: end
+          kind: call
+          has: {field: arguments, has: {stopBy: end, kind: call}}
+---
+id: flow-literal-in-loop
+language: Python
+severity: warning
+message: Literal inside a loop or comprehension.
+metadata:
+  principle: intention-revealing-names
+note: The literal is an unnamed concept rebuilt on every item. Name it once, as a constant or a local before the loop, so the body says what it means. f-string templates are exempt; the literals inside their fields are not.
+rule:
+  any: [{kind: string}, {kind: integer}, {kind: float}]
+  not:
+    any:
+      - has: {kind: interpolation}
+      - inside: {kind: string}
+  inside:
+    stopBy: {kind: function_definition}
+    any:
+      - kind: for_statement
+      - kind: while_statement
+      - kind: list_comprehension
+      - kind: set_comprehension
+      - kind: dictionary_comprehension
+      - kind: generator_expression
+---
+id: flow-single-if-loop
+language: Python
+severity: warning
+message: Loop whose whole body is one if.
+metadata:
+  principle: kiss
+note: The selection and the work are tangled in one block. Select first, with a comprehension or filter over a named predicate, so the loop body is the work alone.
+rule:
+  kind: for_statement
+  has:
+    field: body
+    all:
+      - has:
+          kind: if_statement
+          nthChild: 1
+          not:
+            has:
+              any:
+                - kind: else_clause
+                - kind: elif_clause
+      - not:
+          has:
+            nthChild: 2
+---
+id: flow-trailing-if-loop
+language: Python
+severity: warning
+message: Loop that ends in an if holding the work.
+metadata:
+  principle: kiss
+note: The body computes something, then decides whether the item counts, so selection and work are tangled across the whole block. Extract the per-item work into a function that returns the result or None and filter its results, or select the items before the loop.
+rule:
+  kind: for_statement
+  has:
+    field: body
+    all:
+      - has: {nthChild: 2, regex: '.'}
+      - has:
+          kind: if_statement
+          nthChild: {position: 1, reverse: true}
+          not: {has: {any: [{kind: else_clause}, {kind: elif_clause}]}}
