@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from radaway_core.grouping import group_by
 from radaway_core.settings import Configuration
+from radaway_core.sources import find_python_files
 
 from radaway_radengine.corpus.domain import (
     CallSite,
@@ -28,7 +29,6 @@ BRANCH_TYPES = ast.If | ast.While | ast.IfExp
 
 
 PACKAGE_INIT = '__init__'
-PYTHON_GLOB = '*.py'
 CALLEE_KEY = operator.attrgetter('callee')
 
 
@@ -74,7 +74,7 @@ class ParsedTree:
 
 
 def list_kept_sources(root: Path, exclusion: Configuration) -> Iterator[Path]:
-    found = sorted(root.rglob(PYTHON_GLOB))
+    found = sorted(find_python_files(root))
     return (path for path in found if not exclusion.check_excluded(path))
 
 

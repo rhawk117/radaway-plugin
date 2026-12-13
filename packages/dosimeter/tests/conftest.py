@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 
 @pytest.fixture
-def shop(repository_root: Path) -> Path:
+def shop_package(repository_root: Path) -> Path:
     return repository_root.joinpath('harness', 'testkit', 'fixtures', 'pack', 'relational', 'shop')
 
 

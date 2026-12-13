@@ -28,12 +28,12 @@ class TestDescribeChange:
     def test_no_movement_is_the_same_grade(self) -> None:
         assert describe_movement(0) == 'same grade'
 
-    def test_a_better_reading_reports_the_recovery_and_the_weight(self) -> None:
+    def test_a_better_reading_reports_the_recovery_beside_the_weight(self) -> None:
         after = create_reading(grade=4, weight=100)
         assert after.describe_change(self.before).endswith('recovered 1 grade(s), weight -20')
 
     def test_a_different_scope_is_not_compared(self) -> None:
-        after = create_reading(grade=4, weight=100, scope=['pkg/a.py'])
+        after = create_reading(grade=4, weight=100, scope=('pkg/a.py',))
         assert after.describe_change(self.before).startswith('not comparable')
 
 

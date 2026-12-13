@@ -5,13 +5,13 @@ import itertools
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from radaway_core.sources import find_python_files
+
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
     from pathlib import Path
 
     from radaway_radengine.corpus import Site
-
-PYTHON_GLOB = '*.py'
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -30,7 +30,7 @@ class Scope:
         return next(filter(self.check_site_counted, sites), None)
 
     def list_code_files(self) -> list[Path]:
-        found = itertools.chain.from_iterable(root.rglob(PYTHON_GLOB) for root in self.roots)
+        found = itertools.chain.from_iterable(map(find_python_files, self.roots))
         scanned = {path.resolve() for path in found}
         return sorted(filter(self.check_counted, scanned))
 
@@ -43,7 +43,7 @@ def resolve_paths(paths: Iterable[Path]) -> Sequence[Path]:
 
 
 def map_root_sites(root: Path) -> dict[str, Path]:
-    found = root.rglob(PYTHON_GLOB)
+    found = find_python_files(root)
     return {path.relative_to(root.parent).as_posix(): path.resolve() for path in found}
 
 
@@ -53,7 +53,7 @@ def map_sites(roots: Sequence[Path]) -> dict[str, Path]:
 
 
 def build_reading_scope(
-    *, packages: Sequence[Path], tests: Sequence[Path], files: Sequence[Path]
+    *, packages: Sequence[Path], tests: Sequence[Path], files: Sequence[Path] = ()
 ) -> Scope:
     judged = resolve_paths(itertools.chain(packages, tests))
     counted = frozenset(resolve_paths(files))
