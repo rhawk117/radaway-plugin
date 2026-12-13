@@ -1,5 +1,6 @@
 """History read from a real git repository, and the refusals where there is none to read."""
 
+import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -7,9 +8,11 @@ import pytest
 from radaway_history.domain import CommitRange, RankingOptions, ReadOptions, Rename
 from radaway_history.errors import EmptyHistoryError, HistoryUnreadableError
 from radaway_history.store import create_history_reader
+from radaway_testkit.children import ChildRunner
 from radaway_testkit.repositories import IDENTITY
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
     from radaway_history.domain import History
@@ -88,6 +91,13 @@ def read_head(repository: ScratchRepository) -> str:
     return repository.runner.run('git', 'rev-parse', 'HEAD').out.strip()
 
 
+def commit_at(repository: ScratchRepository, files: Mapping[str, str], stamp: str) -> None:
+    dated = ChildRunner(cwd=repository.root, env={**os.environ, 'GIT_COMMITTER_DATE': stamp})
+    repository.write_files(files)
+    repository.runner.run('git', 'add', '-A')
+    dated.run('git', *IDENTITY, 'commit', '-qm', 'dated')
+
+
 def read_newest_rename(reader: HistoryReader) -> Rename:
     newest, _ = reader.read_history(COMMITS).commits
     [rename] = newest.renames
@@ -147,6 +157,24 @@ class TestRenames:
         assert not newest.renames
 
 
+class TestRenamesWithGitConfig:
+    @pytest.fixture
+    def repository(self, scratch_repository: ScratchRepository) -> Path:
+        body = 'one\ntwo\nthree\nfour\nfive\nsix\n'
+        scratch_repository.create({'old.py': body})
+        scratch_repository.runner.run('git', 'config', 'diff.renames', 'false')
+        scratch_repository.write_files({'new.py': body})
+        scratch_repository.runner.run('git', 'rm', '-q', 'old.py')
+        scratch_repository.commit_all()
+        return scratch_repository.root
+
+    def test_renames_are_followed_when_the_repository_turns_them_off(
+        self, repository: Path
+    ) -> None:
+        reader = create_history_reader(repository, PYTHON_ONLY, ReadOptions(follow_renames=True))
+        assert read_newest_rename(reader) == Rename(old='old.py', new='new.py')
+
+
 class TestRenameWithEdits:
     original = 'old.py'
     renamed = 'new.py'
@@ -193,6 +221,25 @@ class TestRange:
         newest, oldest = reader.read_history(COMMITS).commits
         assert set(newest.files) == {'d.py'}
         assert set(oldest.files) == {'c.py'}
+
+
+class TestMergedOrder:
+    @pytest.fixture
+    def reader(self, scratch_repository: ScratchRepository) -> HistoryReader:
+        git = scratch_repository.runner
+        base = read_head(scratch_repository.create({'a.py': 'one\n'}))
+        commit_at(scratch_repository, {'shared.py': 'one\n'}, '2099-01-01T00:00:00')
+        git.run('git', 'branch', 'side')
+        commit_at(scratch_repository, {'main.py': 'one\n'}, '2020-01-02T00:00:00')
+        git.run('git', 'switch', '-q', 'side')
+        commit_at(scratch_repository, {'side.py': 'one\n'}, '2020-01-01T00:00:00')
+        git.run('git', *IDENTITY, 'merge', '-q', '--no-edit', 'main')
+        span = CommitRange(base=base, tip=read_head(scratch_repository))
+        return create_history_reader(scratch_repository.root, (), ReadOptions(span=span))
+
+    def test_every_commit_comes_before_its_parents(self, reader: HistoryReader) -> None:
+        *_, oldest = reader.read_history(COMMITS).commits
+        assert set(oldest.files) == {'shared.py'}
 
 
 class TestMergedHistory:

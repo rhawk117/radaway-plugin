@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pygit2
 from pygit2 import GitError
-from pygit2.enums import DeltaStatus, SortMode
+from pygit2.enums import DeltaStatus, DiffFind, SortMode
 from radaway_core.grouping import group_by
 
 from radaway_history.domain import Commit, History, ReadOptions, Rename
@@ -82,7 +82,7 @@ class CommitDiff:
 
     def find_renames(self) -> Iterable[Rename]:
         diff = compare_with_parent(self.commit)
-        diff.find_similar()
+        diff.find_similar(DiffFind.FIND_RENAMES)
         renamed = (
             change
             for change in list_file_changes(diff)
