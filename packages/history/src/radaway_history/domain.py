@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import msgspec
 
 MIN_TOGETHER = 3
+WHOLE_HISTORY = -1
 PAIR_SIZE = 2
 FILES_PART = operator.attrgetter('files')
 COUPLING_ORDER = operator.attrgetter('ratio', 'together')

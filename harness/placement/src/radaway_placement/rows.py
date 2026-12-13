@@ -10,7 +10,7 @@ from radaway_astgrep import RuleScanner
 from radaway_core.lines import count_code_lines
 from radaway_dosimeter.scope import Scope, map_sites, resolve_paths
 from radaway_dosimeter.services import create_dosimeter
-from radaway_history.domain import CommitRange, ReadOptions
+from radaway_history.domain import WHOLE_HISTORY, CommitRange, ReadOptions
 from radaway_history.store import create_history_reader
 from radaway_radengine.corpus import load_corpus
 
@@ -31,7 +31,6 @@ if TYPE_CHECKING:
 
 PATH_KEY = attrgetter('path')
 PYTHON_SUFFIXES = ('.py',)
-WHOLE_HISTORY = -1
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
