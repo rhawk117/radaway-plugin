@@ -213,6 +213,15 @@ Rank correlation with later fixes, plain and then with code lines and importer c
 - **Drift does find misplaced files.** Of SuperAGI's ten highest, read by hand, seven are helpers that one tool uses and belong beside it, one is arguable and two are placed on purpose. Such files are not the ones that later need fixing. In dagster the highest values are deep files that the top `__init__.py` re-exports, which the formula cannot tell from misplaced ones.
 - **The pack's own ranking is mostly file length.** With length and importer count removed, its correlation with later fixes is between -0.131 and 0.094, and code lines alone rank files better in all four packages. The owner has not ruled on what to do about that.
 
+### 2026-12-13 (placement drift spike): our own code read against our own rules again
+
+The owner asked for parity with our own rules and for every finding of the task checks to be settled before the merge. All first-party Python was read against `.claude/rules/python.md` and `.claude/rules/testing.md`, the older code included.
+
+- **`import-cycles` missed cycles behind a type-checking guard.** It treated everything under an `if` that mentions `TYPE_CHECKING` as guarded, so an import in the `else` or `elif` branch, under `if not TYPE_CHECKING`, under `TYPE_CHECKING or other`, or under a name that only contains the word never counted as a runtime import. Only the branch that a type checker alone reads is guarded now. A regression test holds nine shapes of guard. The spike's numbers did not move: the study, run again on separate clones, gives `harness/placement/results.md` byte for byte.
+- **History has a name for "no limit".** A negative commit count already meant the whole history; it is now `WHOLE_HISTORY` in `radaway_history`, and the experiment and the tests use it.
+- **A ternary may be returned or yielded.** `python.md` shows `name = a if cond else b`, and our code also has `return a if cond else b` on one line. That was read as the same standalone form and left alone. A ternary inside a call or an f-string is not, and those were rewritten.
+- **The pack cannot see most of this.** The scan was clean before the pass. What it found was in the two rule files only: missing blank lines between `if` blocks, a ternary inside a call, arrangement and branching in test bodies, a mutable value type, a test file over 300 lines.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -337,5 +346,5 @@ Checks before it ships: on held-out snippets it must rank comprehension time bet
 
 ## Status
 
-- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 311 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.2% line coverage, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
+- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 490 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.2% line coverage, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
 - Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow's patch, minor and major paths, which have not run on GitHub; the workflow runs only from `main`.
