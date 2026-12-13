@@ -21,7 +21,6 @@ class Link:
 
 
 def check_imports_only_modules(edge: ImportEdge, known: Container[str]) -> bool:
-    """Tell whether the edge is the one to a package whose every imported name is a module."""
     node = edge.node
     if not isinstance(node, ast.ImportFrom):
         return False
@@ -35,10 +34,6 @@ def build_link(edge: ImportEdge) -> Link:
 
 
 def read_links(corpus: Corpus, *, keep_guarded: bool = True) -> frozenset[Link]:
-    """Return the distinct links; a link seen both guarded and unguarded counts as unguarded.
-
-    With keep_guarded false, links that exist only under a TYPE_CHECKING guard are left out.
-    """
     known = {source.module for source in corpus.files}
     tests = {source.module for source in corpus.test_files}
     edges = tuple(
