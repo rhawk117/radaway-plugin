@@ -69,7 +69,7 @@ Distinct values count the files with an importer.
 | Package | Import root | Measured at | Counted until | Files | Files with an importer | Files with an importer and a later fix | Deleted before the end commit | Distinct plain drift | Distinct move gain | Distinct outside share | Unreadable files | Fix label check |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | SuperAGI | `superagi` | `0ceb9eb68be57ce227ba594f6a2190594b407f97` | `c3c1982e7bd6a11cfed53c5a193ea502f924b1b6` | 216 | 137 | 48 | 2.3% | 4 | 21 | 25 | none | 47 read, 1 not a fix, 9 too vague |
-| dagster | `python_modules/dagster/dagster` | `2650a72f196b0b501e302f8a9cf54d661a9e3b1f` | `afa38da5e107662d3b620bbb01cd3f53ba105c7e` | 652 | 489 | 164 | 2.5% | 5 | 80 | 160 | none | 50 read, 4 not a fix, 0 too vague |
+| dagster | `python_modules/dagster/dagster` | `2650a72f196b0b501e302f8a9cf54d661a9e3b1f` | `afa38da5e107662d3b620bbb01cd3f53ba105c7e` | 652 | 489 | 164 | 2.6% | 5 | 80 | 160 | none | 50 read, 4 not a fix, 0 too vague |
 | prefect | `src/prefect` | `1aa0186ddab86038d35cfcf9f0d2cc3d32471b03` | `8efb12f69b0cd25cb5e06d150daf435e9861d7c1` | 605 | 354 | 160 | 4.1% | 5 | 52 | 89 | none | 50 read, 0 not a fix, 0 too vague |
 | conda | `conda` | `cc21508563912268649f207723fd5114fa21b906` | `ed3bde8515aee49ebfd28ef09d41c2bbcd9769f6` | 190 | 156 | 54 | 10.0% | 4 | 32 | 60 | none | 30 read, 3 not a fix, 0 too vague |
 

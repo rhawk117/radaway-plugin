@@ -253,9 +253,26 @@ Rank correlation with later fixes, plain and then with code lines and past commi
 - **The rule is stricter than SPEC.md's wording, and the answer is the same under both.** SPEC.md asks for a plain rank correlation that beats the pack's on fixes and churn. Hidden partners beats the pack's on fixes in sphinx alone, and on churn nowhere.
 - **The packages are new.** celery, pylint, scrapy, sphinx, mitmproxy, matplotlib and SQLAlchemy decide; the placement spike's four, Django and Twisted were measured beside them and do not decide. Of the three SPEC.md names, SuperAGI is among those beside, and httpx and radaway are left out for the reasons in the placement entry above. Only conda's and SuperAGI's hidden partners reach 0.10 there. Of the 324 fix subjects read by hand in the seven, 25 were not fixes and 10 were too vague to judge.
 - **Three extra runs do not change a verdict:** every non-test module instead of those with three past commits, `TYPE_CHECKING` imports left out, and files deleted before the end left out.
-- **A separate count agrees.** A script that shares no code with the study, except the pack weight it takes from it, repeated the counts, scores, ranges and verdicts. With the same rename detection every number in the seven packages matches. git and libgit2 disagree on some renames near the 50% similarity line; with git's answer the averages move by at most 0.003 and no verdict changes.
+- **A separate count agrees.** A script that shares no code with the study, except the pack weight it takes from it, repeated the counts, scores, ranges and verdicts. With the same rename detection every number in the seven packages matches, since the correction in the next entry. git and libgit2 disagree on some renames near the 50% similarity line; with git's answer the averages move by at most 0.003 and no verdict changes.
 - **Many of the strongest pairs are parallel implementations**, judging by their names: matplotlib's PDF, PS and SVG backends, sphinx's writers, SQLAlchemy's MySQL and PostgreSQL dialects. Others run through an `__init__.py` that re-exports. They do change together; that does not make them the files that need fixes. Of the 35 pairs listed, a chain of imports joins 24.
-- **The two spikes share one package.** `harness/study` holds what both need: reading a clone, import links, later fixes, scores, verdicts and report tables. The placement report still comes out byte for byte the same.
+- **The two spikes share one package.** `harness/study` holds what both need: reading a clone, import links, later fixes, scores, verdicts and report tables. Moving the code changed no byte of the placement report; the correction in the next entry changed one cell.
+
+### 2026-12-14 (hidden coupling review): a renamed file's later history goes to the right file
+
+Pull request 5 was reviewed before the merge. One finding touched the numbers of both spikes, so the counter was corrected, both studies were run again, and the old and the new numbers are given here.
+
+- **The counter kept names it should have dropped.** Later fixes and later churn follow a file through its renames. After a rename the old name still pointed at the renamed file, so a new file that took the old name had its commits counted for the renamed one. The wrong file could also be credited when a file outside the package was renamed onto a measured file's name, or when two renames in one commit shared a name. Every rename in a commit is now resolved against the names held before it, and both names are dropped before the new one is added. The walk over past commits already worked this way.
+- **No verdict changes, and no correlation with later fixes changes.** Three things move. They are in `harness/hidden-coupling/results.md` and `harness/placement/results.md`.
+
+| Number | Before | After |
+| --- | --- | --- |
+| sphinx, hidden partners and later churn, plain and then with code lines and past commits removed | 0.393, -0.109 | 0.400, -0.098 |
+| sphinx, pack weight and later churn, the same two | 0.585, -0.114 | 0.587, -0.116 |
+| dagster, files deleted before the end commit, in both studies | 2.5% | 2.6% |
+
+- **sphinx's other measures move as little.** No plain or adjusted correlation with later churn moves by more than 0.011 there, and no other package moves at all.
+- **The separate count had made the same mistake**, which is why it agreed with the old numbers. With its rename step corrected on its own, it matches every number of the seven deciding packages again.
+- **A study refuses two measures with one label.** They used to overwrite each other's score without a word. The study now stops and names the label.
 
 ## Planned, not built
 

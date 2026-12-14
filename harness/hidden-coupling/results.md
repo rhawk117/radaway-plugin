@@ -22,28 +22,28 @@ Every score here is adjusted for code lines and past commits.
 | hidden partners | celery | 0.071 | 0.109 | -0.038 | 0.075 | 0.100 | no |
 | hidden partners | pylint | -0.059 | -0.004 | -0.055 | 0.065 | 0.060 | no |
 | hidden partners | scrapy | 0.019 | -0.051 | 0.069 | 0.090 | 0.077 | no |
-| hidden partners | sphinx | 0.041 | 0.058 | -0.017 | -0.109 | -0.114 | no |
+| hidden partners | sphinx | 0.041 | 0.058 | -0.017 | -0.098 | -0.116 | no |
 | hidden partners | mitmproxy | -0.115 | 0.123 | -0.238 | -0.306 | 0.171 | no |
 | hidden partners | matplotlib | 0.048 | 0.197 | -0.149 | -0.022 | 0.199 | no |
 | hidden partners | sqlalchemy | 0.004 | 0.012 | -0.007 | 0.125 | 0.016 | no |
 | hidden strength | celery | 0.059 | 0.109 | -0.049 | 0.047 | 0.100 | no |
 | hidden strength | pylint | -0.065 | -0.004 | -0.062 | 0.009 | 0.060 | no |
 | hidden strength | scrapy | 0.004 | -0.051 | 0.054 | 0.099 | 0.077 | no |
-| hidden strength | sphinx | 0.007 | 0.058 | -0.051 | -0.137 | -0.114 | no |
+| hidden strength | sphinx | 0.007 | 0.058 | -0.051 | -0.129 | -0.116 | no |
 | hidden strength | mitmproxy | -0.179 | 0.123 | -0.301 | -0.337 | 0.171 | no |
 | hidden strength | matplotlib | 0.064 | 0.197 | -0.134 | -0.107 | 0.199 | no |
 | hidden strength | sqlalchemy | -0.021 | 0.012 | -0.033 | 0.133 | 0.016 | no |
 | hidden share | celery | -0.052 | 0.109 | -0.160 | -0.053 | 0.100 | no |
 | hidden share | pylint | -0.063 | -0.004 | -0.059 | 0.034 | 0.060 | no |
 | hidden share | scrapy | -0.058 | -0.051 | -0.007 | -0.014 | 0.077 | no |
-| hidden share | sphinx | 0.037 | 0.058 | -0.021 | -0.102 | -0.114 | no |
+| hidden share | sphinx | 0.037 | 0.058 | -0.021 | -0.094 | -0.116 | no |
 | hidden share | mitmproxy | -0.101 | 0.123 | -0.224 | -0.353 | 0.171 | no |
 | hidden share | matplotlib | -0.145 | 0.197 | -0.342 | -0.185 | 0.199 | no |
 | hidden share | sqlalchemy | -0.108 | 0.012 | -0.120 | 0.100 | 0.016 | no |
 | unreachable partners | celery | 0.138 | 0.109 | 0.029 | 0.103 | 0.100 | no |
 | unreachable partners | pylint | -0.018 | -0.004 | -0.014 | 0.191 | 0.060 | no |
 | unreachable partners | scrapy | 0.037 | -0.051 | 0.088 | -0.087 | 0.077 | no |
-| unreachable partners | sphinx | 0.088 | 0.058 | 0.030 | -0.184 | -0.114 | no |
+| unreachable partners | sphinx | 0.088 | 0.058 | 0.030 | -0.181 | -0.116 | no |
 | unreachable partners | mitmproxy | 0.025 | 0.123 | -0.098 | -0.197 | 0.171 | no |
 | unreachable partners | matplotlib | 0.217 | 0.197 | 0.020 | 0.004 | 0.199 | no |
 | unreachable partners | sqlalchemy | 0.010 | 0.012 | -0.001 | 0.206 | 0.016 | no |
@@ -78,14 +78,14 @@ Code lines and past commits have no adjusted score because they are what is remo
 | scrapy | past commits | 161 | 0.447 | no score | 0.601 | no score |
 | scrapy | pack weight | 161 | 0.401 | -0.051 | 0.642 | 0.077 |
 | scrapy | visible partners | 161 | 0.353 | 0.084 | 0.538 | 0.239 |
-| sphinx | hidden partners | 190 | 0.312 | 0.041 | 0.393 | -0.109 |
-| sphinx | hidden strength | 190 | 0.238 | 0.007 | 0.304 | -0.137 |
-| sphinx | hidden share | 190 | 0.224 | 0.037 | 0.217 | -0.102 |
-| sphinx | unreachable partners | 190 | 0.181 | 0.088 | 0.006 | -0.184 |
-| sphinx | code lines | 190 | 0.278 | no score | 0.758 | no score |
-| sphinx | past commits | 190 | 0.328 | no score | 0.420 | no score |
-| sphinx | pack weight | 190 | 0.290 | 0.058 | 0.585 | -0.114 |
-| sphinx | visible partners | 190 | 0.312 | 0.061 | 0.335 | -0.197 |
+| sphinx | hidden partners | 190 | 0.312 | 0.041 | 0.400 | -0.098 |
+| sphinx | hidden strength | 190 | 0.238 | 0.007 | 0.311 | -0.129 |
+| sphinx | hidden share | 190 | 0.224 | 0.037 | 0.223 | -0.094 |
+| sphinx | unreachable partners | 190 | 0.181 | 0.088 | 0.010 | -0.181 |
+| sphinx | code lines | 190 | 0.278 | no score | 0.761 | no score |
+| sphinx | past commits | 190 | 0.328 | no score | 0.423 | no score |
+| sphinx | pack weight | 190 | 0.290 | 0.058 | 0.587 | -0.116 |
+| sphinx | visible partners | 190 | 0.312 | 0.061 | 0.339 | -0.197 |
 | mitmproxy | hidden partners | 223 | 0.148 | -0.115 | 0.021 | -0.306 |
 | mitmproxy | hidden strength | 223 | 0.018 | -0.179 | -0.108 | -0.337 |
 | mitmproxy | hidden share | 223 | 0.073 | -0.101 | -0.133 | -0.353 |
@@ -187,7 +187,7 @@ These packages do not decide.
 | Package | Import root | Measured at | Counted until | Files | Files with 3 or more past commits | Files with 3 or more past commits and a later fix | Deleted before the end commit | Distinct hidden partners | Distinct hidden strength | Distinct hidden share | Distinct unreachable partners | Unreadable files | Fix label check |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | SuperAGI | `superagi` | `0ceb9eb68be57ce227ba594f6a2190594b407f97` | `c3c1982e7bd6a11cfed53c5a193ea502f924b1b6` | 216 | 132 | 52 | 2.3% | 12 | 52 | 18 | 10 | none | 47 read, 1 not a fix, 9 too vague |
-| dagster | `python_modules/dagster/dagster` | `2650a72f196b0b501e302f8a9cf54d661a9e3b1f` | `afa38da5e107662d3b620bbb01cd3f53ba105c7e` | 652 | 574 | 171 | 2.5% | 21 | 229 | 74 | 4 | none | 50 read, 4 not a fix, 0 too vague |
+| dagster | `python_modules/dagster/dagster` | `2650a72f196b0b501e302f8a9cf54d661a9e3b1f` | `afa38da5e107662d3b620bbb01cd3f53ba105c7e` | 652 | 574 | 171 | 2.6% | 21 | 229 | 74 | 4 | none | 50 read, 4 not a fix, 0 too vague |
 | prefect | `src/prefect` | `1aa0186ddab86038d35cfcf9f0d2cc3d32471b03` | `8efb12f69b0cd25cb5e06d150daf435e9861d7c1` | 605 | 448 | 162 | 4.1% | 24 | 129 | 50 | 8 | none | 50 read, 0 not a fix, 0 too vague |
 | conda | `conda` | `cc21508563912268649f207723fd5114fa21b906` | `ed3bde8515aee49ebfd28ef09d41c2bbcd9769f6` | 190 | 163 | 56 | 10.0% | 26 | 87 | 52 | 3 | none | 30 read, 3 not a fix, 0 too vague |
 | django | `django` | `3d819e23240ab6f903eb60d76237628981fd52b5` | `fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2` | 873 | 715 | 297 | 0.3% | 29 | 275 | 62 | 16 | none | 50 read, 11 not a fix, 10 too vague |
