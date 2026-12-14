@@ -102,11 +102,13 @@ class TestUnpack:
         self, demo_clone: ScratchRepository, two_commits: TwoCommits, tmp_path: Path
     ) -> None:
         head_before = demo_clone.read_head()
+        branch_before = demo_clone.runner.run('git', 'branch', '--show-current').out
         status_before = demo_clone.runner.run('git', 'status', '--short').out
         with unpack_package(tmp_path, DEMO, two_commits.first):
             pass
 
         assert demo_clone.read_head() == head_before
+        assert demo_clone.runner.run('git', 'branch', '--show-current').out == branch_before
         assert demo_clone.runner.run('git', 'status', '--short').out == status_before
         assert demo_clone.root.joinpath('src/demo/a.py').read_text() == 'one\ntwo\n'
 
