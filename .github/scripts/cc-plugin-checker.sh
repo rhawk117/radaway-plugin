@@ -2,7 +2,7 @@
 set -euo pipefail
 
 readonly LOGGING_UTILS="./scripts/log.sh"
-readonly CLAUDE_CODE_RELEASE_CHANNEL="stable"
+readonly CLAUDE_CODE_RELEASE_CHANNEL="latest"
 readonly CLAUDE_CODE_PACKAGE="@anthropic-ai/claude-code"
 
 setup_environment() {
