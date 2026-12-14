@@ -3,7 +3,7 @@
 import statistics
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
-from itertools import combinations, filterfalse
+from itertools import chain, combinations, filterfalse
 from math import sqrt
 from operator import attrgetter
 from typing import TYPE_CHECKING, Any, TypeIs
@@ -13,8 +13,8 @@ if TYPE_CHECKING:
 
 MIN_FILES = 5
 FIXED_COLUMNS = 2
-FIRST_EXTRA_COLUMN = 3
-CONTROL_COLUMN = 2
+CONTROL_COLUMN = FIXED_COLUMNS
+FIRST_EXTRA_COLUMN = CONTROL_COLUMN + 1
 EXPLAINED = 1e-9
 Z_95 = 1.96
 
@@ -108,7 +108,8 @@ def remove_control(matrix: Matrix) -> Matrix | None:
 
     extras = range(FIRST_EXTRA_COLUMN, len(matrix))
     others = tuple(index for index in extras if unexplained[index] >= EXPLAINED)
-    kept = (0, 1, *others)
+    fixed = range(FIXED_COLUMNS)
+    kept = tuple(chain(fixed, others))
     return tuple(build_row(matrix, first, kept) for first in kept)
 
 
@@ -161,15 +162,15 @@ def collect_columns(rows: Sequence[Series]) -> Table:
     return tuple(zip(*rows, strict=True))
 
 
-def estimate_columns(columns: Sequence[Series], score_columns: ColumnScorer) -> Estimate | None:
+def estimate_columns(columns: Sequence[Series], scorer: ColumnScorer) -> Estimate | None:
     rows = tuple(zip(*columns, strict=True))
     if len(rows) < MIN_FILES:
         return None
 
     smaller = combinations(rows, len(rows) - 1)
     held_columns = map(collect_columns, smaller)
-    held_out = tuple(map(score_columns, held_columns))
-    return build_jackknife(score_columns(columns), held_out)
+    held_out = tuple(map(scorer, held_columns))
+    return build_jackknife(scorer(columns), held_out)
 
 
 def score_columns(columns: Sequence[Series]) -> Score:
