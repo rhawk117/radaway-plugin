@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from radaway_placement.formulas import ModulePlacement
-from radaway_placement.results import FORMULAS, IMPORTER_COUNT, compute_placement
+from radaway_placement.results import DESIGN, FORMULAS, IMPORTER_COUNT, compute_placement
 from radaway_placement.rows import FileRow, PackageRows
 from radaway_study.files import FileFacts
 from radaway_study.outcomes import FileOutcome
@@ -144,3 +144,25 @@ class TestVerdicts:
 
     def test_every_formula_has_a_verdict_in_every_run(self, repeated_study: StudyResults) -> None:
         assert not self.find_missing_verdicts(repeated_study)
+
+
+class TestDesign:
+    def test_the_headline_is_plain_drift(self) -> None:
+        assert DESIGN.headline.label == 'plain drift'
+
+    def test_the_formulas_are_the_three_placement_formulas(self) -> None:
+        labels = {measure.label for measure in DESIGN.formulas}
+
+        assert labels == {'plain drift', 'move gain', 'outside share'}
+
+    def test_the_controls_are_code_lines_then_importer_count(self) -> None:
+        first, second = DESIGN.controls
+
+        assert first.label == 'code lines'
+        assert second.label == 'importer count'
+
+    def test_pack_weight_is_the_pack(self) -> None:
+        assert DESIGN.pack.label == 'pack weight'
+
+    def test_the_decision_needs_three_deciding_packages(self) -> None:
+        assert DESIGN.options.min_packages == 3
