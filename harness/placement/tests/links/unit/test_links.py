@@ -3,7 +3,7 @@
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from radaway_placement.links import Link, read_links
+from radaway_placement.links import Link, read_links, read_runtime_links
 from radaway_testkit.corpora import build_corpus
 
 if TYPE_CHECKING:
@@ -28,12 +28,16 @@ def build_demo_corpus(files: Mapping[str, str]) -> Corpus:
     return build_corpus({**PACKAGE_FILES, **files})
 
 
-def find_links(files: Mapping[str, str], *, keep_guarded: bool = True) -> frozenset[Link]:
-    return read_links(build_demo_corpus(files), keep_guarded=keep_guarded)
+def find_links(files: Mapping[str, str]) -> frozenset[Link]:
+    return read_links(build_demo_corpus(files))
 
 
-def find_user_links(text: str, *, keep_guarded: bool = True) -> frozenset[Link]:
-    return find_links({USER_PATH: text}, keep_guarded=keep_guarded)
+def find_user_links(text: str) -> frozenset[Link]:
+    return find_links({USER_PATH: text})
+
+
+def find_runtime_links(text: str) -> frozenset[Link]:
+    return read_runtime_links(build_demo_corpus({USER_PATH: text}))
 
 
 class TestSubmoduleImports:
@@ -92,20 +96,20 @@ class TestTypeChecking:
         assert make_link(USER, 'pkg.other') in find_user_links(self.guarded)
 
     def test_leaving_guarded_links_out_drops_those_that_exist_only_there(self) -> None:
-        links = find_user_links(self.guarded, keep_guarded=False)
+        links = find_runtime_links(self.guarded)
         assert make_link(USER, 'pkg.other') not in links
 
     def test_leaving_guarded_links_out_keeps_the_rest(self) -> None:
-        links = find_user_links(self.guarded + 'import pkg.sub\n', keep_guarded=False)
+        links = find_runtime_links(self.guarded + 'import pkg.sub\n')
         assert make_link(USER, 'pkg.sub') in links
 
     def test_a_link_seen_guarded_then_unguarded_counts_as_unguarded(self) -> None:
-        links = find_user_links(self.guarded + 'import pkg.other\n', keep_guarded=False)
+        links = find_runtime_links(self.guarded + 'import pkg.other\n')
         assert make_link(USER, 'pkg.other') in links
 
     def test_leaving_guarded_links_out_removes_nothing_else(self) -> None:
         kept = find_user_links(self.guarded)
-        removed = kept - find_user_links(self.guarded, keep_guarded=False)
+        removed = kept - find_runtime_links(self.guarded)
         assert removed == {make_link(USER, 'pkg.other')}
 
 

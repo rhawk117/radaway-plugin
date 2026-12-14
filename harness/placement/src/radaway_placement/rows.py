@@ -15,7 +15,7 @@ from radaway_history.store import create_history_reader
 from radaway_radengine.corpus import load_corpus
 
 from radaway_placement.formulas import measure_placements
-from radaway_placement.links import read_links
+from radaway_placement.links import read_links, read_runtime_links
 from radaway_placement.outcomes import count_outcomes
 from radaway_placement.store import list_repository_files, unpack_package
 
@@ -108,7 +108,7 @@ def unpack_measurements(root: PurePosixPath, folder: Path) -> UnpackedPackage:
     corpus = load_corpus((folder,))
     sources = corpus.code_files
     links = read_links(corpus)
-    unguarded_links = read_links(corpus, keep_guarded=False)
+    unguarded_links = read_runtime_links(corpus)
     return UnpackedPackage(
         root=root,
         folder=folder,
