@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from operator import attrgetter
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from radaway_placement.decision import FormulaEvidence, PackageEvidence
 from radaway_placement.scores import (
@@ -23,14 +23,19 @@ if TYPE_CHECKING:
     from radaway_placement.scores import Estimate, Score, Series
     from radaway_placement.study import StudyPackage
 
-FIXES = 'fixes'
-CHURN = 'churn'
+type MeasureColumn = Literal[
+    'drift', 'move_gain', 'outside_share', 'code_lines', 'importers', 'pack_weight'
+]
+type OutcomeColumn = Literal['fixes', 'churn']
+
+FIXES: OutcomeColumn = 'fixes'
+CHURN: OutcomeColumn = 'churn'
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Measure:
     label: str
-    column: str
+    column: MeasureColumn
     is_control: bool = False
 
 
@@ -133,7 +138,7 @@ class PackageRun:
             importers=self.read_series(IMPORTER_COUNT.column),
         )
 
-    def read_series(self, column: str) -> Series:
+    def read_series(self, column: MeasureColumn | OutcomeColumn) -> Series:
         getter = attrgetter(column)
         return tuple(map(getter, self.observations))
 
@@ -141,10 +146,10 @@ class PackageRun:
         series = self.read_series(measure.column)
         return len(set(series))
 
-    def score_plain(self, measure: Measure, outcome: str) -> Score:
+    def score_plain(self, measure: Measure, outcome: OutcomeColumn) -> Score:
         return compute_rank_correlation(self.read_series(measure.column), self.read_series(outcome))
 
-    def score_adjusted(self, measure: Measure, outcome: str) -> Score:
+    def score_adjusted(self, measure: Measure, outcome: OutcomeColumn) -> Score:
         if measure.is_control:
             return None
 
