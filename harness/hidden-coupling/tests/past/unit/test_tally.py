@@ -126,11 +126,20 @@ class TestRenames:
 
         assert tally_measured(commits, ['new.py']).commits == {'new.py': TWICE}
 
-    def test_a_pure_rename_does_not_count_toward_twelve(self) -> None:
-        moved = make_wide_commit(WIDEST + 1, (PURE,))
-        past = tally_measured((moved,) * TOGETHER, PAIR)
+    def test_a_pure_rename_counts_toward_twelve(self) -> None:
+        padding = (f'extra{number}.py' for number in range(WIDEST - len(PAIR)))
+        files = itertools.chain(OLD_AND_NEW, PAIR, padding)
+        past = tally_measured((make_commit(files, (PURE,)),) * TOGETHER, PAIR)
 
         assert not past.shared
+
+    def test_a_pure_rename_within_twelve_still_leaves_partners(self) -> None:
+        room = WIDEST - len(PAIR) - 1
+        padding = (f'extra{number}.py' for number in range(room))
+        files = itertools.chain(OLD_AND_NEW, PAIR, padding)
+        past = tally_measured((make_commit(files, (PURE,)),) * TOGETHER, PAIR)
+
+        assert past.shared == make_partners('a.py', 'b.py', TOGETHER)
 
     def test_the_new_name_means_another_file_before_the_rename(self) -> None:
         moved = make_commit(OLD_AND_NEW, (RENAMED,))

@@ -39,6 +39,12 @@ class Changes:
     width: int = 0
 
 
+def list_held_names(commit: Commit) -> frozenset[str]:
+    olds = {rename.old for rename in commit.renames}
+    news = {rename.new for rename in commit.renames}
+    return frozenset(commit.files).difference(olds.difference(news))
+
+
 def list_changed_names(commit: Commit) -> frozenset[str]:
     olds = {rename.old for rename in commit.renames}
     news = {rename.new for rename in commit.renames}
@@ -55,7 +61,8 @@ class Lineage:
     def read_changes(self, commit: Commit) -> Changes:
         changed = list_changed_names(commit)
         touched = frozenset(self.names[name] for name in changed if name in self.names)
-        return Changes(touched=touched, width=len(changed))
+        width = len(list_held_names(commit))
+        return Changes(touched=touched, width=width)
 
     def follow(self, renames: Iterable[Rename]) -> None:
         renames = tuple(renames)
