@@ -8,6 +8,7 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from radaway_placement.scores import (
+    MIN_FILES,
     Controls,
     Estimate,
     build_jackknife,
@@ -256,6 +257,17 @@ class TestEstimates:
 
     def test_a_constant_measure_has_no_estimate(self) -> None:
         assert estimate_score(self.flat, self.outcome, self.controls) is None
+
+    def estimate_first(self, count: int) -> Estimate | None:
+        kept = slice(count)
+        controls = Controls(code_lines=self.lines[kept], importers=self.importers[kept])
+        return estimate_score(self.measure[kept], self.outcome[kept], controls)
+
+    def test_no_rows_give_no_estimate(self) -> None:
+        assert self.estimate_first(0) is None
+
+    def test_too_few_rows_give_no_estimate(self) -> None:
+        assert self.estimate_first(MIN_FILES - 1) is None
 
 
 class TestMergedEstimates:

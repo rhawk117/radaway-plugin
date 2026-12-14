@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Literal
 from radaway_placement.decision import FormulaEvidence, PackageEvidence
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.scores import (
-    MIN_FILES,
     Controls,
     compute_adjusted_score,
     compute_rank_correlation,
@@ -166,16 +165,10 @@ class Sample:
         )
 
     def estimate_formula(self, formula: Measure) -> Estimate | None:
-        if self.files < MIN_FILES:
-            return None
-
         series = self.read_series(formula.column)
         return estimate_score(series, self.read_series(FIXES), self.controls)
 
     def estimate_over_pack(self, formula: Measure) -> Estimate | None:
-        if self.files < MIN_FILES:
-            return None
-
         pair = (self.read_series(formula.column), self.read_series(PACK_WEIGHT.column))
         return estimate_lead(pair, self.read_series(FIXES), self.controls)
 

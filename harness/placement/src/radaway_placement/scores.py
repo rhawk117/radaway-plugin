@@ -163,6 +163,9 @@ def collect_columns(rows: Sequence[Series]) -> Table:
 
 def estimate_columns(columns: Sequence[Series], score_columns: ColumnScorer) -> Estimate | None:
     rows = tuple(zip(*columns, strict=True))
+    if len(rows) < MIN_FILES:
+        return None
+
     smaller = combinations(rows, len(rows) - 1)
     held_columns = map(collect_columns, smaller)
     held_out = tuple(map(score_columns, held_columns))
