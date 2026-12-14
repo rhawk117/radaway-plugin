@@ -12,7 +12,6 @@ if TYPE_CHECKING:
 
     from radaway_radengine.corpus.domain import Corpus
     from radaway_study.files import FileFacts, PackageFacts
-    from radaway_study.packages import StudyPackage
 
     from radaway_placement.formulas import ModulePlacement
 
@@ -26,13 +25,8 @@ class FileRow:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PackageRows:
-    package: StudyPackage
+    facts: PackageFacts
     rows: Sequence[FileRow] = ()
-    unreadable: Sequence[str] = ()
-
-    @property
-    def deleted_files(self) -> int:
-        return sum(row.facts.deleted for row in self.rows)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -62,6 +56,4 @@ def build_package_rows(package_facts: PackageFacts) -> PackageRows:
     table = measure_package_placements(package_facts.corpus)
     built = map(table.build_row, package_facts.files)
     rows = tuple(built)
-    return PackageRows(
-        package=package_facts.package, rows=rows, unreadable=package_facts.unreadable
-    )
+    return PackageRows(facts=package_facts, rows=rows)

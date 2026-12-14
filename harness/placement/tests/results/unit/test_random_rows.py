@@ -50,15 +50,19 @@ rows = st.builds(FileRow, facts=facts, placement=placements, unguarded=placement
 row_lists = st.lists(rows, max_size=9)
 
 
-def render_one_package(files: Sequence[FileRow]) -> str:
-    package = PackageRows(package=PACKAGE, rows=files, unreadable=UNREADABLE)
+def build_package_rows(files: Sequence[FileRow]) -> PackageRows:
     read = PackageFacts(
         package=PACKAGE,
         corpus=Corpus(),
         files=tuple(row.facts for row in files),
         unreadable=UNREADABLE,
     )
-    return render_report((read,), compute_placement((package,)), EMPTY_LISTING)
+    return PackageRows(facts=read, rows=files)
+
+
+def render_one_package(files: Sequence[FileRow]) -> str:
+    package = build_package_rows(files)
+    return render_report((package.facts,), compute_placement((package,)), EMPTY_LISTING)
 
 
 def list_scores(scores: MeasureScores) -> Sequence[Score]:
@@ -92,7 +96,7 @@ class TestReportProperties:
 
 class TestScoreBounds:
     def find_unbounded(self, rows: Sequence[FileRow]) -> set[str]:
-        study = compute_placement((PackageRows(package=PACKAGE, rows=rows),))
+        study = compute_placement((build_package_rows(rows),))
         out = set()
         for result in (study.main, *study.extras):
             [package] = result.packages

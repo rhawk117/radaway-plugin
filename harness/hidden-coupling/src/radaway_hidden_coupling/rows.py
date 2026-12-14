@@ -39,23 +39,14 @@ def map_paths(files: Iterable[FileFacts]) -> dict[str, str]:
     return {file.module: file.path for file in files}
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PastReading:
-    facts: PackageFacts
-    past: Past
-    imports: ImportMap
-
-    @property
-    def runtime_imports(self) -> ImportMap:
-        return create_import_map(read_runtime_links(self.facts.corpus), map_paths(self.facts.files))
-
-    def build_rows(self) -> Sequence[CouplingRow]:
-        coupling = measure_coupling(self.past, self.imports)
-        unguarded = measure_coupling(self.past, self.runtime_imports)
-        return tuple(
-            CouplingRow(facts=file, coupling=coupling[file.path], unguarded=unguarded[file.path])
-            for file in self.facts.files
-        )
+def build_rows(*, facts: PackageFacts, past: Past, imports: ImportMap) -> Sequence[CouplingRow]:
+    runtime_imports = create_import_map(read_runtime_links(facts.corpus), map_paths(facts.files))
+    coupling = measure_coupling(past, imports)
+    unguarded = measure_coupling(past, runtime_imports)
+    return tuple(
+        CouplingRow(facts=file, coupling=coupling[file.path], unguarded=unguarded[file.path])
+        for file in facts.files
+    )
 
 
 def build_coupling_rows(clones: Path, package: CouplingPackage) -> CouplingRows:
@@ -63,5 +54,5 @@ def build_coupling_rows(clones: Path, package: CouplingPackage) -> CouplingRows:
     paths = (file.path for file in facts.files)
     past = read_past(clones.joinpath(package.package.name), package.span, paths)
     imports = create_import_map(read_links(facts.corpus), map_paths(facts.files))
-    reading = PastReading(facts=facts, past=past, imports=imports)
-    return CouplingRows(facts=facts, rows=reading.build_rows(), past=past, imports=imports)
+    rows = build_rows(facts=facts, past=past, imports=imports)
+    return CouplingRows(facts=facts, rows=rows, past=past, imports=imports)

@@ -114,7 +114,7 @@ class TestRows:
     def test_an_unreadable_file_is_named_instead_of_given_a_row(
         self, demo_rows: PackageRows
     ) -> None:
-        assert set(demo_rows.unreadable) == {BROKEN}
+        assert set(demo_rows.facts.unreadable) == {BROKEN}
         assert BROKEN not in {row.facts.path for row in demo_rows.rows}
 
     def test_the_facts_come_from_the_shared_package(
@@ -123,5 +123,4 @@ class TestRows:
         facts = read_package_facts(demo_study.clones, demo_study.package)
 
         assert {row.facts for row in demo_rows.rows} == set(facts.files)
-        assert set(demo_rows.unreadable) == set(facts.unreadable)
-        assert demo_rows.deleted_files == facts.deleted_files
+        assert demo_rows.facts.package == facts.package

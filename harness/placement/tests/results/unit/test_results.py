@@ -8,7 +8,8 @@ import pytest
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.results import DESIGN, FORMULAS, IMPORTER_COUNT, compute_placement
 from radaway_placement.rows import FileRow, PackageRows
-from radaway_study.files import FileFacts
+from radaway_radengine.corpus.domain import Corpus
+from radaway_study.files import FileFacts, PackageFacts
 from radaway_study.outcomes import FileOutcome
 from radaway_study.packages import StudyPackage
 
@@ -76,7 +77,8 @@ def make_row(index: int) -> FileRow:
 def build_rows(count: int) -> PackageRows:
     indexes = range(1, count + 1)
     rows = tuple(map(make_row, indexes))
-    return PackageRows(package=PACKAGE, rows=rows)
+    facts = PackageFacts(package=PACKAGE, corpus=Corpus(), files=tuple(row.facts for row in rows))
+    return PackageRows(facts=facts, rows=rows)
 
 
 def build_study(files: int, packages: int) -> StudyResults:

@@ -17,6 +17,8 @@ from radaway_study.outcomes import FileOutcome
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from radaway_study.packages import StudyPackage
+
 FILES = 13
 IMPORTERS = (1, 2, 3)
 DRIFTS = (0, 1, 2, 3)
@@ -41,23 +43,24 @@ LISTING = Listing(
 )
 
 
-def read_facts(package_rows: PackageRows) -> PackageFacts:
-    return PackageFacts(
-        package=package_rows.package,
+def build_package_rows(package: StudyPackage, rows: Sequence[FileRow]) -> PackageRows:
+    facts = PackageFacts(
+        package=package,
         corpus=Corpus(),
-        files=tuple(row.facts for row in package_rows.rows),
-        unreadable=package_rows.unreadable,
+        files=tuple(row.facts for row in rows),
+        unreadable=UNREADABLE,
     )
+    return PackageRows(facts=facts, rows=rows)
 
 
 def render_packages(packages: Sequence[PackageRows]) -> str:
-    facts = tuple(map(read_facts, packages))
+    facts = tuple(package.facts for package in packages)
     return render_report(facts, compute_placement(packages), LISTING)
 
 
 def render_study(rows_by_package: Sequence[Sequence[FileRow]]) -> str:
     rows = tuple(
-        PackageRows(package=package, rows=package_rows, unreadable=UNREADABLE)
+        build_package_rows(package, package_rows)
         for package, package_rows in zip(STUDY.packages, rows_by_package, strict=True)
     )
     return render_packages(rows)

@@ -78,7 +78,7 @@ class Run:
 
     def sample(self, package_rows: PackageRows) -> Sample:
         observations = self.select(package_rows.rows)
-        return Sample(package=package_rows.package, observations=observations, design=DESIGN)
+        return Sample(package=package_rows.facts.package, observations=observations, design=DESIGN)
 
     def collect(self, rows: Sequence[PackageRows]) -> RunSamples:
         deciding = tuple(map(self.sample, rows))
