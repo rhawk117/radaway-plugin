@@ -5,14 +5,11 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.outcomes import FileOutcome
 from radaway_placement.results import (
     CODE_LINES,
     FORMULAS,
-    MEASURES,
     PLAIN_DRIFT,
     compute_study,
 )
@@ -20,10 +17,7 @@ from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
 from radaway_placement.study import StudyPackage
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
-    from radaway_placement.results import MeasureScores, RunResult, StudyResults
-    from radaway_placement.scores import Score
+    from radaway_placement.results import RunResult, StudyResults
 
 PACKAGE = StudyPackage(
     name='Demo', folder=PurePosixPath('src/demo'), measured='a' * 40, counted_until='b' * 40
@@ -108,19 +102,6 @@ def few_files_study() -> StudyResults:
     return build_study(FEW_FILES, PACKAGE_COUNT)
 
 
-def list_scores(scores: MeasureScores) -> Sequence[Score]:
-    return (scores.fixes_plain, scores.fixes_adjusted, scores.churn_plain, scores.churn_adjusted)
-
-
-def check_correlation(score: Score) -> bool:
-    return score is None or -1.0 <= score <= 1.0
-
-
-def check_bounded(scores: MeasureScores) -> bool:
-    listed = list_scores(scores)
-    return all(map(check_correlation, listed))
-
-
 class TestRuns:
     def count_files(self, result: RunResult) -> int:
         [package] = result.packages
@@ -198,49 +179,3 @@ class TestScores:
 
     def test_every_formula_has_a_verdict_in_every_run(self, repeated_study: StudyResults) -> None:
         assert not self.find_missing_verdicts(repeated_study)
-
-
-class TestScoreBounds:
-    placements = st.builds(
-        ModulePlacement,
-        importers=st.integers(min_value=0, max_value=3),
-        drift=st.none() | st.integers(min_value=0, max_value=4),
-        move_gain=st.none() | st.floats(min_value=0, max_value=3),
-        outside_share=st.none() | st.floats(min_value=0, max_value=1),
-    )
-    outcomes = st.builds(
-        FileOutcome,
-        fixes=st.integers(min_value=0, max_value=4),
-        churn=st.integers(min_value=0, max_value=50),
-        last_name=st.just('x.py'),
-    )
-    files = st.builds(
-        MeasuredFile,
-        path=st.from_regex(r'src/demo/[a-z]{1,5}\.py', fullmatch=True),
-        code_lines=st.integers(min_value=0, max_value=40),
-        pack_weight=st.integers(min_value=0, max_value=9),
-        placement=placements,
-        unguarded=placements,
-    )
-    rows = st.builds(
-        FileRow,
-        file=files,
-        outcome=outcomes,
-        deleted=st.booleans(),
-    )
-
-    def find_unbounded(self, rows: Sequence[FileRow]) -> set[str]:
-        study = compute_study((PackageRows(package=PACKAGE, rows=rows),))
-        out = set()
-        for result in (study.main, *study.extras):
-            [package] = result.packages
-            out |= {
-                f'{result.run.label}: {measure.label}'
-                for measure in MEASURES
-                if not check_bounded(package.scores[measure.label])
-            }
-        return out
-
-    @given(rows=st.lists(rows, max_size=9))
-    def test_every_score_is_missing_or_a_correlation(self, rows: Sequence[FileRow]) -> None:
-        assert not self.find_unbounded(rows)

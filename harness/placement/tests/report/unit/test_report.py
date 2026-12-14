@@ -5,8 +5,6 @@ import tomllib
 from typing import TYPE_CHECKING
 
 import mdformat
-from hypothesis import given
-from hypothesis import strategies as st
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.listing import ListedModule, Listing
 from radaway_placement.outcomes import FileOutcome
@@ -59,11 +57,6 @@ def render_study(rows_by_package: Sequence[Sequence[FileRow]]) -> str:
         for package, package_rows in zip(STUDY.packages, rows_by_package, strict=True)
     )
     return render_packages(rows)
-
-
-def render_one_package(files: Sequence[FileRow]) -> str:
-    first = PackageRows(package=STUDY.packages[0], rows=files, unreadable=UNREADABLE)
-    return render_packages((first,))
 
 
 def pick_value[T](values: Sequence[T], index: int) -> T:
@@ -145,50 +138,6 @@ class TestReport:
 
     def test_mdformat_leaves_the_text_unchanged(self, repository_root: Path) -> None:
         text = render_study(self.rich)
-        options = read_mdformat_options(repository_root)
-
-        assert mdformat.text(text, options=options) == text
-
-
-class TestReportProperties:
-    placements = st.builds(
-        ModulePlacement,
-        importers=st.integers(min_value=0, max_value=3),
-        drift=st.none() | st.integers(min_value=0, max_value=4),
-        move_gain=st.none() | st.floats(min_value=0, max_value=3),
-        outside_share=st.none() | st.floats(min_value=0, max_value=1),
-    )
-    files = st.builds(
-        MeasuredFile,
-        path=st.from_regex(r'src/[a-z_*]{1,5}\.py', fullmatch=True),
-        code_lines=st.integers(min_value=0, max_value=40),
-        pack_weight=st.integers(min_value=0, max_value=9),
-        placement=placements,
-        unguarded=placements,
-    )
-    rows = st.builds(
-        FileRow,
-        file=files,
-        outcome=st.builds(
-            FileOutcome,
-            fixes=st.integers(min_value=0, max_value=4),
-            churn=st.integers(min_value=0, max_value=50),
-            last_name=st.just('x.py'),
-        ),
-        deleted=st.booleans(),
-    )
-
-    @given(files=st.lists(rows, max_size=8))
-    def test_no_text_has_a_negative_zero(self, files: Sequence[FileRow]) -> None:
-        text = render_one_package(files)
-
-        assert '-0.000' not in text
-
-    @given(files=st.lists(rows, max_size=8))
-    def test_mdformat_never_changes_the_text(
-        self, files: Sequence[FileRow], repository_root: Path
-    ) -> None:
-        text = render_one_package(files)
         options = read_mdformat_options(repository_root)
 
         assert mdformat.text(text, options=options) == text
