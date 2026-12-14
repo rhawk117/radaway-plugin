@@ -9,15 +9,20 @@ from typing import TYPE_CHECKING
 
 import pygit2
 from pygit2 import GitError
+from radaway_history.domain import WHOLE_HISTORY, ReadOptions
+from radaway_history.store import create_history_reader
 
 from radaway_study.errors import CloneLacksCommitError, CloneUnreadableError
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Sequence
+
+    from radaway_history.domain import Commit, CommitRange
 
     from radaway_study.packages import StudyPackage
 
 ARCHIVE_NAME = 'package.tar'
+PYTHON_SUFFIXES = ('.py',)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -75,3 +80,9 @@ def unpack_package(clones: Path, package: StudyPackage, commit: str) -> Generato
 def list_repository_files(clones: Path, package: StudyPackage, commit: str) -> frozenset[str]:
     snapshot = Snapshot(clone=clones.joinpath(package.name), package=package, commit=commit)
     return snapshot.list_paths()
+
+
+def read_commits(clone: Path, span: CommitRange) -> Sequence[Commit]:
+    options = ReadOptions(follow_renames=True, span=span)
+    reader = create_history_reader(clone.resolve(), PYTHON_SUFFIXES, options)
+    return reader.read_history(WHOLE_HISTORY).commits

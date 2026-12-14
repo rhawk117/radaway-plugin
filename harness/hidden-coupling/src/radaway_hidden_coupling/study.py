@@ -6,6 +6,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from radaway_history.domain import CommitRange
+from radaway_study import pinned
 from radaway_study.packages import StudyPackage
 
 if TYPE_CHECKING:
@@ -120,52 +121,20 @@ SQLALCHEMY = CouplingPackage(
     package=SQLALCHEMY_PACKAGE, first_commit='ec052c6a1f1fb0236bd367c510d82f076cb67bc9'
 )
 
-SUPERAGI_PACKAGE = StudyPackage(
-    name='SuperAGI',
-    folder=PurePosixPath('superagi'),
-    measured='0ceb9eb68be57ce227ba594f6a2190594b407f97',
-    counted_until='c3c1982e7bd6a11cfed53c5a193ea502f924b1b6',
-    subjects_read=47,
-    not_a_fix=1,
-    too_vague=9,
-)
 SUPERAGI = CouplingPackage(
-    package=SUPERAGI_PACKAGE, first_commit='a65a557db33a2572be77dbb0bd961128f08d1788'
+    package=pinned.SUPERAGI, first_commit='a65a557db33a2572be77dbb0bd961128f08d1788'
 )
 
-DAGSTER_PACKAGE = StudyPackage(
-    name='dagster',
-    folder=PurePosixPath('python_modules/dagster/dagster'),
-    measured='2650a72f196b0b501e302f8a9cf54d661a9e3b1f',
-    counted_until='afa38da5e107662d3b620bbb01cd3f53ba105c7e',
-    subjects_read=50,
-    not_a_fix=4,
-)
 DAGSTER = CouplingPackage(
-    package=DAGSTER_PACKAGE, first_commit='7bd58d800766aad0c0501539b8f6ee3dbf74331c'
+    package=pinned.DAGSTER, first_commit='7bd58d800766aad0c0501539b8f6ee3dbf74331c'
 )
 
-PREFECT_PACKAGE = StudyPackage(
-    name='prefect',
-    folder=PurePosixPath('src/prefect'),
-    measured='1aa0186ddab86038d35cfcf9f0d2cc3d32471b03',
-    counted_until='8efb12f69b0cd25cb5e06d150daf435e9861d7c1',
-    subjects_read=50,
-)
 PREFECT = CouplingPackage(
-    package=PREFECT_PACKAGE, first_commit='5d64e2da1bd11f31d16993ae1730599e13de4016'
+    package=pinned.PREFECT, first_commit='5d64e2da1bd11f31d16993ae1730599e13de4016'
 )
 
-CONDA_PACKAGE = StudyPackage(
-    name='conda',
-    folder=PurePosixPath('conda'),
-    measured='cc21508563912268649f207723fd5114fa21b906',
-    counted_until='ed3bde8515aee49ebfd28ef09d41c2bbcd9769f6',
-    subjects_read=30,
-    not_a_fix=3,
-)
 CONDA = CouplingPackage(
-    package=CONDA_PACKAGE, first_commit='c9aea053d8619e1754b24b7283491b182a01dde8'
+    package=pinned.CONDA, first_commit='c9aea053d8619e1754b24b7283491b182a01dde8'
 )
 
 DJANGO_PACKAGE = StudyPackage(

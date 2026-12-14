@@ -1,0 +1,41 @@
+"""The four study packages every experiment that measures them pins to the same commits."""
+
+from pathlib import PurePosixPath
+
+from radaway_study.packages import StudyPackage
+
+SUPERAGI = StudyPackage(
+    name='SuperAGI',
+    folder=PurePosixPath('superagi'),
+    measured='0ceb9eb68be57ce227ba594f6a2190594b407f97',
+    counted_until='c3c1982e7bd6a11cfed53c5a193ea502f924b1b6',
+    subjects_read=47,
+    not_a_fix=1,
+    too_vague=9,
+)
+
+DAGSTER = StudyPackage(
+    name='dagster',
+    folder=PurePosixPath('python_modules/dagster/dagster'),
+    measured='2650a72f196b0b501e302f8a9cf54d661a9e3b1f',
+    counted_until='afa38da5e107662d3b620bbb01cd3f53ba105c7e',
+    subjects_read=50,
+    not_a_fix=4,
+)
+
+PREFECT = StudyPackage(
+    name='prefect',
+    folder=PurePosixPath('src/prefect'),
+    measured='1aa0186ddab86038d35cfcf9f0d2cc3d32471b03',
+    counted_until='8efb12f69b0cd25cb5e06d150daf435e9861d7c1',
+    subjects_read=50,
+)
+
+CONDA = StudyPackage(
+    name='conda',
+    folder=PurePosixPath('conda'),
+    measured='cc21508563912268649f207723fd5114fa21b906',
+    counted_until='ed3bde8515aee49ebfd28ef09d41c2bbcd9769f6',
+    subjects_read=30,
+    not_a_fix=3,
+)

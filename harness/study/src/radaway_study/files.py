@@ -10,12 +10,11 @@ from radaway_astgrep import RuleScanner
 from radaway_core.lines import count_code_lines
 from radaway_dosimeter.scope import Scope, map_sites, resolve_paths
 from radaway_dosimeter.services import create_dosimeter
-from radaway_history.domain import WHOLE_HISTORY, CommitRange, ReadOptions
-from radaway_history.store import create_history_reader
+from radaway_history.domain import CommitRange
 from radaway_radengine.corpus import load_corpus
 
 from radaway_study.outcomes import count_outcomes
-from radaway_study.store import list_repository_files, unpack_package
+from radaway_study.store import list_repository_files, read_commits, unpack_package
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
@@ -27,7 +26,6 @@ if TYPE_CHECKING:
     from radaway_study.packages import StudyPackage
 
 PATH_KEY = attrgetter('path')
-PYTHON_SUFFIXES = ('.py',)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -111,9 +109,8 @@ def read_outcomes(
     clones: Path, package: StudyPackage, paths: Sequence[str]
 ) -> dict[str, FileOutcome]:
     span = CommitRange(base=package.measured, tip=package.counted_until)
-    options = ReadOptions(follow_renames=True, span=span)
-    reader = create_history_reader(clones.joinpath(package.name), PYTHON_SUFFIXES, options)
-    return count_outcomes(reader.read_history(WHOLE_HISTORY).commits, paths)
+    commits = read_commits(clones.joinpath(package.name), span)
+    return count_outcomes(commits, paths)
 
 
 def build_facts(file: MeasuredFile, outcome: FileOutcome, kept: Collection[str]) -> FileFacts:

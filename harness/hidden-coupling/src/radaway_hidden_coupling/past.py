@@ -8,8 +8,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from radaway_history.domain import WHOLE_HISTORY, ReadOptions
-from radaway_history.store import create_history_reader
+from radaway_study.store import read_commits
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
@@ -18,7 +17,6 @@ if TYPE_CHECKING:
     from radaway_history.domain import Commit, CommitRange, Rename
 
 PAIR_SIZE = 2
-SUFFIXES = ('.py',)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -109,6 +107,4 @@ def tally_past(
 
 
 def read_past(clone: Path, span: CommitRange, paths: Iterable[str]) -> Past:
-    options = ReadOptions(follow_renames=True, span=span)
-    reader = create_history_reader(clone, SUFFIXES, options)
-    return tally_past(reader.read_history(WHOLE_HISTORY).commits, paths)
+    return tally_past(read_commits(clone, span), paths)
