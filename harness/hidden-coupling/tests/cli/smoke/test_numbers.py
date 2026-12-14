@@ -90,9 +90,8 @@ class DemoClones:
 def commit_edit(repository: ScratchRepository, edit: Edit) -> None:
     marker = repository.read_head()
     texts = {path: repository.root.joinpath(path).read_text() for path in edit.paths}
-    repository.commit_files(
-        {path: f'{text}# {marker}\n' for path, text in texts.items()}, edit.subject
-    )
+    repository.write_files({path: f'{text}# {marker}\n' for path, text in texts.items()})
+    repository.commit_all(edit.subject)
 
 
 def build_clones(tmp_path: Path, scenario: Scenario) -> DemoClones:

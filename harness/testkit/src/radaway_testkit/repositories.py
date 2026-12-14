@@ -33,10 +33,9 @@ class ScratchRepository:
         self.runner.run('git', 'add', '-A')
         self.runner.run('git', *IDENTITY, 'commit', '-qm', subject)
 
-    def commit_files(self, files: Mapping[str, str], subject: str = 'base') -> None:
+    def commit_files(self, files: Mapping[str, str]) -> None:
         self.write_files(files)
-        self.runner.run('git', 'add', '-A')
-        self.runner.run('git', *IDENTITY, 'commit', '-qm', subject)
+        self.commit_all()
 
     def create(self, files: Mapping[str, str]) -> ScratchRepository:
         self.runner.run('git', 'init', '-q', '-b', 'main')
