@@ -71,6 +71,7 @@ class Lineage:
         }
         for rename in renames:
             self.names.pop(rename.new, None)
+            self.names.pop(rename.old, None)
 
         self.names.update(origins)
 

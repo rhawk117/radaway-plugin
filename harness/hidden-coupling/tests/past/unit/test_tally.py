@@ -4,6 +4,7 @@ import itertools
 from collections import Counter
 from typing import TYPE_CHECKING
 
+import pytest
 from radaway_hidden_coupling.past import PartnerOptions, tally_past
 from radaway_history.domain import Commit, Rename
 
@@ -151,3 +152,14 @@ class TestRenames:
         commits = (make_commit(PAIR, SWAP), make_commit(['a.py']))
 
         assert tally_measured(commits, PAIR).commits == {'a.py': 1, 'b.py': TWICE}
+
+    @pytest.mark.regression
+    def test_a_path_renamed_away_has_no_history_before_the_rename(self) -> None:
+        away = Rename(old='a.py', new='z.py', lines=TWICE)
+        commits = (
+            make_commit(['a.py']),
+            make_commit(['a.py', 'z.py'], (away,)),
+            make_commit(['a.py']),
+        )
+
+        assert tally_measured(commits, ['a.py']).commits == {'a.py': 1}

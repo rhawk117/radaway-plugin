@@ -44,7 +44,9 @@ def renamed_history(tmp_path: Path) -> Measured:
 
     repository.runner.run('git', 'mv', 'old.py', 'new.py')
     repository.commit_files({'new.py': f'{BODY}x = 9\n', 'b.py': 'b = 9\n'})
-    return Measured(repository=repository, first=first, measured=repository.read_head())
+    measured = repository.read_head()
+    commit_pair_edit(repository, EDITS + 1)
+    return Measured(repository=repository, first=first, measured=measured)
 
 
 @pytest.fixture
