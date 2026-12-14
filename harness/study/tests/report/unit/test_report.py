@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
     from radaway_study.results import StudyResults
 
-DECIDING = 4
+DECIDING = 5
 ALPHA = Measure(label='alpha', column='alpha')
 BETA = Measure(label='beta', column='beta')
 SIZE = Measure(label='size', column='size')

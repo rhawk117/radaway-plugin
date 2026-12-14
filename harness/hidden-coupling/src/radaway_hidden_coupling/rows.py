@@ -10,7 +10,7 @@ from radaway_hidden_coupling.formulas import create_import_map, measure_coupling
 from radaway_hidden_coupling.past import read_past
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
     from pathlib import Path
 
     from radaway_study.files import FileFacts, PackageFacts
@@ -35,22 +35,19 @@ class CouplingRows:
     imports: ImportMap
 
 
+def map_paths(files: Iterable[FileFacts]) -> dict[str, str]:
+    return {file.module: file.path for file in files}
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PastReading:
     facts: PackageFacts
     past: Past
-
-    @property
-    def paths(self) -> dict[str, str]:
-        return {file.module: file.path for file in self.facts.files}
-
-    @property
-    def imports(self) -> ImportMap:
-        return create_import_map(read_links(self.facts.corpus), self.paths)
+    imports: ImportMap
 
     @property
     def runtime_imports(self) -> ImportMap:
-        return create_import_map(read_runtime_links(self.facts.corpus), self.paths)
+        return create_import_map(read_runtime_links(self.facts.corpus), map_paths(self.facts.files))
 
     def build_rows(self) -> Sequence[CouplingRow]:
         coupling = measure_coupling(self.past, self.imports)
@@ -65,5 +62,6 @@ def build_coupling_rows(clones: Path, package: CouplingPackage) -> CouplingRows:
     facts = read_package_facts(clones, package.package)
     paths = (file.path for file in facts.files)
     past = read_past(clones.joinpath(package.package.name), package.span, paths)
-    reading = PastReading(facts=facts, past=past)
-    return CouplingRows(facts=facts, rows=reading.build_rows(), past=past, imports=reading.imports)
+    imports = create_import_map(read_links(facts.corpus), map_paths(facts.files))
+    reading = PastReading(facts=facts, past=past, imports=imports)
+    return CouplingRows(facts=facts, rows=reading.build_rows(), past=past, imports=imports)
