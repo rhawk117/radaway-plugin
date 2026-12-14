@@ -1,20 +1,20 @@
 # radaway: planned features brief for Claude Code
 
-As of 2026-12-13 · Ryan (rhawk117)
+As of 2026-12-14 · Ryan (rhawk117)
 
 ## Purpose and current state
 
-This brief tells Claude Code what is planned for radaway and how Ryan expects the work done. The first spike, placement drift, ran on 2026-12-13 and failed its gate. Nothing else under "Planned" is built, and all of it is on hold until Ryan says which spike comes next.
+This brief tells Claude Code what is planned for radaway and how Ryan expects the work done. The first spike, placement drift, ran on 2026-12-13 and failed its gate. The second, hidden coupling, ran on 2026-12-14 and failed too. Nothing else under "Planned" is built, and all of it is on hold until Ryan says which spike comes next.
 
 radaway is a Claude Code plugin, a Python uv workspace, that measures structural debt and reports it as a radiation dose in gray (Gy). It is ported from radaway 1.3.0, a Copilot CLI plugin.
 
 | Area | State |
 | --- | --- |
-| Packages | `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck`, plus `harness/testkit` and `harness/placement` (the placement drift experiment, not shipped) |
+| Packages | `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck`, plus four that are not shipped: `harness/testkit`, `harness/placement` (the placement drift experiment), `harness/hidden-coupling` (the hidden coupling experiment) and `harness/study` (what the two experiments share) |
 | Rule pack | 65 ast-grep rules, 5 of them for test files only (`tests.yml`); every rule carries one principle |
 | Detectors | 28 dynamically evaluated detectors in `radengine` (data clumps, tramp parameters, import cycles, `enum-spelled-values`, `defensive-none` and more) |
 | Tests | 490, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.2% line coverage |
-| Self-check | every rule and detector runs over the packages, the hooks, `harness/testkit/src`, `harness/placement/src`, the CI scripts and all tests, with no hits |
+| Self-check | every rule and detector runs over the packages, the hooks, the source of every package under `harness/`, the CI scripts and all tests, with no hits |
 | Doses | package alone: httpx 13.07 Gy, SuperAGI 18.81 Gy, radaway 0.0 Gy; with tests: 7.01, 14.13 and 0.0 Gy |
 | Git | committed in batches on `feat/repository-setup` |
 
@@ -184,7 +184,8 @@ Do not decide these. Ask, with the evidence, and wait.
 
 | Decision | Context |
 | --- | --- |
-| Which spike comes next | placement drift was chosen first and ran on 2026-12-13; it fails its gate (`docs/design.md`); hidden coupling and connascence by distance are left from step 1 |
+| Which spike comes next | placement drift ran on 2026-12-13 and hidden coupling on 2026-12-14; both fail (`docs/design.md`); connascence by distance is left from step 1 |
+| Whether to test unreachable partners again | the hidden coupling verdict counts partners with no direct import; counting partners with "no import path either way", the wording of the table above, ends as "cannot be told": 0 of 7 packages support it, but its 95% range reaches the bar; a second test needs fresh packages |
 | Name of the shared code map | propose candidates as a table |
 | stdlib `ast` or ast-grep-py for the test-burden spike | `ast` is Python-only; ast-grep-py is language-neutral but unproven on every node kind |
 | Measuring test-suite correctness | Ryan has a specific idea he has not described yet; wait for it before designing anything in this area |

@@ -221,6 +221,8 @@ The pack obeys itself: a test runs every rule and detector over all of radaway's
 | `packages/<name>/` | each shipped package, with its own `pyproject.toml`, `src/` and `tests/`: `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck` |
 | `harness/testkit/` | development only: the test support every package imports, and the planted fixtures in `fixtures/pack/` |
 | `harness/placement/` | development only: the experiment that tested whether placement drift predicts later fixes, with its result in `results.md` |
+| `harness/hidden-coupling/` | development only: the experiment that tested whether files that change together without importing each other predict later fixes, with its result in `results.md` |
+| `harness/study/` | development only: what the two experiments share, from reading a clone to the report tables |
 | `schemas/settings.schema.json` | the published schema for `config.json`; a test fails when it drifts from the code |
 | `tests/plugin/` | tests of the plugin as a whole: components, launchers, manifest, the self-check, the roster hook |
 | `evals/` | `claude plugin eval` cases |

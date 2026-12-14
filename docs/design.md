@@ -222,6 +222,41 @@ The owner asked for parity with our own rules and for every finding of the task 
 - **A ternary may be returned or yielded.** `python.md` shows `name = a if cond else b`, and our code also has `return a if cond else b` on one line. The owner ruled that this is the same standalone form, so it stays. A ternary inside a call or an f-string is not, and those were rewritten.
 - **The pack cannot see most of this.** The scan was clean before the pass. What it found was in the two rule files only: missing blank lines between `if` blocks, a ternary inside a call, arrangement and branching in test bodies, a mutable value type, a test file over 300 lines.
 
+### 2026-12-14 (hidden coupling spike): files that change together without importing each other do not predict fixes
+
+The owner picked hidden coupling as the second spike. `harness/hidden-coupling` measures it, `harness/hidden-coupling/results.md` holds every number, and nothing the plugin ships uses either. A partner of a file is another module that changed in the same commit at least three times; it is hidden when neither file imports the other.
+
+- **Verdict: hidden partners fails.** No package of seven supports it, and its average score is 0.001. The owner approved the rule before any correlation was computed: a package supports a formula when its rank correlation with later fixes, with code lines and past commits removed, is at least 0.10, beats the pack's by at least 0.05, and also beats the pack's on later churn; five of seven packages must support it. No detector, weight or dosimeter change follows.
+- **SPEC.md's own wording cannot be told.** SPEC.md calls a pair hidden when no import path joins the two files either way. The owner chose the direct import for the headline and the import path as a formula beside it, unreachable partners. No package supports that one either, but its range still reaches the bar, so the rule does not call it a failure. It is not a pass.
+
+| Formula | What it measures | Verdict | Packages in support | Combined score (95% range) | Combined lead over the pack (95% range) |
+| --- | --- | --- | --- | --- | --- |
+| hidden partners | number of partners with no direct import either way | fails | 0 of 7 | 0.001 (-0.057 to 0.060) | -0.062 (-0.143 to 0.019) |
+| hidden strength | commits shared with hidden partners, divided by the file's past commits | fails | 0 of 7 | -0.019 (-0.075 to 0.037) | -0.082 (-0.162 to -0.003) |
+| hidden share | hidden partners divided by all partners | fails | 0 of 7 | -0.070 (-0.124 to -0.015) | -0.133 (-0.211 to -0.055) |
+| unreachable partners | number of partners with no chain of imports either way | cannot be told | 0 of 7 | 0.071 (0.012 to 0.131) | 0.008 (-0.073 to 0.089) |
+
+Rank correlation with later fixes, plain and then with code lines and past commits removed:
+
+| Measure | celery (151 files) | pylint (170) | scrapy (161) | sphinx (190) | mitmproxy (223) | matplotlib (145) | SQLAlchemy (232) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| hidden partners | 0.417, 0.071 | 0.286, -0.059 | 0.270, 0.019 | 0.312, 0.041 | 0.148, -0.115 | 0.607, 0.048 | 0.350, 0.004 |
+| hidden strength | 0.314, 0.059 | 0.242, -0.065 | 0.123, 0.004 | 0.238, 0.007 | 0.018, -0.179 | 0.124, 0.064 | 0.235, -0.021 |
+| hidden share | 0.184, -0.052 | 0.215, -0.063 | 0.048, -0.058 | 0.224, 0.037 | 0.073, -0.101 | -0.008, -0.145 | 0.098, -0.108 |
+| unreachable partners | 0.365, 0.138 | 0.226, -0.018 | 0.091, 0.037 | 0.181, 0.088 | 0.176, 0.025 | 0.082, 0.217 | 0.028, 0.010 |
+| visible partners | 0.420, 0.062 | 0.248, -0.093 | 0.353, 0.084 | 0.312, 0.061 | 0.176, -0.091 | 0.687, 0.208 | 0.450, 0.102 |
+| pack weight | 0.548, 0.109 | 0.506, -0.004 | 0.401, -0.051 | 0.290, 0.058 | 0.342, 0.123 | 0.712, 0.197 | 0.420, 0.012 |
+| code lines | 0.583 | 0.591 | 0.491 | 0.278 | 0.332 | 0.695 | 0.461 |
+| past commits | 0.442 | 0.385 | 0.447 | 0.328 | 0.314 | 0.693 | 0.411 |
+
+- **The plain numbers look like a signal and are not one.** Hidden partners correlates with later fixes in all seven packages, between 0.148 and 0.607. Long files that change often have more partners of every kind and get more fixes; with length and past commits removed, nothing is left.
+- **The rule is stricter than SPEC.md's wording, and the answer is the same under both.** SPEC.md asks for a plain rank correlation that beats the pack's on fixes and churn. Hidden partners beats the pack's on fixes in sphinx alone, and on churn nowhere.
+- **The packages are new.** celery, pylint, scrapy, sphinx, mitmproxy, matplotlib and SQLAlchemy decide; the placement spike's four, Django and Twisted were measured beside them and do not decide. Of the three SPEC.md names, SuperAGI is among those beside, and httpx and radaway are left out for the reasons in the placement entry above. Only conda's and SuperAGI's hidden partners reach 0.10 there. Of the 324 fix subjects read by hand in the seven, 25 were not fixes and 10 were too vague to judge.
+- **Three extra runs do not change a verdict:** every non-test module instead of those with three past commits, `TYPE_CHECKING` imports left out, and files deleted before the end left out.
+- **A separate count agrees.** A script that shares no code with the study, except the pack weight it takes from it, repeated the counts, scores, ranges and verdicts. With the same rename detection every number in the seven packages matches. git and libgit2 disagree on some renames near the 50% similarity line; with git's answer the averages move by at most 0.003 and no verdict changes.
+- **Many of the strongest pairs are parallel implementations**, judging by their names: matplotlib's PDF, PS and SVG backends, sphinx's writers, SQLAlchemy's MySQL and PostgreSQL dialects. Others run through an `__init__.py` that re-exports. They do change together; that does not make them the files that need fixes. Of the 35 pairs listed, a chain of imports joins 24.
+- **The two spikes share one package.** `harness/study` holds what both need: reading a clone, import links, later fixes, scores, verdicts and report tables. The placement report still comes out byte for byte the same.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
