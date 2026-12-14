@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 from radaway_placement.formulas import ModulePlacement
-from radaway_placement.outcomes import FileOutcome
 from radaway_placement.results import (
     CODE_LINES,
     FORMULAS,
@@ -14,6 +13,7 @@ from radaway_placement.results import (
     compute_study,
 )
 from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
+from radaway_study.outcomes import FileOutcome
 from radaway_study.packages import StudyPackage
 
 if TYPE_CHECKING:

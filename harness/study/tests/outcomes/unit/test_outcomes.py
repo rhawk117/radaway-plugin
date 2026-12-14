@@ -5,12 +5,12 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from radaway_history.domain import Commit, Rename
-from radaway_placement.outcomes import check_fix_subject, count_outcomes
+from radaway_study.outcomes import check_fix_subject, count_outcomes
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from radaway_placement.outcomes import FileOutcome
+    from radaway_study.outcomes import FileOutcome
 
 OLD = 'pkg/old.py'
 NEW = 'pkg/new.py'

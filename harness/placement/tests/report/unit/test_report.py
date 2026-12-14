@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING
 import mdformat
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.listing import ListedModule, Listing
-from radaway_placement.outcomes import FileOutcome
 from radaway_placement.report import render_report
 from radaway_placement.results import FORMULAS, compute_study
 from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
 from radaway_placement.study import STUDY
+from radaway_study.outcomes import FileOutcome
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

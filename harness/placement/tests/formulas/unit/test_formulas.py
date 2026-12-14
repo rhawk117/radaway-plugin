@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from radaway_placement.formulas import measure_placements
-from radaway_placement.links import Link
+from radaway_study.links import Link
 from radaway_testkit.corpora import build_corpus
 
 if TYPE_CHECKING:

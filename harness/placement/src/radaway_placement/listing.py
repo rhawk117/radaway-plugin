@@ -6,11 +6,11 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from radaway_radengine.corpus import load_corpus
+from radaway_study.links import read_links
 from radaway_study.store import unpack_package
 
 from radaway_placement.folders import find_deepest_common_folder
 from radaway_placement.formulas import create_layout
-from radaway_placement.links import read_links
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

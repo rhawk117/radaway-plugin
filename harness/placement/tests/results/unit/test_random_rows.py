@@ -7,11 +7,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.listing import Listing
-from radaway_placement.outcomes import FileOutcome
 from radaway_placement.report import render_report
 from radaway_placement.results import MEASURES, compute_study
 from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
 from radaway_placement.study import STUDY
+from radaway_study.outcomes import FileOutcome
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

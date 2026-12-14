@@ -3,7 +3,7 @@
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from radaway_placement.links import Link, read_links, read_runtime_links
+from radaway_study.links import Link, read_links, read_runtime_links
 from radaway_testkit.corpora import build_corpus
 
 if TYPE_CHECKING:

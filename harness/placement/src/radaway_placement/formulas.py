@@ -15,8 +15,7 @@ if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping, Sequence
 
     from radaway_radengine.corpus.domain import SourceFile
-
-    from radaway_placement.links import Link
+    from radaway_study.links import Link
 
 IMPORTER = attrgetter('importer')
 IMPORTED = attrgetter('imported')
