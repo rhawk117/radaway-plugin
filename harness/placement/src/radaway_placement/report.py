@@ -3,17 +3,17 @@
 import itertools
 from typing import TYPE_CHECKING
 
-from radaway_placement.results import FORMULAS, PACK_WEIGHT, PLAIN_DRIFT
+from radaway_placement.results import DESIGN, FORMULAS, PACK_WEIGHT
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
     from radaway_study.decision import FormulaEvidence, PackageEvidence
     from radaway_study.packages import StudyPackage
+    from radaway_study.results import PackageRun, RunResult, Sample, StudyResults
     from radaway_study.scores import Combined, Score
 
     from radaway_placement.listing import ListedModule, Listing
-    from radaway_placement.results import PackageRun, RunResult, Sample, StudyResults
     from radaway_placement.rows import PackageRows
 
 NO_SCORE = 'no score'
@@ -50,10 +50,10 @@ def render_table(header: Sequence[str], body: Iterable[Sequence[str]]) -> str:
 
 
 def render_headline(formulas: Mapping[str, FormulaEvidence]) -> str:
-    evidence = formulas[PLAIN_DRIFT.label]
+    evidence = formulas[DESIGN.headline.label]
     return (
-        '# Placement drift study\n\n'
-        f'Headline: plain drift {evidence.verdict}, supported by '
+        f'# {DESIGN.title}\n\n'
+        f'Headline: {DESIGN.headline.label} {evidence.verdict}, supported by '
         f'{evidence.supporting_packages} of {len(evidence.packages)} packages.'
     )
 
@@ -209,7 +209,7 @@ def render_extra(result: RunResult) -> str:
         f'{formula.label} {result.formulas[formula.label].verdict}' for formula in FORMULAS
     )
     table = render_table(header, render_extra_rows(result.packages))
-    return f'### {result.run.label}\n\n{table}\n\nThe rule would say: {verdicts}.'
+    return f'### {result.label}\n\n{table}\n\nThe rule would say: {verdicts}.'
 
 
 def render_extras(extras: Sequence[RunResult]) -> str:

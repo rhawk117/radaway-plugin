@@ -7,7 +7,7 @@ import mdformat
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.listing import ListedModule, Listing
 from radaway_placement.report import render_report
-from radaway_placement.results import FORMULAS, compute_study
+from radaway_placement.results import FORMULAS, compute_placement
 from radaway_placement.rows import FileRow, PackageRows
 from radaway_placement.study import STUDY
 from radaway_study.files import FileFacts
@@ -41,7 +41,7 @@ LISTING = Listing(
 
 
 def render_packages(packages: Sequence[PackageRows]) -> str:
-    return render_report(packages, compute_study(packages), LISTING)
+    return render_report(packages, compute_placement(packages), LISTING)
 
 
 def render_study(rows_by_package: Sequence[Sequence[FileRow]]) -> str:

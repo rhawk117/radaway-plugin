@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.listing import Listing
 from radaway_placement.report import render_report
-from radaway_placement.results import MEASURES, compute_study
+from radaway_placement.results import DESIGN, compute_placement
 from radaway_placement.rows import FileRow, PackageRows
 from radaway_placement.study import STUDY
 from radaway_study.files import FileFacts
@@ -17,7 +17,7 @@ from radaway_study.outcomes import FileOutcome
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from radaway_placement.results import MeasureScores
+    from radaway_study.results import MeasureScores
     from radaway_study.scores import Score
 
 PACKAGE = STUDY.packages[0]
@@ -51,7 +51,7 @@ row_lists = st.lists(rows, max_size=9)
 
 def render_one_package(files: Sequence[FileRow]) -> str:
     package = PackageRows(package=PACKAGE, rows=files, unreadable=UNREADABLE)
-    return render_report((package,), compute_study((package,)), EMPTY_LISTING)
+    return render_report((package,), compute_placement((package,)), EMPTY_LISTING)
 
 
 def list_scores(scores: MeasureScores) -> Sequence[Score]:
@@ -85,13 +85,13 @@ class TestReportProperties:
 
 class TestScoreBounds:
     def find_unbounded(self, rows: Sequence[FileRow]) -> set[str]:
-        study = compute_study((PackageRows(package=PACKAGE, rows=rows),))
+        study = compute_placement((PackageRows(package=PACKAGE, rows=rows),))
         out = set()
         for result in (study.main, *study.extras):
             [package] = result.packages
             out |= {
-                f'{result.run.label}: {measure.label}'
-                for measure in MEASURES
+                f'{result.label}: {measure.label}'
+                for measure in DESIGN.measures
                 if not check_bounded(package.scores[measure.label])
             }
         return out

@@ -10,7 +10,7 @@ from radaway_study.files import read_package_facts
 
 from radaway_placement.listing import build_listing
 from radaway_placement.report import render_report
-from radaway_placement.results import compute_study
+from radaway_placement.results import compute_placement
 from radaway_placement.rows import build_package_rows
 from radaway_placement.study import STUDY
 
@@ -39,7 +39,7 @@ class StudyCommand:
         facts = (read_package_facts(base, package) for package in self.study.packages)
         rows = tuple(map(build_package_rows, facts))
         listing = build_listing(base, self.study.listed)
-        results = compute_study(rows)
+        results = compute_placement(rows)
         print(render_report(rows, results, listing), end='')
         return EXIT_OK
 
