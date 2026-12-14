@@ -34,12 +34,17 @@ PYTHON_SUFFIXES = ('.py',)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class FileRow:
+class MeasuredFile:
     path: str
     code_lines: int
     pack_weight: int
     placement: ModulePlacement
     unguarded: ModulePlacement
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FileRow:
+    file: MeasuredFile
     outcome: FileOutcome
     deleted: bool
 
@@ -53,15 +58,6 @@ class PackageRows:
     @property
     def deleted_files(self) -> int:
         return sum(row.deleted for row in self.rows)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class MeasuredFile:
-    path: str
-    code_lines: int
-    pack_weight: int
-    placement: ModulePlacement
-    unguarded: ModulePlacement
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -133,15 +129,7 @@ def read_outcomes(
 
 
 def build_row(file: MeasuredFile, outcome: FileOutcome, kept: Collection[str]) -> FileRow:
-    return FileRow(
-        path=file.path,
-        code_lines=file.code_lines,
-        pack_weight=file.pack_weight,
-        placement=file.placement,
-        unguarded=file.unguarded,
-        outcome=outcome,
-        deleted=outcome.last_name not in kept,
-    )
+    return FileRow(file=file, outcome=outcome, deleted=outcome.last_name not in kept)
 
 
 def build_package_rows(clones: Path, package: StudyPackage) -> PackageRows:

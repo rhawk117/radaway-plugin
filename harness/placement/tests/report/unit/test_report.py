@@ -12,7 +12,7 @@ from radaway_placement.listing import ListedModule, Listing
 from radaway_placement.outcomes import FileOutcome
 from radaway_placement.report import render_report
 from radaway_placement.results import FORMULAS, compute_study
-from radaway_placement.rows import FileRow, PackageRows
+from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
 from radaway_placement.study import STUDY
 
 if TYPE_CHECKING:
@@ -80,15 +80,14 @@ def make_row(index: int) -> FileRow:
     outcome = FileOutcome(
         fixes=pick_value(FIXES, index), churn=pick_value(CHURNS, index), last_name='x.py'
     )
-    return FileRow(
+    file = MeasuredFile(
         path=f'src/m_{index}.py',
         code_lines=pick_value(LINES, index),
         pack_weight=pick_value(WEIGHTS, index),
         placement=placement,
         unguarded=placement,
-        outcome=outcome,
-        deleted=pick_value(DELETIONS, index),
     )
+    return FileRow(file=file, outcome=outcome, deleted=pick_value(DELETIONS, index))
 
 
 def build_files() -> Sequence[FileRow]:
@@ -159,13 +158,17 @@ class TestReportProperties:
         move_gain=st.none() | st.floats(min_value=0, max_value=3),
         outside_share=st.none() | st.floats(min_value=0, max_value=1),
     )
-    rows = st.builds(
-        FileRow,
+    files = st.builds(
+        MeasuredFile,
         path=st.from_regex(r'src/[a-z_*]{1,5}\.py', fullmatch=True),
         code_lines=st.integers(min_value=0, max_value=40),
         pack_weight=st.integers(min_value=0, max_value=9),
         placement=placements,
         unguarded=placements,
+    )
+    rows = st.builds(
+        FileRow,
+        file=files,
         outcome=st.builds(
             FileOutcome,
             fixes=st.integers(min_value=0, max_value=4),

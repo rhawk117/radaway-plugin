@@ -72,9 +72,9 @@ def observe_row(row: FileRow, placement: ModulePlacement) -> Observation:
         drift=scored.drift or 0,
         move_gain=scored.move_gain or 0.0,
         outside_share=scored.outside_share or 0.0,
-        code_lines=row.code_lines,
+        code_lines=row.file.code_lines,
         importers=placement.importers,
-        pack_weight=row.pack_weight,
+        pack_weight=row.file.pack_weight,
         fixes=row.outcome.fixes,
         churn=row.outcome.churn,
     )
@@ -88,7 +88,7 @@ class Run:
     deleted: bool = True
 
     def place(self, row: FileRow) -> ModulePlacement:
-        return row.unguarded if self.unguarded else row.placement
+        return row.file.unguarded if self.unguarded else row.file.placement
 
     def keeps(self, row: FileRow) -> bool:
         linked = self.unlinked or self.place(row).importers > 0

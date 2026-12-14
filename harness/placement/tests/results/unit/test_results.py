@@ -16,7 +16,7 @@ from radaway_placement.results import (
     PLAIN_DRIFT,
     compute_study,
 )
-from radaway_placement.rows import FileRow, PackageRows
+from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
 from radaway_placement.study import StudyPackage
 
 if TYPE_CHECKING:
@@ -53,28 +53,26 @@ def make_linked_row(index: int) -> FileRow:
     placement = place_module(index)
     unguarded = UNPLACED if index == UNGUARDED_AWAY else placement
     outcome = FileOutcome(fixes=index, churn=CHURN_STEP * index, last_name='x.py')
-    return FileRow(
+    file = MeasuredFile(
         path=f'src/demo/m{index}.py',
         code_lines=10,
         pack_weight=PACK_WEIGHTS[index - 1],
         placement=placement,
         unguarded=unguarded,
-        outcome=outcome,
-        deleted=index == DELETED,
     )
+    return FileRow(file=file, outcome=outcome, deleted=index == DELETED)
 
 
 def make_unlinked_row(index: int) -> FileRow:
     outcome = FileOutcome(fixes=0, churn=CHURN_STEP * index, last_name='x.py')
-    return FileRow(
+    file = MeasuredFile(
         path=f'src/demo/m{index}.py',
         code_lines=10,
         pack_weight=0,
         placement=UNPLACED,
         unguarded=UNPLACED,
-        outcome=outcome,
-        deleted=False,
     )
+    return FileRow(file=file, outcome=outcome, deleted=False)
 
 
 def make_row(index: int) -> FileRow:
@@ -216,13 +214,17 @@ class TestScoreBounds:
         churn=st.integers(min_value=0, max_value=50),
         last_name=st.just('x.py'),
     )
-    rows = st.builds(
-        FileRow,
+    files = st.builds(
+        MeasuredFile,
         path=st.from_regex(r'src/demo/[a-z]{1,5}\.py', fullmatch=True),
         code_lines=st.integers(min_value=0, max_value=40),
         pack_weight=st.integers(min_value=0, max_value=9),
         placement=placements,
         unguarded=placements,
+    )
+    rows = st.builds(
+        FileRow,
+        file=files,
         outcome=outcomes,
         deleted=st.booleans(),
     )

@@ -81,12 +81,12 @@ def demo_rows(demo_study: DemoStudy) -> PackageRows:
 
 @pytest.fixture
 def helper_row(demo_rows: PackageRows) -> FileRow:
-    return next(row for row in demo_rows.rows if row.path == HELPER)
+    return next(row for row in demo_rows.rows if row.file.path == HELPER)
 
 
 class TestRows:
     def test_every_non_test_file_has_a_row(self, demo_rows: PackageRows) -> None:
-        paths = {row.path for row in demo_rows.rows}
+        paths = {row.file.path for row in demo_rows.rows}
 
         assert paths == {
             'src/demo/__init__.py',
@@ -99,7 +99,7 @@ class TestRows:
         }
 
     def test_the_rows_are_ordered_by_path(self, demo_rows: PackageRows) -> None:
-        paths = [row.path for row in demo_rows.rows]
+        paths = [row.file.path for row in demo_rows.rows]
         misordered = {
             (first, second) for first, second in itertools.pairwise(paths) if first > second
         }
@@ -107,18 +107,18 @@ class TestRows:
         assert not misordered
 
     def test_a_file_without_a_finding_weighs_zero(self, demo_rows: PackageRows) -> None:
-        weights = {row.path: row.pack_weight for row in demo_rows.rows}
+        weights = {row.file.path: row.file.pack_weight for row in demo_rows.rows}
 
         assert weights[CALLER] > 0
         assert weights[GONE] == 0
 
     def test_code_lines_count_only_code(self, demo_rows: PackageRows) -> None:
-        lines = {row.path: row.code_lines for row in demo_rows.rows}
+        lines = {row.file.path: row.file.code_lines for row in demo_rows.rows}
 
         assert lines[HELPER] == 2
 
     def test_the_importer_count_comes_from_the_links(self, demo_rows: PackageRows) -> None:
-        importers = {row.path: row.placement.importers for row in demo_rows.rows}
+        importers = {row.file.path: row.file.placement.importers for row in demo_rows.rows}
 
         assert importers[HELPER] == 2
         assert importers[CALLER] == 0
@@ -126,31 +126,31 @@ class TestRows:
     def test_the_drift_is_the_distance_to_the_folder_all_importers_share(
         self, helper_row: FileRow
     ) -> None:
-        assert helper_row.placement.drift == 1
+        assert helper_row.file.placement.drift == 1
 
     def test_the_move_gain_compares_the_folder_with_the_best_folder(
         self, helper_row: FileRow
     ) -> None:
-        assert helper_row.placement.move_gain == pytest.approx(1.0)
+        assert helper_row.file.placement.move_gain == pytest.approx(1.0)
 
     def test_the_outside_share_counts_the_links_to_other_folders(self, helper_row: FileRow) -> None:
-        assert helper_row.placement.outside_share == pytest.approx(1.0)
+        assert helper_row.file.placement.outside_share == pytest.approx(1.0)
 
     def test_the_unguarded_placement_leaves_out_a_type_checking_import(
         self, helper_row: FileRow
     ) -> None:
-        assert helper_row.unguarded == UNGUARDED_HELPER
+        assert helper_row.file.unguarded == UNGUARDED_HELPER
 
     def test_an_unreadable_file_is_named_instead_of_given_a_row(
         self, demo_rows: PackageRows
     ) -> None:
         assert set(demo_rows.unreadable) == {BROKEN}
-        assert BROKEN not in {row.path for row in demo_rows.rows}
+        assert BROKEN not in {row.file.path for row in demo_rows.rows}
 
 
 class TestOutcomes:
     def test_a_later_fix_counts_against_the_file_it_touched(self, demo_rows: PackageRows) -> None:
-        fixes = {row.path: row.outcome.fixes for row in demo_rows.rows}
+        fixes = {row.file.path: row.outcome.fixes for row in demo_rows.rows}
 
         assert fixes[HELPER] == 1
         assert fixes[GONE] == 0
@@ -161,13 +161,13 @@ class TestOutcomes:
         assert helper_row.outcome.churn == HELPER_CHURN
 
     def test_a_moved_file_is_followed_to_its_last_name(self, demo_rows: PackageRows) -> None:
-        moved = next(row for row in demo_rows.rows if row.path == CALLER)
+        moved = next(row for row in demo_rows.rows if row.file.path == CALLER)
 
         assert moved.outcome.last_name == MOVED_CALLER
         assert not moved.deleted
 
     def test_a_file_missing_at_the_end_is_deleted(self, demo_rows: PackageRows) -> None:
-        deleted = {row.path for row in demo_rows.rows if row.deleted}
+        deleted = {row.file.path for row in demo_rows.rows if row.deleted}
 
         assert deleted == {GONE}
 
