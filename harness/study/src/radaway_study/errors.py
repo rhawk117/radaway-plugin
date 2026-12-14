@@ -1,4 +1,4 @@
-"""Why a study cannot run: an unreadable clone, one without the commit, or a repeated measure label."""
+"""Why a study cannot run: an unreadable clone, a missing commit or a repeated measure label."""
 
 from typing import TYPE_CHECKING
 
