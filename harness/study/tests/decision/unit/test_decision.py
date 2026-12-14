@@ -4,19 +4,22 @@ from typing import TYPE_CHECKING
 
 from hypothesis import example, given
 from hypothesis import strategies as st
-from radaway_placement.decision import FormulaEvidence, PackageEvidence
-from radaway_placement.scores import Combined
+from radaway_study.decision import DecisionOptions, FormulaEvidence, PackageEvidence
+from radaway_study.scores import Combined
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from radaway_placement.scores import Score
+    from radaway_study.scores import Score
 
 SCORE = st.none() | st.floats(min_value=-1, max_value=1)
 SUPPORTING_FILES = 40
 ENOUGH_FILES = 30
 PASSING = 3
 ALL = 4
+NEEDED = 5
+SEVEN = 7
+OPTIONS = DecisionOptions(min_packages=PASSING)
 NARROW = Combined(average=0.0, low=-0.01, high=0.01)
 
 
@@ -34,6 +37,7 @@ def build_package(
         formula_churn=formula_churn,
         pack_churn=pack_churn,
         fixed_files=fixed_files,
+        options=OPTIONS,
     )
 
 
@@ -56,7 +60,12 @@ def build_formula(
     combined: Combined | None = NARROW,
     combined_lead: Combined | None = NARROW,
 ) -> FormulaEvidence:
-    return FormulaEvidence(packages=packages, combined=combined, combined_lead=combined_lead)
+    return FormulaEvidence(
+        packages=packages,
+        combined=combined,
+        combined_lead=combined_lead,
+        options=OPTIONS,
+    )
 
 
 def build_range(*, high: float) -> Combined:
@@ -211,3 +220,31 @@ class TestFormulaRange:
     def test_no_combined_score_range_fails_when_the_lead_range_is_under(self) -> None:
         formula = build_formula(self.all_trailing, None, build_range(high=0.0499))
         assert formula.verdict == 'fails'
+
+
+class TestFiveFromSeven:
+    seven_options = DecisionOptions(min_packages=NEEDED)
+
+    def build_seven(self, supporting: int) -> FormulaEvidence:
+        packages = (SUPPORTING,) * supporting + (TRAILING,) * (SEVEN - supporting)
+        return FormulaEvidence(
+            packages=packages, combined=NARROW, combined_lead=NARROW, options=self.seven_options
+        )
+
+    def test_five_of_seven_pass(self) -> None:
+        assert self.build_seven(NEEDED).verdict == 'passes'
+
+    def test_four_of_seven_do_not_pass(self) -> None:
+        assert self.build_seven(NEEDED - 1).verdict == 'fails'
+
+    def test_the_options_of_a_package_set_its_margins(self) -> None:
+        strict = DecisionOptions(min_packages=NEEDED, min_score=0.9)
+        package = PackageEvidence(
+            formula_fixes=0.5,
+            pack_fixes=0.1,
+            formula_churn=0.4,
+            pack_churn=0.2,
+            fixed_files=SUPPORTING_FILES,
+            options=strict,
+        )
+        assert not package.supports_formula

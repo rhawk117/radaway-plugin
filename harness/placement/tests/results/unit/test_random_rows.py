@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from radaway_placement.results import MeasureScores
-    from radaway_placement.scores import Score
+    from radaway_study.scores import Score
 
 PACKAGE = STUDY.packages[0]
 UNREADABLE = ('x_y/bad*.py',)

@@ -2,14 +2,14 @@
 
 import math
 from dataclasses import dataclass
+from functools import reduce
 from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from radaway_placement.scores import (
+from radaway_study.scores import (
     MIN_FILES,
-    Controls,
     Estimate,
     build_jackknife,
     compute_adjusted_score,
@@ -23,8 +23,9 @@ from radaway_placement.scores import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from radaway_placement.scores import Score, Series
+    from radaway_study.scores import Controls, Score, Series
 
+ORACLE_TOLERANCE = 1e-9
 SIZE_RANGE = st.integers(min_value=6, max_value=12)
 VALUE = st.integers(min_value=-50, max_value=50)
 ESTIMATE = st.builds(
@@ -43,12 +44,11 @@ class Case:
 
     @property
     def reordered(self) -> Case:
-        lines = select_by_order(self.controls.code_lines, self.order)
-        importers = select_by_order(self.controls.importers, self.order)
+        controls = tuple(select_by_order(column, self.order) for column in self.controls)
         return Case(
             measure=select_by_order(self.measure, self.order),
             outcome=select_by_order(self.outcome, self.order),
-            controls=Controls(code_lines=lines, importers=importers),
+            controls=controls,
             order=self.order,
         )
 
@@ -57,7 +57,7 @@ class Case:
 def build_case(draw: st.DrawFn) -> Case:
     size = draw(SIZE_RANGE)
     column = st.lists(VALUE, min_size=size, max_size=size).map(tuple)
-    controls = Controls(code_lines=draw(column), importers=draw(column))
+    controls = (draw(column), draw(column))
     order = draw(st.permutations(range(size)))
     return Case(measure=draw(column), outcome=draw(column), controls=controls, order=tuple(order))
 
@@ -65,7 +65,7 @@ def build_case(draw: st.DrawFn) -> Case:
 FLAT_CASE = Case(
     measure=(3, 3, 3, 3, 3, 3),
     outcome=(1, 2, 3, 4, 5, 6),
-    controls=Controls(code_lines=(1, 2, 3, 4, 5, 6), importers=(6, 5, 4, 3, 2, 1)),
+    controls=((1, 2, 3, 4, 5, 6), (6, 5, 4, 3, 2, 1)),
     order=(0, 1, 2, 3, 4, 5),
 )
 
@@ -99,18 +99,28 @@ def remove_direction(target: Series, basis: Series) -> Series:
     return tuple(item - weight * anchor for item, anchor in zip(target, basis, strict=True))
 
 
-def compute_residuals(values: Series, first: Series, second: Series) -> Series:
+def extend_basis(basis: Sequence[Series], control: Series) -> Sequence[Series]:
+    centered = compute_centered(compute_ranks(control))
+    reduced = reduce(remove_direction, basis, centered)
+    if compute_dot(reduced, reduced) > ORACLE_TOLERANCE:
+        return (*basis, reduced)
+
+    return basis
+
+
+def build_basis(controls: Controls) -> Sequence[Series]:
+    return reduce(extend_basis, controls, ())
+
+
+def compute_residuals(values: Series, basis: Sequence[Series]) -> Series:
     centered = compute_centered(compute_ranks(values))
-    without_first = remove_direction(centered, first)
-    return remove_direction(without_first, second)
+    return reduce(remove_direction, basis, centered)
 
 
 def compute_oracle(measure: Series, outcome: Series, controls: Controls) -> float:
-    first = compute_centered(compute_ranks(controls.code_lines))
-    importer_ranks = compute_centered(compute_ranks(controls.importers))
-    second = remove_direction(importer_ranks, first)
-    left = compute_residuals(measure, first, second)
-    right = compute_residuals(outcome, first, second)
+    basis = build_basis(controls)
+    left = compute_residuals(measure, basis)
+    right = compute_residuals(outcome, basis)
     spread = compute_dot(left, left) * compute_dot(right, right)
     return compute_dot(left, right) / math.sqrt(spread)
 
@@ -131,13 +141,13 @@ class TestAdjustedScore:
     hidden_plain = 0.047619047619047616
     hidden_adjusted = 0.8199774770511006
     triple_lines = (30.0, 120.0, 60.0, 90.0, 270.0, 45.0, 180.0, 210.0)
-    controls = Controls(code_lines=lines, importers=importers)
-    flat_controls = Controls(code_lines=flat, importers=flat)
-    twin_controls = Controls(code_lines=lines, importers=triple_lines)
-    single_controls = Controls(code_lines=lines, importers=flat)
+    controls = (lines, importers)
+    flat_controls = (flat, flat)
+    twin_controls = (lines, triple_lines)
+    single_controls = (lines, flat)
     short_measure = measure[:4]
     short_outcome = outcome[:4]
-    short_controls = Controls(code_lines=lines[:4], importers=importers[:4])
+    short_controls = (lines[:4], importers[:4])
 
     def test_it_matches_the_residuals_of_ranks_regressed_on_the_controls(self) -> None:
         expected = compute_oracle(self.measure, self.outcome, self.controls)
@@ -185,6 +195,33 @@ class TestAdjustedScore:
         )
 
 
+class TestControlCount:
+    measure = (3.0, 1.0, 4.0, 1.5, 9.0, 2.6, 5.3, 8.9)
+    outcome = (2.0, 7.0, 1.0, 8.2, 2.8, 1.8, 4.5, 9.0)
+    lines = (10.0, 40.0, 20.0, 30.0, 90.0, 15.0, 60.0, 70.0)
+    importers = (1.0, 5.0, 2.0, 9.0, 3.0, 4.0, 8.0, 7.0)
+    third = (5.0, 2.0, 7.0, 1.0, 3.0, 8.0, 6.0, 4.0)
+    controls = (lines, importers)
+
+    def test_no_control_leaves_the_rank_correlation(self) -> None:
+        plain = compute_rank_correlation(self.measure, self.outcome)
+        assert compute_adjusted_score(self.measure, self.outcome, ()) == pytest.approx(plain)
+
+    def test_three_controls_match_the_residuals_of_ranks_regressed_on_each(self) -> None:
+        controls = (self.lines, self.importers, self.third)
+        expected = compute_oracle(self.measure, self.outcome, controls)
+        assert compute_adjusted_score(self.measure, self.outcome, controls) == pytest.approx(
+            expected
+        )
+
+    def test_a_third_control_changes_the_score(self) -> None:
+        two = compute_adjusted_score(self.measure, self.outcome, self.controls)
+        three = compute_adjusted_score(
+            self.measure, self.outcome, (self.lines, self.importers, self.third)
+        )
+        assert two != pytest.approx(three)
+
+
 class TestAdjustedScoreProperties:
     @given(case=build_case())
     def test_the_score_lies_within_the_unit_range(self, case: Case) -> None:
@@ -225,7 +262,7 @@ class TestEstimates:
     flat = (2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0)
     lines = (10.0, 40.0, 20.0, 30.0, 90.0, 15.0, 60.0, 70.0, 5.0, 8.0)
     importers = (1.0, 5.0, 2.0, 9.0, 3.0, 4.0, 8.0, 7.0, 6.0, 10.0)
-    controls = Controls(code_lines=lines, importers=importers)
+    controls = (lines, importers)
     held_out = (1.0, 2.0, 3.0, 4.0)
     held_out_error = math.sqrt(3.75)
 
@@ -260,7 +297,7 @@ class TestEstimates:
 
     def estimate_first(self, count: int) -> Estimate | None:
         kept = slice(count)
-        controls = Controls(code_lines=self.lines[kept], importers=self.importers[kept])
+        controls = (self.lines[kept], self.importers[kept])
         return estimate_score(self.measure[kept], self.outcome[kept], controls)
 
     def test_no_rows_give_no_estimate(self) -> None:

@@ -1,4 +1,4 @@
-"""Rank scores of a measure against an outcome, with size removed, and their range over packages."""
+"""Rank scores of a measure against an outcome, with controls removed, and their range."""
 
 import statistics
 from bisect import bisect_left, bisect_right
@@ -23,13 +23,8 @@ type Score = float | None
 type Table = Sequence[Sequence[Any]]
 type Matrix = Sequence[Sequence[float]]
 type MeasurePair = tuple[Series, Series]
+type Controls = Sequence[Series]
 type ColumnScorer = Callable[[Sequence[Series]], Score]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Controls:
-    code_lines: Series
-    importers: Series
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -131,7 +126,7 @@ def compute_adjusted_score(measure: Series, outcome: Series, controls: Controls)
     if is_unrankable(measure, outcome):
         return None
 
-    varying = filterfalse(is_constant, (controls.code_lines, controls.importers))
+    varying = filterfalse(is_constant, controls)
     ranked = map(compute_ranks, (measure, outcome, *varying))
     matrix: Matrix | None = build_matrix(tuple(ranked))
     while matrix is not None and len(matrix) > FIXED_COLUMNS:
@@ -174,8 +169,7 @@ def estimate_columns(columns: Sequence[Series], scorer: ColumnScorer) -> Estimat
 
 
 def score_columns(columns: Sequence[Series]) -> Score:
-    measure, outcome, code_lines, importers = columns
-    controls = Controls(code_lines=code_lines, importers=importers)
+    measure, outcome, *controls = columns
     return compute_adjusted_score(measure, outcome, controls)
 
 
@@ -193,12 +187,12 @@ def score_lead_columns(columns: Sequence[Series]) -> Score:
 
 
 def estimate_score(measure: Series, outcome: Series, controls: Controls) -> Estimate | None:
-    columns = (measure, outcome, controls.code_lines, controls.importers)
+    columns = (measure, outcome, *controls)
     return estimate_columns(columns, score_columns)
 
 
 def estimate_lead(measures: MeasurePair, outcome: Series, controls: Controls) -> Estimate | None:
-    columns = (*measures, outcome, controls.code_lines, controls.importers)
+    columns = (*measures, outcome, *controls)
     return estimate_columns(columns, score_lead_columns)
 
 

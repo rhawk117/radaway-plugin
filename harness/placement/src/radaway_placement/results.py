@@ -4,10 +4,8 @@ from dataclasses import dataclass, field
 from operator import attrgetter
 from typing import TYPE_CHECKING, Literal
 
-from radaway_placement.decision import FormulaEvidence, PackageEvidence
-from radaway_placement.formulas import ModulePlacement
-from radaway_placement.scores import (
-    Controls,
+from radaway_study.decision import DecisionOptions, FormulaEvidence, PackageEvidence
+from radaway_study.scores import (
     compute_adjusted_score,
     compute_rank_correlation,
     estimate_lead,
@@ -15,13 +13,15 @@ from radaway_placement.scores import (
     merge_estimates,
 )
 
+from radaway_placement.formulas import ModulePlacement
+
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from radaway_study.packages import StudyPackage
+    from radaway_study.scores import Controls, Estimate, Score, Series
 
     from radaway_placement.rows import FileRow, PackageRows
-    from radaway_placement.scores import Estimate, Score, Series
 
 type MeasureColumn = Literal[
     'drift', 'move_gain', 'outside_share', 'code_lines', 'importers', 'pack_weight'
@@ -48,6 +48,7 @@ PACK_WEIGHT = Measure(label='pack weight', column='pack_weight')
 FORMULAS = (PLAIN_DRIFT, MOVE_GAIN, OUTSIDE_SHARE)
 MEASURES = (*FORMULAS, CODE_LINES, IMPORTER_COUNT, PACK_WEIGHT)
 
+OPTIONS = DecisionOptions(min_packages=3)
 ZERO_SCORED = ModulePlacement()
 
 
@@ -134,9 +135,9 @@ class Sample:
 
     @property
     def controls(self) -> Controls:
-        return Controls(
-            code_lines=self.read_series(CODE_LINES.column),
-            importers=self.read_series(IMPORTER_COUNT.column),
+        return (
+            self.read_series(CODE_LINES.column),
+            self.read_series(IMPORTER_COUNT.column),
         )
 
     def read_series(self, column: MeasureColumn | OutcomeColumn) -> Series:
@@ -208,6 +209,7 @@ def build_package_evidence(package_run: PackageRun, label: str) -> PackageEviden
         formula_churn=own.churn_adjusted,
         pack_churn=pack.churn_adjusted,
         fixed_files=package_run.sample.fixed_files,
+        options=OPTIONS,
     )
 
 
@@ -219,6 +221,7 @@ def build_formula_evidence(package_runs: Sequence[PackageRun], formula: Measure)
         packages=evidence,
         combined=merge_estimates(scores),
         combined_lead=merge_estimates(leads),
+        options=OPTIONS,
     )
 
 
