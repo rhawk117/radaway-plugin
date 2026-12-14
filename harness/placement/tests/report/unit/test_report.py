@@ -1,7 +1,6 @@
 """The report text: its order, its wording of missing scores and its stability under mdformat."""
 
 import itertools
-import tomllib
 from typing import TYPE_CHECKING
 
 import mdformat
@@ -15,7 +14,6 @@ from radaway_placement.study import STUDY
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from pathlib import Path
 
 FILES = 13
 IMPORTERS = (1, 2, 3)
@@ -39,12 +37,6 @@ LISTING = Listing(
         ),
     ),
 )
-
-
-def read_mdformat_options(root: Path) -> dict[str, object]:
-    options = tomllib.loads(root.joinpath('.mdformat.toml').read_text(encoding='utf-8'))
-    options.pop('exclude')
-    return options
 
 
 def render_packages(packages: Sequence[PackageRows]) -> str:
@@ -136,8 +128,7 @@ class TestReport:
 
         assert '`superagi/a_b` (2), `superagi/c` (1)' in text
 
-    def test_mdformat_leaves_the_text_unchanged(self, repository_root: Path) -> None:
+    def test_mdformat_leaves_the_text_unchanged(self, mdformat_options: dict[str, object]) -> None:
         text = render_study(self.rich)
-        options = read_mdformat_options(repository_root)
 
-        assert mdformat.text(text, options=options) == text
+        assert mdformat.text(text, options=mdformat_options) == text

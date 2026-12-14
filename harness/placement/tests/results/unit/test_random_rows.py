@@ -1,6 +1,5 @@
 """Properties over random file rows: scores stay correlations and report text stays stable."""
 
-import tomllib
 from typing import TYPE_CHECKING
 
 import mdformat
@@ -16,7 +15,6 @@ from radaway_placement.study import STUDY
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from pathlib import Path
 
     from radaway_placement.results import MeasureScores
     from radaway_placement.scores import Score
@@ -54,12 +52,6 @@ rows = st.builds(
 row_lists = st.lists(rows, max_size=9)
 
 
-def read_mdformat_options(root: Path) -> dict[str, object]:
-    options = tomllib.loads(root.joinpath('.mdformat.toml').read_text(encoding='utf-8'))
-    options.pop('exclude')
-    return options
-
-
 def render_one_package(files: Sequence[FileRow]) -> str:
     package = PackageRows(package=PACKAGE, rows=files, unreadable=UNREADABLE)
     return render_report((package,), compute_study((package,)), EMPTY_LISTING)
@@ -87,12 +79,11 @@ class TestReportProperties:
 
     @given(files=row_lists)
     def test_mdformat_never_changes_the_text(
-        self, files: Sequence[FileRow], repository_root: Path
+        self, files: Sequence[FileRow], mdformat_options: dict[str, object]
     ) -> None:
         text = render_one_package(files)
-        options = read_mdformat_options(repository_root)
 
-        assert mdformat.text(text, options=options) == text
+        assert mdformat.text(text, options=mdformat_options) == text
 
 
 class TestScoreBounds:
