@@ -50,6 +50,10 @@ class PackageRows:
     rows: Sequence[FileRow] = ()
     unreadable: Sequence[str] = ()
 
+    @property
+    def deleted_files(self) -> int:
+        return sum(row.deleted for row in self.rows)
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class MeasuredFile:

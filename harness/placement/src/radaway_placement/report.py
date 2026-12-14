@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from radaway_placement.results import PackageRun, RunResult, Sample, StudyResults
     from radaway_placement.rows import PackageRows
     from radaway_placement.scores import Combined, Score
+    from radaway_placement.study import StudyPackage
 
 NO_SCORE = 'no score'
 SCORED = (*FORMULAS, PACK_WEIGHT)
@@ -140,15 +141,22 @@ def render_correlations(packages: Sequence[PackageRun]) -> str:
     return f'## Correlations\n\n{note}\n\n{render_table(header, body)}'
 
 
+def render_unreadable(unreadable: Sequence[str]) -> str:
+    names = ', '.join(map(format_code, unreadable))
+    return names or 'none'
+
+
+def render_label_check(package: StudyPackage) -> str:
+    counts = (
+        f'{package.subjects_read} read',
+        f'{package.not_a_fix} not a fix',
+        f'{package.too_vague} too vague',
+    )
+    return ', '.join(counts)
+
+
 def render_package_row(package_rows: PackageRows, sample: Sample) -> Sequence[str]:
     package = package_rows.package
-    deleted = sum(row.deleted for row in package_rows.rows)
-    names = ', '.join(map(format_code, package_rows.unreadable))
-    unreadable = names or 'none'
-    check = (
-        f'{package.subjects_read} read, {package.not_a_fix} not a fix, '
-        f'{package.too_vague} too vague'
-    )
     distinct = (str(sample.count_distinct(formula)) for formula in FORMULAS)
     return (
         package.name,
@@ -158,10 +166,10 @@ def render_package_row(package_rows: PackageRows, sample: Sample) -> Sequence[st
         str(len(package_rows.rows)),
         str(sample.files),
         str(sample.fixed_files),
-        format_share(deleted, len(package_rows.rows)),
+        format_share(package_rows.deleted_files, len(package_rows.rows)),
         *distinct,
-        unreadable,
-        check,
+        render_unreadable(package_rows.unreadable),
+        render_label_check(package),
     )
 
 
