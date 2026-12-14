@@ -3,6 +3,7 @@
 import itertools
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 import pytest
@@ -26,6 +27,19 @@ BROKEN = 'src/demo/broken.py'
 TEST_FILE = 'src/demo/tests/test_a.py'
 HELPER_CHURN = 4
 UNGUARDED_HELPER = ModulePlacement(importers=1, drift=1, move_gain=1.0, outside_share=1.0)
+DEMO_FILES = MappingProxyType({
+    'src/demo/__init__.py': '',
+    CALLER: 'from demo.sub.b import helper\n\nkey = lambda value: helper(value)\n',
+    'src/demo/sub/__init__.py': '',
+    'src/demo/pkg/__init__.py': '',
+    GUARDED_CALLER: (
+        'from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from demo.sub.b import helper\n'
+    ),
+    HELPER: '# a comment\n\ndef helper(value):\n    return value\n',
+    GONE: 'ANSWER = 1\n',
+    BROKEN: 'def (\n',
+    TEST_FILE: 'def test_a():\n    assert True\n',
+})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -39,32 +53,27 @@ def commit_as(repository: ScratchRepository, subject: str) -> None:
     repository.runner.run('git', *IDENTITY, 'commit', '-qm', subject)
 
 
+def commit_helper_fix(repository: ScratchRepository) -> None:
+    repository.write_files({HELPER: 'def helper(value):\n    return value + 1\n'})
+    commit_as(repository, 'fix helper bug')
+
+
+def commit_move_with_deletion(repository: ScratchRepository) -> None:
+    repository.root.joinpath(MOVED_CALLER).parent.mkdir()
+    repository.runner.run('git', 'mv', CALLER, MOVED_CALLER)
+    repository.runner.run('git', 'rm', '-q', GONE)
+    commit_as(repository, 'move the caller away and drop gone')
+
+
 @pytest.fixture
 def demo_study(tmp_path: Path) -> DemoStudy:
     root = tmp_path.joinpath(DEMO_NAME)
     root.mkdir()
     repository = ScratchRepository(root=root)
-    repository.create({
-        'src/demo/__init__.py': '',
-        CALLER: 'from demo.sub.b import helper\n\nkey = lambda value: helper(value)\n',
-        'src/demo/sub/__init__.py': '',
-        'src/demo/pkg/__init__.py': '',
-        GUARDED_CALLER: (
-            'from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n'
-            '    from demo.sub.b import helper\n'
-        ),
-        HELPER: '# a comment\n\ndef helper(value):\n    return value\n',
-        GONE: 'ANSWER = 1\n',
-        BROKEN: 'def (\n',
-        TEST_FILE: 'def test_a():\n    assert True\n',
-    })
+    repository.create(DEMO_FILES)
     measured = repository.read_head()
-    repository.write_files({HELPER: 'def helper(value):\n    return value + 1\n'})
-    commit_as(repository, 'fix helper bug')
-    root.joinpath(MOVED_CALLER).parent.mkdir()
-    repository.runner.run('git', 'mv', CALLER, MOVED_CALLER)
-    repository.runner.run('git', 'rm', '-q', GONE)
-    commit_as(repository, 'move the caller away and drop gone')
+    commit_helper_fix(repository)
+    commit_move_with_deletion(repository)
     package = StudyPackage(
         name=DEMO_NAME,
         folder=PurePosixPath('src/demo'),
