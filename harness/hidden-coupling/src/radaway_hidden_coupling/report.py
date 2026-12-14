@@ -32,13 +32,18 @@ def render_listed_pair(pair: ListedPair) -> Sequence[str]:
 
 
 def render_pair_listing(listing: PairListing) -> str:
+    package = listing.package
+    measured = format_code(package.measured)
+    if not listing.pairs:
+        return f'### {package.name}\n\n{package.name} has no hidden pair up to {measured}.'
+
     header = ('First module', 'Second module', 'Shared commits', 'Joined by imports')
     table = render_table(header, map(render_listed_pair, listing.pairs))
     intro = (
-        f'The {len(listing.pairs)} hidden pairs of {listing.package.name} that share the most '
-        f'commits at {format_code(listing.package.counted_until)}, ties broken by path.'
+        f'The {len(listing.pairs)} hidden pairs of {package.name} that share the most '
+        f'commits up to {measured}, ties broken by path.'
     )
-    return f'### {listing.package.name}\n\n{intro}\n\n{table}'
+    return f'### {package.name}\n\n{intro}\n\n{table}'
 
 
 def render_pairs(listings: Sequence[PairListing]) -> str:
