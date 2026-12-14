@@ -126,7 +126,7 @@ def check_bounded(scores: MeasureScores) -> bool:
 class TestRuns:
     def count_files(self, result: RunResult) -> int:
         [package] = result.packages
-        return package.files
+        return package.sample.files
 
     def test_the_main_run_keeps_files_with_an_importer(self, single_study: StudyResults) -> None:
         assert self.count_files(single_study.main) == LINKED
@@ -141,7 +141,7 @@ class TestRuns:
     ) -> None:
         first, _, _ = single_study.extras
         [package] = first.packages
-        [unlinked] = (item for item in package.observations if not item.importers)
+        [unlinked] = (item for item in package.sample.observations if not item.importers)
 
         assert not unlinked.drift
         assert not unlinked.move_gain

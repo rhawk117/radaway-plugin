@@ -118,10 +118,9 @@ class MeasureScores:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class PackageRun:
+class Sample:
     package: StudyPackage
     observations: Sequence[Observation] = field(default_factory=tuple)
-    scores: Mapping[str, MeasureScores] = field(default_factory=dict)
 
     @property
     def files(self) -> int:
@@ -180,6 +179,12 @@ class PackageRun:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class PackageRun:
+    sample: Sample
+    scores: Mapping[str, MeasureScores] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class RunResult:
     run: Run
     packages: Sequence[PackageRun] = field(default_factory=tuple)
@@ -193,9 +198,9 @@ class StudyResults:
 
 
 def build_package_run(run: Run, package_rows: PackageRows) -> PackageRun:
-    bare = PackageRun(package=package_rows.package, observations=run.select(package_rows.rows))
-    scores = {measure.label: bare.score_measure(measure) for measure in MEASURES}
-    return PackageRun(package=bare.package, observations=bare.observations, scores=scores)
+    sample = Sample(package=package_rows.package, observations=run.select(package_rows.rows))
+    scores = {measure.label: sample.score_measure(measure) for measure in MEASURES}
+    return PackageRun(sample=sample, scores=scores)
 
 
 def build_package_evidence(package_run: PackageRun, label: str) -> PackageEvidence:
@@ -206,13 +211,13 @@ def build_package_evidence(package_run: PackageRun, label: str) -> PackageEviden
         pack_fixes=pack.fixes_adjusted,
         formula_churn=own.churn_adjusted,
         pack_churn=pack.churn_adjusted,
-        fixed_files=package_run.fixed_files,
+        fixed_files=package_run.sample.fixed_files,
     )
 
 
 def build_formula_evidence(package_runs: Sequence[PackageRun], formula: Measure) -> FormulaEvidence:
-    scores = tuple(package_run.estimate_formula(formula) for package_run in package_runs)
-    leads = tuple(package_run.estimate_over_pack(formula) for package_run in package_runs)
+    scores = tuple(package_run.sample.estimate_formula(formula) for package_run in package_runs)
+    leads = tuple(package_run.sample.estimate_over_pack(formula) for package_run in package_runs)
     evidence = tuple(build_package_evidence(run, formula.label) for run in package_runs)
     return FormulaEvidence(
         packages=evidence,

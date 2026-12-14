@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
     from radaway_placement.decision import FormulaEvidence, PackageEvidence
     from radaway_placement.listing import ListedModule, Listing
-    from radaway_placement.results import PackageRun, RunResult, StudyResults
+    from radaway_placement.results import PackageRun, RunResult, Sample, StudyResults
     from radaway_placement.rows import PackageRows
     from radaway_placement.scores import Combined, Score
 
@@ -91,7 +91,7 @@ def render_support_rows(main: RunResult) -> Iterable[Sequence[str]]:
     for formula in FORMULAS:
         evidence = main.formulas[formula.label]
         for package_run, package in zip(main.packages, evidence.packages, strict=True):
-            yield render_support_row(formula.label, package_run.package.name, package)
+            yield render_support_row(formula.label, package_run.sample.package.name, package)
 
 
 def render_support(main: RunResult) -> str:
@@ -112,9 +112,9 @@ def render_support(main: RunResult) -> str:
 def render_correlation_rows(package_run: PackageRun) -> Iterable[Sequence[str]]:
     for label, scores in package_run.scores.items():
         yield (
-            package_run.package.name,
+            package_run.sample.package.name,
             label,
-            str(package_run.files),
+            str(package_run.sample.files),
             format_score(scores.fixes_plain),
             format_score(scores.fixes_adjusted),
             format_score(scores.churn_plain),
@@ -140,7 +140,7 @@ def render_correlations(packages: Sequence[PackageRun]) -> str:
     return f'## Correlations\n\n{note}\n\n{render_table(header, body)}'
 
 
-def render_package_row(package_rows: PackageRows, package_run: PackageRun) -> Sequence[str]:
+def render_package_row(package_rows: PackageRows, sample: Sample) -> Sequence[str]:
     package = package_rows.package
     deleted = sum(row.deleted for row in package_rows.rows)
     names = ', '.join(map(format_code, package_rows.unreadable))
@@ -149,15 +149,15 @@ def render_package_row(package_rows: PackageRows, package_run: PackageRun) -> Se
         f'{package.subjects_read} read, {package.not_a_fix} not a fix, '
         f'{package.too_vague} too vague'
     )
-    distinct = (str(package_run.count_distinct(formula)) for formula in FORMULAS)
+    distinct = (str(sample.count_distinct(formula)) for formula in FORMULAS)
     return (
         package.name,
         format_code(package.folder.as_posix()),
         format_code(package.measured),
         format_code(package.counted_until),
         str(len(package_rows.rows)),
-        str(package_run.files),
-        str(package_run.fixed_files),
+        str(sample.files),
+        str(sample.fixed_files),
         format_share(deleted, len(package_rows.rows)),
         *distinct,
         unreadable,
@@ -179,7 +179,8 @@ def render_packages(rows: Sequence[PackageRows], runs: Sequence[PackageRun]) -> 
         'Unreadable files',
         'Fix label check',
     )
-    body = map(render_package_row, rows, runs, strict=True)
+    samples = (run.sample for run in runs)
+    body = map(render_package_row, rows, samples, strict=True)
     note = 'Distinct values count the files with an importer.'
     return f'## Packages\n\n{note}\n\n{render_table(header, body)}'
 
@@ -187,8 +188,8 @@ def render_packages(rows: Sequence[PackageRows], runs: Sequence[PackageRun]) -> 
 def render_extra_rows(packages: Sequence[PackageRun]) -> Iterable[Sequence[str]]:
     for package_run in packages:
         yield (
-            package_run.package.name,
-            str(package_run.files),
+            package_run.sample.package.name,
+            str(package_run.sample.files),
             *(format_score(package_run.scores[measure.label].fixes_adjusted) for measure in SCORED),
         )
 
