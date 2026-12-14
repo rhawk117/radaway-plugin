@@ -5,6 +5,7 @@ from operator import attrgetter
 from typing import TYPE_CHECKING, Literal
 
 from radaway_placement.decision import FormulaEvidence, PackageEvidence
+from radaway_placement.formulas import ModulePlacement
 from radaway_placement.scores import (
     MIN_FILES,
     Controls,
@@ -18,7 +19,6 @@ from radaway_placement.scores import (
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from radaway_placement.formulas import ModulePlacement
     from radaway_placement.rows import FileRow, PackageRows
     from radaway_placement.scores import Estimate, Score, Series
     from radaway_placement.study import StudyPackage
@@ -48,6 +48,8 @@ PACK_WEIGHT = Measure(label='pack weight', column='pack_weight')
 FORMULAS = (PLAIN_DRIFT, MOVE_GAIN, OUTSIDE_SHARE)
 MEASURES = (*FORMULAS, CODE_LINES, IMPORTER_COUNT, PACK_WEIGHT)
 
+ZERO_SCORED = ModulePlacement()
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Observation:
@@ -66,11 +68,11 @@ class Observation:
 
 
 def observe_row(row: FileRow, placement: ModulePlacement) -> Observation:
-    linked = placement.importers > 0
+    scored = placement if placement.importers > 0 else ZERO_SCORED
     return Observation(
-        drift=(placement.drift or 0) * linked,
-        move_gain=(placement.move_gain or 0.0) * linked,
-        outside_share=(placement.outside_share or 0.0) * linked,
+        drift=scored.drift or 0,
+        move_gain=scored.move_gain or 0.0,
+        outside_share=scored.outside_share or 0.0,
         code_lines=row.code_lines,
         importers=placement.importers,
         pack_weight=row.pack_weight,
