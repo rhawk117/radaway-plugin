@@ -9,8 +9,9 @@ from radaway_placement.formulas import ModulePlacement
 from radaway_placement.listing import Listing
 from radaway_placement.report import render_report
 from radaway_placement.results import MEASURES, compute_study
-from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
+from radaway_placement.rows import FileRow, PackageRows
 from radaway_placement.study import STUDY
+from radaway_study.files import FileFacts
 from radaway_study.outcomes import FileOutcome
 
 if TYPE_CHECKING:
@@ -30,17 +31,12 @@ placements = st.builds(
     move_gain=st.none() | st.floats(min_value=0, max_value=3),
     outside_share=st.none() | st.floats(min_value=0, max_value=1),
 )
-files = st.builds(
-    MeasuredFile,
+facts = st.builds(
+    FileFacts,
     path=st.from_regex(r'src/[a-z_*]{1,5}\.py', fullmatch=True),
+    module=st.just('src.m'),
     code_lines=st.integers(min_value=0, max_value=40),
     pack_weight=st.integers(min_value=0, max_value=9),
-    placement=placements,
-    unguarded=placements,
-)
-rows = st.builds(
-    FileRow,
-    file=files,
     outcome=st.builds(
         FileOutcome,
         fixes=st.integers(min_value=0, max_value=4),
@@ -49,6 +45,7 @@ rows = st.builds(
     ),
     deleted=st.booleans(),
 )
+rows = st.builds(FileRow, facts=facts, placement=placements, unguarded=placements)
 row_lists = st.lists(rows, max_size=9)
 
 

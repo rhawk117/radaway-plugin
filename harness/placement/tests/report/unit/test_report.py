@@ -8,8 +8,9 @@ from radaway_placement.formulas import ModulePlacement
 from radaway_placement.listing import ListedModule, Listing
 from radaway_placement.report import render_report
 from radaway_placement.results import FORMULAS, compute_study
-from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
+from radaway_placement.rows import FileRow, PackageRows
 from radaway_placement.study import STUDY
+from radaway_study.files import FileFacts
 from radaway_study.outcomes import FileOutcome
 
 if TYPE_CHECKING:
@@ -65,14 +66,15 @@ def make_row(index: int) -> FileRow:
     outcome = FileOutcome(
         fixes=pick_value(FIXES, index), churn=pick_value(CHURNS, index), last_name='x.py'
     )
-    file = MeasuredFile(
+    facts = FileFacts(
         path=f'src/m_{index}.py',
+        module=f'm_{index}',
         code_lines=pick_value(LINES, index),
         pack_weight=pick_value(WEIGHTS, index),
-        placement=placement,
-        unguarded=placement,
+        outcome=outcome,
+        deleted=pick_value(DELETIONS, index),
     )
-    return FileRow(file=file, outcome=outcome, deleted=pick_value(DELETIONS, index))
+    return FileRow(facts=facts, placement=placement, unguarded=placement)
 
 
 def build_files() -> Sequence[FileRow]:

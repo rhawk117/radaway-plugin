@@ -18,6 +18,7 @@ from radaway_placement.formulas import ModulePlacement
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from radaway_study.files import FileFacts
     from radaway_study.packages import StudyPackage
     from radaway_study.scores import Controls, Estimate, Score, Series
 
@@ -68,17 +69,17 @@ class Observation:
         return self.fixes > 0
 
 
-def observe_row(row: FileRow, placement: ModulePlacement) -> Observation:
+def observe_row(facts: FileFacts, placement: ModulePlacement) -> Observation:
     scored = placement if placement.importers > 0 else ZERO_SCORED
     return Observation(
         drift=scored.drift or 0,
         move_gain=scored.move_gain or 0.0,
         outside_share=scored.outside_share or 0.0,
-        code_lines=row.file.code_lines,
+        code_lines=facts.code_lines,
         importers=placement.importers,
-        pack_weight=row.file.pack_weight,
-        fixes=row.outcome.fixes,
-        churn=row.outcome.churn,
+        pack_weight=facts.pack_weight,
+        fixes=facts.outcome.fixes,
+        churn=facts.outcome.churn,
     )
 
 
@@ -90,14 +91,14 @@ class Run:
     deleted: bool = True
 
     def place(self, row: FileRow) -> ModulePlacement:
-        return row.file.unguarded if self.unguarded else row.file.placement
+        return row.unguarded if self.unguarded else row.placement
 
     def keeps(self, row: FileRow) -> bool:
         linked = self.unlinked or self.place(row).importers > 0
-        return linked and (self.deleted or not row.deleted)
+        return linked and (self.deleted or not row.facts.deleted)
 
     def observe(self, row: FileRow) -> Observation:
-        return observe_row(row, self.place(row))
+        return observe_row(row.facts, self.place(row))
 
     def select(self, rows: Sequence[FileRow]) -> Sequence[Observation]:
         kept = filter(self.keeps, rows)

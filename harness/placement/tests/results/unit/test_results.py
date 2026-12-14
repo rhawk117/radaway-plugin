@@ -12,7 +12,8 @@ from radaway_placement.results import (
     PLAIN_DRIFT,
     compute_study,
 )
-from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
+from radaway_placement.rows import FileRow, PackageRows
+from radaway_study.files import FileFacts
 from radaway_study.outcomes import FileOutcome
 from radaway_study.packages import StudyPackage
 
@@ -47,26 +48,28 @@ def make_linked_row(index: int) -> FileRow:
     placement = place_module(index)
     unguarded = UNPLACED if index == UNGUARDED_AWAY else placement
     outcome = FileOutcome(fixes=index, churn=CHURN_STEP * index, last_name='x.py')
-    file = MeasuredFile(
+    facts = FileFacts(
         path=f'src/demo/m{index}.py',
+        module=f'demo.m{index}',
         code_lines=10,
         pack_weight=PACK_WEIGHTS[index - 1],
-        placement=placement,
-        unguarded=unguarded,
+        outcome=outcome,
+        deleted=index == DELETED,
     )
-    return FileRow(file=file, outcome=outcome, deleted=index == DELETED)
+    return FileRow(facts=facts, placement=placement, unguarded=unguarded)
 
 
 def make_unlinked_row(index: int) -> FileRow:
     outcome = FileOutcome(fixes=0, churn=CHURN_STEP * index, last_name='x.py')
-    file = MeasuredFile(
+    facts = FileFacts(
         path=f'src/demo/m{index}.py',
+        module=f'demo.m{index}',
         code_lines=10,
         pack_weight=0,
-        placement=UNPLACED,
-        unguarded=UNPLACED,
+        outcome=outcome,
+        deleted=False,
     )
-    return FileRow(file=file, outcome=outcome, deleted=False)
+    return FileRow(facts=facts, placement=UNPLACED, unguarded=UNPLACED)
 
 
 def make_row(index: int) -> FileRow:

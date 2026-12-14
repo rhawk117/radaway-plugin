@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Annotated
 
 from cyclopts import Parameter
 from radaway_core.cli import EXIT_OK, create_single_app, run_app
+from radaway_study.files import read_package_facts
 
 from radaway_placement.listing import build_listing
 from radaway_placement.report import render_report
@@ -35,7 +36,8 @@ class StudyCommand:
 
     def run(self, clones: ClonesArgument, /) -> int:
         base = clones.resolve()
-        rows = tuple(build_package_rows(base, package) for package in self.study.packages)
+        facts = (read_package_facts(base, package) for package in self.study.packages)
+        rows = tuple(map(build_package_rows, facts))
         listing = build_listing(base, self.study.listed)
         results = compute_study(rows)
         print(render_report(rows, results, listing), end='')
