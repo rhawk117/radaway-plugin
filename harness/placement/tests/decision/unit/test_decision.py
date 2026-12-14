@@ -47,6 +47,10 @@ CHURN_TRAILING = build_package(formula_churn=0.1, pack_churn=0.3)
 FEW_FIXED = build_trailing_package(ENOUGH_FILES - 1)
 
 
+def build_mix(supporting: int) -> Sequence[PackageEvidence]:
+    return (SUPPORTING,) * supporting + (TRAILING,) * (ALL - supporting)
+
+
 def build_formula(
     packages: Sequence[PackageEvidence],
     combined: Combined | None = NARROW,
@@ -124,10 +128,6 @@ class TestPackageEvidence:
 
     def test_one_fewer_than_thirty_fixed_files_are_not_enough(self) -> None:
         assert not build_package(fixed_files=ENOUGH_FILES - 1).has_enough_fixed_files
-
-
-def build_mix(supporting: int) -> Sequence[PackageEvidence]:
-    return (SUPPORTING,) * supporting + (TRAILING,) * (ALL - supporting)
 
 
 class TestFormulaPasses:
