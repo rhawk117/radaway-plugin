@@ -274,6 +274,28 @@ Pull request 5 was reviewed before the merge. One finding touched the numbers of
 - **The separate count had made the same mistake**, which is why it agreed with the old numbers. With its rename step corrected on its own, it matches every number of the seven deciding packages again.
 - **A study refuses two measures with one label.** They used to overwrite each other's score without a word. The study now stops and names the label.
 
+### 2026-12-14 (connascence by distance): skipped before it was built
+
+The owner asked whether connascence weighted by distance was worth a third spike and, on the evidence, ruled to skip it. No connascence score was compared with later fixes or later churn, so this is a judgment of what the test could show and not a failed test. The numbers come from the 13 packages of the two spikes at their measured commits, read by throwaway scripts that are not in the repository.
+
+- **Distance hardly changes the ranking.** `strength * distance` and strength alone order the judged files with a rank correlation of 0.99 to 1.00 in all 13 packages. Even if the part that distance adds correlated with later fixes at 0.2, the score would move by 0.016 to 0.034, and the hidden coupling rule asks for a lead of 0.05. A spike would have judged a count of findings the pack already makes.
+- **That count is noisy.** Of 24 instances across modules read by hand, 14 are agreements a developer has to keep in step, 1 is arguable and 9 are coincidences. The four read from `scattered-discriminator` and the four from `repeated-error-mapping` are all coincidences; a wider draw of 12 from each, judged mostly from summaries and locations, found 3 real ones and none. The two supply 31% to 86% of the score in the seven packages that decided hidden coupling. The owner then ruled on both, in the entry below.
+- **Three of the nine kinds can be scored.** Name, meaning and algorithm have detectors that record the places that must agree. Position has rules that mark one end only, type and execution order have nothing, and timing, value and identity have at most a hint at one place.
+- **Missing data is not the reason.** The seven packages hold 788 instances across modules, and 30% to 70% of their judged files score above zero.
+- **What would reopen it:** detectors that record both ends of position and meaning agreements with their values, or the owner naming the count of findings across modules as a hypothesis of its own. Either needs fresh packages, because the pack's scores on the seven are already published.
+- **Two definitions below were wrong and are corrected.** Depth was counted in folders, which puts two modules of one folder 0 apart, beside a sentence that said siblings are 2 apart. The owner ruled for 2, so a module counts as a level of its own. The placement spike measured from folder to folder, where those modules are 0 apart, and its numbers stand. Data clumps were called connascence of position, but the detector sorts the parameter names, so what it finds is agreement on name.
+- **Test burden comes next, ahead of the shared code map.** The owner named it, and SPEC.md had the map first; no measure that would read the map has passed a gate yet. The ruling approves an investigation and not a build. Its first question is whether the corpora's own test suites run under coverage contexts.
+
+### 2026-12-14 (two noisy detectors): rulings, not built yet
+
+The owner read the reported lines of the 15 sampled `scattered-discriminator` findings and ruled on what the detector is for: constants typed out in many places that should be an enum or a `Literal`. The work waits until after test burden and needs a ticket of its own. Counts are findings across modules in the seven packages that decided hidden coupling, at their measured commits.
+
+- **`scattered-discriminator` counts text only.** Comparisons with `None` and with numbers stop counting. That takes 136 findings to 70, with `__dict__` left out as well. It also loses two findings judged real, matplotlib's `.button` and pylint's `.jobs`, whose values are mostly numbers. A text key looked up in an attribute, such as `'Date' in response.headers`, still counts.
+- **An attribute declared as a `Literal` is not reported.** The type checker can already catch a misspelled value there, so declaring the type is a valid fix. Not measured.
+- **Attributes of different classes are kept apart.** Today the detector groups by the attribute's name alone, so `arg.value` on a syntax-tree node and `token.value` on a token count together. It does not work out types today, which makes this the largest part of the work. Not measured.
+- **Using `__dict__` becomes a rule of its own.** The pack has none.
+- **`repeated-error-mapping` counts handlers together only when they raise with the same message.** Today it compares the two exception names and nothing else. Not measured.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -323,7 +345,7 @@ Recorded 2026-12-12 at the owner's request, after the test-burden proposal. The 
 
 **One map first.** Every measure here reads the same model, so it is built once per run: modules as positions in the folder tree, import edges with their placement, call edges from fallout, test-to-code edges from fallout, co-change edges from `history`, and identifiers per module. The detectors query it; none of them walks the corpus again. What to call it is the owner's choice.
 
-**Distance in the tree.** For modules `a` and `b`, with `depth` counted in folders and `lca` their deepest common folder: `d(a, b) = depth(a) + depth(b) - 2 * depth(lca(a, b))`. Siblings are 2 apart; a module four folders down imported from the top level is 4 or more away. Direction is the sign of `depth(imported) - depth(importer)`: positive reaches down into something deeper, negative leans on something shallower, zero is sideways.
+**Distance in the tree.** For modules `a` and `b`, with `depth` counted in levels below the package root, a module being one level below its folder, and `lca` their deepest common folder: `d(a, b) = depth(a) + depth(b) - 2 * depth(lca(a, b))`, and a module is 0 from itself. Two modules in one folder are 2 apart; a module four folders down is 6 from one at the top level. The placement spike measured from folder to folder instead, where two modules in one folder are 0 apart. Direction is the sign of `depth(imported) - depth(importer)`: positive reaches down into something deeper, negative leans on something shallower, zero is sideways.
 
 | Measure | How | What it says |
 | --- | --- | --- |
@@ -342,7 +364,7 @@ Recorded 2026-12-12 at the owner's request, after the test-burden proposal. The 
 | Test-only code | modules under the source tree that only tests import | "test scaffolding shipped as product code" |
 | Unused exports | names in `__all__` or public module scope that nothing in the corpus imports | "public by accident; the surface is wider than the use" |
 
-**Connascence weighted by distance.** This ties the table together. Page-Jones's connascence names what two pieces of code must agree on, from weakest to strongest: name, type, meaning (the same magic value on both sides), position (argument or tuple order), algorithm (the same encoding or hashing written twice), execution order, timing, value, identity. Several detectors already find instances of it (implicit schemas are connascence of name on string keys; data clumps and positional tuples are connascence of position). The rule of thumb is that strong connascence is acceptable only close together. So score each instance as `strength * distance`, where strength is its rank in that list and distance is the tree distance between the two sites: the same magic value in two functions of one module is cheap; the same value in two packages four folders apart is the expensive kind.
+**Connascence weighted by distance.** This ties the table together. Page-Jones's connascence names what two pieces of code must agree on, from weakest to strongest: name, type, meaning (the same magic value on both sides), position (argument or tuple order), algorithm (the same encoding or hashing written twice), execution order, timing, value, identity. Several detectors already find instances of it (implicit schemas are connascence of name on string keys; data clumps are connascence of name on parameters, because the detector ignores their order; positional tuples are connascence of position, but the rule marks the function that returns one and none of its callers). The rule of thumb is that strong connascence is acceptable only close together. So score each instance as `strength * distance`, where strength is its rank in that list and distance is the tree distance between the two sites: the same magic value in two functions of one module is cheap; the same value in two packages four folders apart is the expensive kind. The owner skipped it on 2026-12-14, before it was built; the entry of that date says why.
 
 **Inside a module and a function.**
 
@@ -365,7 +387,7 @@ Recorded 2026-12-12 at the owner's request, after the test-burden proposal. The 
 
 **How they combine.** Each measure is continuous and judged against its own distribution in the code being read (quantiles and median absolute deviations, as for test burden), never against a fixed limit alone. The dose takes them as weighted standard scores, so one extreme value counts more than many mild ones. Each measure has to earn its place the same way test burden does: on the corpora, it must rank files and functions against fix commits and churn better than the measures already in the pack, by rank correlation, or it stays out. Several of these overlap (blast radius, core and periphery, main-sequence distance); the overlap is a reason to keep the one that predicts best, not all three.
 
-**Where to start.** Placement drift, hidden coupling and connascence by distance reuse data radaway already has (imports, co-change, the existing detectors), so they can be built and checked without a new dependency. Folder clusters, blame and vocabulary need the map and pygit2 first.
+**Where to start.** Placement drift and hidden coupling reused data radaway already has (imports, co-change), ran as spikes without a new dependency, and failed. Connascence by distance would have reused the existing detectors and was skipped. Test burden comes next, before the map. Folder clusters, blame and vocabulary need the map and pygit2 first.
 
 ### Reading time: how long code takes to understand, in seconds
 

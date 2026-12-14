@@ -4,7 +4,7 @@ As of 2026-12-14 · Ryan (rhawk117)
 
 ## Purpose and current state
 
-This brief tells Claude Code what is planned for radaway and how Ryan expects the work done. The first spike, placement drift, ran on 2026-12-13 and failed its gate. The second, hidden coupling, ran on 2026-12-14 and failed too. Nothing else under "Planned" is built, and all of it is on hold until Ryan says which spike comes next.
+This brief tells Claude Code what is planned for radaway and how Ryan expects the work done. The first spike, placement drift, ran on 2026-12-13 and failed its gate. The second, hidden coupling, ran on 2026-12-14 and failed too. The third, connascence by distance, was skipped on 2026-12-14 before it was built. Test burden comes next, as an investigation first. Nothing else under "Planned" is built, and the rest is on hold until Ryan names what follows.
 
 radaway is a Claude Code plugin, a Python uv workspace, that measures structural debt and reports it as a radiation dose in gray (Gy). It is ported from radaway 1.3.0, a Copilot CLI plugin.
 
@@ -87,7 +87,7 @@ Every structural measure must end in a diagnosis a reviewer could say out loud, 
 
 **Build one map first.** All measures read one model, built once per run: modules as positions in the folder tree, import edges with their placement, call edges and test-to-code edges from fallout, co-change edges from `history`, identifiers per module. Detectors query it; none walks the corpus again. Its name is Ryan's call.
 
-**Distance in the tree.** With `depth` counted in folders and `lca` the deepest common folder: `d(a, b) = depth(a) + depth(b) - 2 * depth(lca(a, b))`. Siblings are 2 apart. Direction is the sign of `depth(imported) - depth(importer)`: positive reaches down, negative leans on something shallower, zero is sideways.
+**Distance in the tree.** With `depth` counted in levels below the package root, a module being one level below its folder, and `lca` the deepest common folder: `d(a, b) = depth(a) + depth(b) - 2 * depth(lca(a, b))`, and a module is 0 from itself. Two modules in one folder are 2 apart. The placement spike measured from folder to folder instead, where they are 0 apart. Direction is the sign of `depth(imported) - depth(importer)`: positive reaches down, negative leans on something shallower, zero is sideways.
 
 ### Across modules
 
@@ -108,7 +108,7 @@ Every structural measure must end in a diagnosis a reviewer could say out loud, 
 | Test-only code | source modules only tests import | "test scaffolding shipped as product" |
 | Unused exports | public names nothing in the corpus imports | "the surface is wider than the use" |
 
-**Connascence weighted by distance.** Score each instance of Page-Jones connascence as `strength * distance`, strength being its rank (name, type, meaning, position, algorithm, execution order, timing, value, identity). The same magic value twice in one module is cheap; across packages four folders apart it is expensive. Existing detectors already find some kinds (implicit schemas, data clumps, positional tuples).
+**Connascence weighted by distance.** Score each instance of Page-Jones connascence as `strength * distance`, strength being its rank (name, type, meaning, position, algorithm, execution order, timing, value, identity). The same magic value twice in one module is cheap; across packages four folders apart it is expensive. Existing detectors find some kinds (implicit schemas and data clumps, both agreement on name; positional tuples, marked only at the function that returns one). Skipped on 2026-12-14: distance hardly changes how the findings rank files (`docs/design.md`).
 
 ### Inside a module or function
 
@@ -159,12 +159,12 @@ Uses: review cost of a change (changed functions plus forced lookups outside the
 
 ## Sequencing and acceptance
 
-Nothing more starts until Ryan names the next spike. When he does, work in this order, and stop at each gate to report:
+Ryan named test burden as the next item on 2026-12-14, ahead of the shared code map. That approves an investigation, not a build. Work in this order, and stop at each gate to report:
 
-1. **Spikes on existing data, no new dependency.** Placement drift, hidden coupling and connascence by distance reuse imports, co-change and current detectors. Gate: each one, on httpx, SuperAGI and radaway, ranks files against fix commits and churn better than the existing pack, by rank correlation.
-2. **The shared code map.** One model built per run that every later measure queries. Gate: existing detectors produce identical findings when moved onto it.
-3. **pygit2 in `history` and `report`.** Done 2026-12-12; outputs matched the subprocess versions.
-4. **Test burden.** Gate: it predicts covering tests (coverage contexts) and fix-touched functions better than cyclomatic complexity alone.
+1. **Spikes on existing data, no new dependency.** Placement drift, hidden coupling and connascence by distance reuse imports, co-change and current detectors. Gate: each one, on httpx, SuperAGI and radaway, ranks files against fix commits and churn better than the existing pack, by rank correlation. Placement drift and hidden coupling failed it; connascence by distance was skipped.
+2. **Test burden.** Gate: it predicts covering tests (coverage contexts) and fix-touched functions better than cyclomatic complexity alone.
+3. **The shared code map.** One model built per run that every later measure queries. Gate: existing detectors produce identical findings when moved onto it.
+4. **pygit2 in `history` and `report`.** Done 2026-12-12; outputs matched the subprocess versions.
 5. **History measures and the rest of the structure table** (blame, vocabulary, folder clusters). Same gate as step 1; overlapping measures compete, the best predictor stays.
 6. **Reading time.** Gate: on held-out Zenodo snippets it beats cognitive complexity and Halstead time.
 7. **Weighting into the dose.** Only measures that passed a gate get a weight. The grade bands stay: one gray is 20 weight per thousand code lines, and no project is the benchmark.
@@ -184,10 +184,11 @@ Do not decide these. Ask, with the evidence, and wait.
 
 | Decision | Context |
 | --- | --- |
-| Which spike comes next | placement drift ran on 2026-12-13 and hidden coupling on 2026-12-14; both fail (`docs/design.md`); connascence by distance is left from step 1 |
 | Whether to test unreachable partners again | the hidden coupling verdict counts partners with no direct import; counting partners with "no import path either way", the wording of the table above, ends as "cannot be told": 0 of 7 packages support it, but its 95% range reaches the bar; a second test needs fresh packages |
 | Name of the shared code map | propose candidates as a table |
 | stdlib `ast` or ast-grep-py for the test-burden spike | `ast` is Python-only; ast-grep-py is language-neutral but unproven on every node kind |
 | Measuring test-suite correctness | Ryan has a specific idea he has not described yet; wait for it before designing anything in this area |
 
 Settled 2026-12-12 and recorded in `docs/design.md` (repository setup): tests answer to the whole pack, `defensive-none` is a type-aware detector, the grade bands and weights stay, and so do the seven earlier rule changes and every name.
+
+Settled 2026-12-14 and recorded in `docs/design.md` (connascence by distance): connascence by distance is skipped, test burden comes next, and two modules in one folder are 2 apart.
