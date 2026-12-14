@@ -1,6 +1,8 @@
 import os
+import tomllib
 from pathlib import Path
 
+import mdformat
 import pytest
 from hypothesis import settings
 
@@ -68,3 +70,12 @@ def isolated_workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture(scope='session')
 def repository_root() -> Path:
     return Path(__file__).parent.resolve()
+
+
+@pytest.fixture(scope='session')
+def mdformat_options(repository_root: Path) -> dict[str, object]:
+    text = repository_root.joinpath('.mdformat.toml').read_text(encoding='utf-8')
+    options = dict[str, object](tomllib.loads(text))
+    options.pop('exclude')
+    mdformat.text('warm up\n', options=options)
+    return options

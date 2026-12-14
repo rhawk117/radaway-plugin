@@ -7,17 +7,19 @@ from hypothesis import given
 from hypothesis import strategies as st
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.listing import Listing
-from radaway_placement.outcomes import FileOutcome
 from radaway_placement.report import render_report
-from radaway_placement.results import MEASURES, compute_study
-from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
+from radaway_placement.results import DESIGN, compute_placement
+from radaway_placement.rows import FileRow, PackageRows
 from radaway_placement.study import STUDY
+from radaway_radengine.corpus.domain import Corpus
+from radaway_study.files import FileFacts, PackageFacts
+from radaway_study.outcomes import FileOutcome
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from radaway_placement.results import MeasureScores
-    from radaway_placement.scores import Score
+    from radaway_study.results import MeasureScores
+    from radaway_study.scores import Score
 
 PACKAGE = STUDY.packages[0]
 UNREADABLE = ('x_y/bad*.py',)
@@ -30,17 +32,12 @@ placements = st.builds(
     move_gain=st.none() | st.floats(min_value=0, max_value=3),
     outside_share=st.none() | st.floats(min_value=0, max_value=1),
 )
-files = st.builds(
-    MeasuredFile,
+facts = st.builds(
+    FileFacts,
     path=st.from_regex(r'src/[a-z_*]{1,5}\.py', fullmatch=True),
+    module=st.just('src.m'),
     code_lines=st.integers(min_value=0, max_value=40),
     pack_weight=st.integers(min_value=0, max_value=9),
-    placement=placements,
-    unguarded=placements,
-)
-rows = st.builds(
-    FileRow,
-    file=files,
     outcome=st.builds(
         FileOutcome,
         fixes=st.integers(min_value=0, max_value=4),
@@ -49,12 +46,23 @@ rows = st.builds(
     ),
     deleted=st.booleans(),
 )
+rows = st.builds(FileRow, facts=facts, placement=placements, unguarded=placements)
 row_lists = st.lists(rows, max_size=9)
 
 
+def build_package_rows(files: Sequence[FileRow]) -> PackageRows:
+    read = PackageFacts(
+        package=PACKAGE,
+        corpus=Corpus(),
+        files=tuple(row.facts for row in files),
+        unreadable=UNREADABLE,
+    )
+    return PackageRows(facts=read, rows=files)
+
+
 def render_one_package(files: Sequence[FileRow]) -> str:
-    package = PackageRows(package=PACKAGE, rows=files, unreadable=UNREADABLE)
-    return render_report((package,), compute_study((package,)), EMPTY_LISTING)
+    package = build_package_rows(files)
+    return render_report((package.facts,), compute_placement((package,)), EMPTY_LISTING)
 
 
 def list_scores(scores: MeasureScores) -> Sequence[Score]:
@@ -88,14 +96,14 @@ class TestReportProperties:
 
 class TestScoreBounds:
     def find_unbounded(self, rows: Sequence[FileRow]) -> set[str]:
-        study = compute_study((PackageRows(package=PACKAGE, rows=rows),))
+        study = compute_placement((build_package_rows(rows),))
         out = set()
         for result in (study.main, *study.extras):
             [package] = result.packages
             out |= {
-                f'{result.run.label}: {measure.label}'
-                for measure in MEASURES
-                if not check_bounded(package.scores[measure.label])
+                f'{result.label}: {measure.label}'
+                for measure in DESIGN.measures
+                if not check_bounded(package.scores[measure])
             }
         return out
 

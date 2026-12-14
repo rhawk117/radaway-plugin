@@ -6,14 +6,18 @@ from typing import TYPE_CHECKING
 import mdformat
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.listing import ListedModule, Listing
-from radaway_placement.outcomes import FileOutcome
 from radaway_placement.report import render_report
-from radaway_placement.results import FORMULAS, compute_study
-from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
+from radaway_placement.results import FORMULAS, compute_placement
+from radaway_placement.rows import FileRow, PackageRows
 from radaway_placement.study import STUDY
+from radaway_radengine.corpus.domain import Corpus
+from radaway_study.files import FileFacts, PackageFacts
+from radaway_study.outcomes import FileOutcome
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from radaway_study.packages import StudyPackage
 
 FILES = 13
 IMPORTERS = (1, 2, 3)
@@ -39,13 +43,24 @@ LISTING = Listing(
 )
 
 
+def build_package_rows(package: StudyPackage, rows: Sequence[FileRow]) -> PackageRows:
+    facts = PackageFacts(
+        package=package,
+        corpus=Corpus(),
+        files=tuple(row.facts for row in rows),
+        unreadable=UNREADABLE,
+    )
+    return PackageRows(facts=facts, rows=rows)
+
+
 def render_packages(packages: Sequence[PackageRows]) -> str:
-    return render_report(packages, compute_study(packages), LISTING)
+    facts = tuple(package.facts for package in packages)
+    return render_report(facts, compute_placement(packages), LISTING)
 
 
 def render_study(rows_by_package: Sequence[Sequence[FileRow]]) -> str:
     rows = tuple(
-        PackageRows(package=package, rows=package_rows, unreadable=UNREADABLE)
+        build_package_rows(package, package_rows)
         for package, package_rows in zip(STUDY.packages, rows_by_package, strict=True)
     )
     return render_packages(rows)
@@ -65,14 +80,15 @@ def make_row(index: int) -> FileRow:
     outcome = FileOutcome(
         fixes=pick_value(FIXES, index), churn=pick_value(CHURNS, index), last_name='x.py'
     )
-    file = MeasuredFile(
+    facts = FileFacts(
         path=f'src/m_{index}.py',
+        module=f'm_{index}',
         code_lines=pick_value(LINES, index),
         pack_weight=pick_value(WEIGHTS, index),
-        placement=placement,
-        unguarded=placement,
+        outcome=outcome,
+        deleted=pick_value(DELETIONS, index),
     )
-    return FileRow(file=file, outcome=outcome, deleted=pick_value(DELETIONS, index))
+    return FileRow(facts=facts, placement=placement, unguarded=placement)
 
 
 def build_files() -> Sequence[FileRow]:

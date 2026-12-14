@@ -6,20 +6,20 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from radaway_radengine.corpus import load_corpus
+from radaway_study.links import read_links
+from radaway_study.store import unpack_package
 
 from radaway_placement.folders import find_deepest_common_folder
 from radaway_placement.formulas import create_layout
-from radaway_placement.links import read_links
-from radaway_placement.store import unpack_package
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     from radaway_radengine.corpus.domain import SourceFile
+    from radaway_study.packages import StudyPackage
 
     from radaway_placement.formulas import Layout
-    from radaway_placement.study import StudyPackage
 
 LISTING_SIZE = 10
 

@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 from radaway_placement.listing import LISTING_SIZE, build_listing
-from radaway_placement.study import StudyPackage
-from radaway_testkit.repositories import ScratchRepository
+from radaway_study.packages import StudyPackage
+from radaway_testkit.repositories import make_clone_folder
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -69,9 +69,7 @@ def build_files() -> dict[str, str]:
 
 @pytest.fixture
 def demo_listing(tmp_path: Path) -> Listing:
-    root = tmp_path.joinpath(DEMO_NAME)
-    root.mkdir()
-    repository = ScratchRepository(root=root)
+    repository = make_clone_folder(clones=tmp_path, name=DEMO_NAME)
     repository.create(build_files())
     measured = repository.read_head()
     repository.commit_files(build_main())
