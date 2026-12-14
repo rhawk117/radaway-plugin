@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 from radaway_placement.errors import CloneLacksCommitError, CloneUnreadableError
-from radaway_placement.store import unpack_package
+from radaway_placement.store import Snapshot, unpack_package
 from radaway_placement.study import STUDY, StudyPackage
 from radaway_testkit.repositories import ScratchRepository
 
@@ -125,5 +125,19 @@ class TestRefusals:
     def test_a_missing_clone_names_the_package(self, tmp_path: Path) -> None:
         with pytest.raises(CloneUnreadableError) as raised, unpack_package(tmp_path, DEMO, ABSENT):
             pass
+
+        assert raised.value.package == DEMO.name
+
+    def test_listing_a_missing_clone_names_the_package(self, tmp_path: Path) -> None:
+        snapshot = Snapshot(clone=tmp_path.joinpath(DEMO.name), package=DEMO, commit=ABSENT)
+        with pytest.raises(CloneUnreadableError) as raised:
+            snapshot.list_paths()
+
+        assert raised.value.package == DEMO.name
+
+    def test_writing_a_missing_clone_names_the_package(self, tmp_path: Path) -> None:
+        snapshot = Snapshot(clone=tmp_path.joinpath(DEMO.name), package=DEMO, commit=ABSENT)
+        with pytest.raises(CloneUnreadableError) as raised:
+            snapshot.write(tmp_path.joinpath('out', 'demo'))
 
         assert raised.value.package == DEMO.name

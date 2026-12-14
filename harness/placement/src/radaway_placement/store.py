@@ -46,16 +46,18 @@ class Snapshot:
         return self.find_commit(git).tree[str(self.package.folder)]
 
     def list_paths(self) -> frozenset[str]:
-        git = pygit2.Repository(self.clone)
-        index = pygit2.Index()
-        index.read_tree(self.find_commit(git).tree)
-        return frozenset(entry.path for entry in index)
+        with self.translate_failures():
+            git = pygit2.Repository(self.clone)
+            index = pygit2.Index()
+            index.read_tree(self.find_commit(git).tree)
+            return frozenset(entry.path for entry in index)
 
     def write(self, destination: Path) -> None:
-        git = pygit2.Repository(self.clone)
         archive_path = destination.parent.joinpath(ARCHIVE_NAME)
-        with tarfile.open(archive_path, 'w') as archive:
-            git.write_archive(self.find_folder(git), archive)
+        with self.translate_failures():
+            git = pygit2.Repository(self.clone)
+            with tarfile.open(archive_path, 'w') as archive:
+                git.write_archive(self.find_folder(git), archive)
 
         with tarfile.open(archive_path) as archive:
             archive.extractall(destination, filter='data')
@@ -66,13 +68,10 @@ def unpack_package(clones: Path, package: StudyPackage, commit: str) -> Generato
     snapshot = Snapshot(clone=clones.joinpath(package.name), package=package, commit=commit)
     with tempfile.TemporaryDirectory(prefix='radaway-placement-') as folder:
         unpacked = Path(folder).joinpath(package.folder.name)
-        with snapshot.translate_failures():
-            snapshot.write(unpacked)
-
+        snapshot.write(unpacked)
         yield unpacked
 
 
 def list_repository_files(clones: Path, package: StudyPackage, commit: str) -> frozenset[str]:
     snapshot = Snapshot(clone=clones.joinpath(package.name), package=package, commit=commit)
-    with snapshot.translate_failures():
-        return snapshot.list_paths()
+    return snapshot.list_paths()
