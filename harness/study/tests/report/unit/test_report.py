@@ -16,6 +16,7 @@ from radaway_study.report import (
     render_extras,
     render_headline,
     render_packages,
+    render_study,
     render_support,
     render_verdicts,
 )
@@ -58,6 +59,14 @@ DESIGN = StudyDesign(
 )
 SINGLE = replace(DESIGN, controls=(SIZE,))
 BESIDE_MARK = '### Beside packages'
+SECTION_MARKS = (
+    '# Second study',
+    '## Verdicts',
+    '## Formulas by package',
+    '## Correlations',
+    '## Packages',
+    '## Extra runs',
+)
 
 
 def build_observation(index: int) -> Observation:
@@ -173,7 +182,8 @@ class TestTables:
 
 class TestPackages:
     def render(self, scenario: Scenario) -> str:
-        return render_packages(scenario.design, scenario.facts, scenario.results.main)
+        by_name = {fact.package.name: fact for fact in scenario.facts}
+        return render_packages(scenario.design, by_name, scenario.results.main)
 
     def test_the_headings_take_the_condition_of_the_design(self, with_beside: Scenario) -> None:
         text = self.render(with_beside)
@@ -204,6 +214,23 @@ class TestPackages:
     ) -> None:
         assert BESIDE_MARK not in self.render(without_beside)
 
+    def test_the_order_of_the_facts_does_not_change_the_section(
+        self, with_beside: Scenario
+    ) -> None:
+        design = with_beside.design
+        reversed_facts = tuple(reversed(with_beside.facts))
+        shuffled = render_study(design, reversed_facts, with_beside.results)
+
+        assert shuffled == render_study(design, with_beside.facts, with_beside.results)
+
+
+class TestStudy:
+    def test_the_six_sections_come_in_order(self, with_beside: Scenario) -> None:
+        text = render_study(with_beside.design, with_beside.facts, with_beside.results)
+        found = '\n'.join(line for line in text.splitlines() if line in SECTION_MARKS)
+
+        assert found == '\n'.join(SECTION_MARKS)
+
 
 class TestCorrelations:
     def test_beside_packages_get_their_own_heading(self, with_beside: Scenario) -> None:
@@ -227,12 +254,9 @@ class TestStability:
         self, with_beside: Scenario, mdformat_options: dict[str, object]
     ) -> None:
         main = with_beside.results.main
-        text = (
-            '\n\n'.join((
-                render_correlations(with_beside.design.controls, main),
-                render_packages(with_beside.design, with_beside.facts, main),
-            ))
-            + '\n'
-        )
+        by_name = {fact.package.name: fact for fact in with_beside.facts}
+        correlations = render_correlations(with_beside.design.controls, main)
+        packages = render_packages(with_beside.design, by_name, main)
+        text = f'{correlations}\n\n{packages}\n'
 
         assert mdformat.text(text, options=mdformat_options) == text

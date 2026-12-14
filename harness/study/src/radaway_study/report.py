@@ -20,7 +20,14 @@ if TYPE_CHECKING:
     from radaway_study.decision import FormulaEvidence, PackageEvidence
     from radaway_study.files import PackageFacts
     from radaway_study.packages import StudyPackage
-    from radaway_study.results import Measure, PackageRun, RunResult, Sample, StudyDesign
+    from radaway_study.results import (
+        Measure,
+        PackageRun,
+        RunResult,
+        Sample,
+        StudyDesign,
+        StudyResults,
+    )
 
 BESIDE_NOTE = 'These packages do not decide.'
 
@@ -184,7 +191,7 @@ def render_package_row(
 
 
 def render_package_table(
-    design: StudyDesign, facts: Sequence[PackageFacts], runs: Sequence[PackageRun]
+    design: StudyDesign, facts: Mapping[str, PackageFacts], runs: Sequence[PackageRun]
 ) -> str:
     header = (
         'Package',
@@ -199,16 +206,19 @@ def render_package_table(
         'Unreadable files',
         'Fix label check',
     )
-    pairs = zip(facts, runs, strict=True)
-    body = tuple(render_package_row(design.formulas, fact, run.sample) for fact, run in pairs)
+    body = tuple(
+        render_package_row(design.formulas, facts[run.sample.package.name], run.sample)
+        for run in runs
+    )
     return render_table(header, body)
 
 
-def render_packages(design: StudyDesign, facts: Sequence[PackageFacts], result: RunResult) -> str:
-    deciding = len(result.packages)
+def render_packages(
+    design: StudyDesign, facts: Mapping[str, PackageFacts], result: RunResult
+) -> str:
     note = f'Distinct values count the files with {design.condition}.'
-    table = render_package_table(design, facts[:deciding], result.packages)
-    beside_table = render_package_table(design, facts[deciding:], result.beside)
+    table = render_package_table(design, facts, result.packages)
+    beside_table = render_package_table(design, facts, result.beside)
     beside = render_beside(result.beside, beside_table)
     return f'## Packages\n\n{note}\n\n{table}{beside}'
 
@@ -240,3 +250,16 @@ def render_extras(design: StudyDesign, extras: Sequence[RunResult]) -> str:
         f'Each shows the scores against later fixes, {describe_adjustment(design.controls)}.'
     )
     return '\n\n'.join((intro, *(render_extra(design, extra) for extra in extras)))
+
+
+def render_study(design: StudyDesign, facts: Sequence[PackageFacts], results: StudyResults) -> str:
+    by_name = {fact.package.name: fact for fact in facts}
+    sections = (
+        render_headline(design, results.main.formulas),
+        render_verdicts(design.formulas, results.main.formulas),
+        render_support(design, results.main),
+        render_correlations(design.controls, results.main),
+        render_packages(design, by_name, results.main),
+        render_extras(design, results.extras),
+    )
+    return '\n\n'.join(sections)

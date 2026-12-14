@@ -2,14 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from radaway_study.report import (
-    render_correlations,
-    render_extras,
-    render_headline,
-    render_packages,
-    render_support,
-    render_verdicts,
-)
+from radaway_study.report import render_study
 from radaway_study.tables import format_code, render_table
 
 from radaway_hidden_coupling.runs import DESIGN
@@ -54,13 +47,5 @@ def render_pairs(listings: Sequence[PairListing]) -> str:
 def render_report(
     facts: Sequence[PackageFacts], results: StudyResults, listings: Sequence[PairListing]
 ) -> str:
-    sections = (
-        render_headline(DESIGN, results.main.formulas),
-        render_verdicts(DESIGN.formulas, results.main.formulas),
-        render_support(DESIGN, results.main),
-        render_correlations(DESIGN.controls, results.main),
-        render_packages(DESIGN, facts, results.main),
-        render_extras(DESIGN, results.extras),
-        render_pairs(listings),
-    )
-    return '\n\n'.join(sections) + '\n'
+    study = render_study(DESIGN, facts, results)
+    return f'{study}\n\n{render_pairs(listings)}\n'
