@@ -74,3 +74,34 @@ Beside, not deciding: SuperAGI, dagster, prefect, conda (the placement study's f
 - matplotlib, pylint and scrapy merge backported fixes into the history that is read, so some fixes count twice.
 - Links that are not imports (string paths, plugin registries, settings names) look hidden. That is what the measure claims to find, but it also marks agreed extension points.
 - A pass shows that the measure predicts fixes, not that hidden partners cause them.
+
+## Running it
+
+Make one full clone of each package in one folder, named as the table above names the package. A shallow clone lacks the history.
+
+```sh
+mkdir clones
+git clone https://github.com/celery/celery clones/celery
+git clone https://github.com/pylint-dev/pylint clones/pylint
+git clone https://github.com/scrapy/scrapy clones/scrapy
+git clone https://github.com/sphinx-doc/sphinx clones/sphinx
+git clone https://github.com/mitmproxy/mitmproxy clones/mitmproxy
+git clone https://github.com/matplotlib/matplotlib clones/matplotlib
+git clone https://github.com/sqlalchemy/sqlalchemy clones/sqlalchemy
+git clone https://github.com/TransformerOptimus/SuperAGI clones/SuperAGI
+git clone https://github.com/dagster-io/dagster clones/dagster
+git clone https://github.com/PrefectHQ/prefect clones/prefect
+git clone https://github.com/conda/conda clones/conda
+git clone https://github.com/django/django clones/django
+git clone https://github.com/twisted/twisted clones/twisted
+```
+
+Then read the clones and print the report:
+
+```sh
+uv run python -m radaway_hidden_coupling clones
+```
+
+The report is one Markdown text on standard output: the headline verdict, each formula's verdict, the scores per package, the correlation tables, the packages, the three extra runs, and for every deciding package the five hidden pairs that share the most commits up to the measured commit. It holds no date, duration or machine path, so two runs print the same text. A run takes about 20 minutes. A problem with a clone ends the command with exit code 1 and the message on standard error.
+
+`results.md` is the output of the command on the pinned commits, produced twice from separately made clones with identical output on 2026-12-14.
