@@ -53,6 +53,9 @@ class Layout:
         outbound = map(IMPORTED, self.imports.get(module, ()))
         return list(chain(inbound, outbound))
 
+    def count_importer_folders(self, module: str) -> Counter[PurePosixPath]:
+        return Counter(self.folders[importer] for importer in self.read_importers(module))
+
     def measure_drift(self, module: str) -> int | None:
         importers = self.read_importers(module)
         if not importers:
@@ -67,7 +70,7 @@ class Layout:
         if not importers:
             return None
 
-        counts = Counter(self.folders[importer] for importer in importers)
+        counts = self.count_importer_folders(module)
         current = self.sum_distances(self.folders[module], counts)
         best = min(self.sum_distances(candidate, counts) for candidate in self.candidates)
         return (current - best) / len(importers)
@@ -113,7 +116,8 @@ def measure_folder_pairs(
     return {pair: measure_folder_distance(*pair) for pair in pairs}
 
 
-def create_layout(folders: Mapping[str, PurePosixPath], links: Iterable[Link]) -> Layout:
+def create_layout(sources: Collection[SourceFile], links: Iterable[Link]) -> Layout:
+    folders = {source.module: PurePosixPath(source.path).parent for source in sources}
     kept = frozenset(link for link in links if check_link_between(link, folders))
     module_folders = set(folders.values())
     candidates = read_candidate_folders(module_folders)
@@ -132,6 +136,5 @@ def measure_placements(
     if not sources:
         return {}
 
-    folders = {source.module: PurePosixPath(source.path).parent for source in sources}
-    layout = create_layout(folders, links)
-    return {module: layout.place(module) for module in folders}
+    layout = create_layout(sources, links)
+    return {module: layout.place(module) for module in layout.folders}

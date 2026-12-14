@@ -1,7 +1,6 @@
 """The modules whose importers sit furthest from them, with the folders those importers are in."""
 
 import heapq
-from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
@@ -63,8 +62,7 @@ class Lister:
         if drift is None:
             return None
 
-        importers = self.layout.read_importers(source.module)
-        counts = Counter(self.layout.folders[importer] for importer in importers)
+        counts = self.layout.count_importer_folders(source.module)
         common = find_deepest_common_folder(*counts)
         path = self.locate(PurePosixPath(source.path))
         return ListedModule(
@@ -86,7 +84,6 @@ def build_listing(clones: Path, package: StudyPackage) -> Listing:
         if not sources:
             return Listing(package=package)
 
-        folders = {source.module: PurePosixPath(source.path).parent for source in sources}
-        layout = create_layout(folders, read_links(corpus))
+        layout = create_layout(sources, read_links(corpus))
         lister = Lister(root=package.folder.parent, layout=layout, sources=sources)
         return Listing(package=package, modules=lister.list_modules())
