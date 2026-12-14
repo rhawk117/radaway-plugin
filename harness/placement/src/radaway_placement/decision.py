@@ -22,6 +22,9 @@ class DecisionOptions:
     min_fixed_files: int = 30
 
 
+OPTIONS = DecisionOptions()
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PackageEvidence:
     formula_fixes: Score
@@ -29,7 +32,6 @@ class PackageEvidence:
     formula_churn: Score
     pack_churn: Score
     fixed_files: int
-    options: DecisionOptions = field(default_factory=DecisionOptions)
 
     @property
     def lead(self) -> Score:
@@ -61,7 +63,7 @@ class PackageEvidence:
         if not is_score(self.formula_fixes):
             return False
 
-        return self.formula_fixes >= self.options.min_score
+        return self.formula_fixes >= OPTIONS.min_score
 
     @property
     def has_wide_lead(self) -> bool:
@@ -69,7 +71,7 @@ class PackageEvidence:
         if not is_score(lead):
             return False
 
-        return lead >= self.options.min_lead
+        return lead >= OPTIONS.min_lead
 
     @property
     def meets_margins(self) -> bool:
@@ -81,7 +83,7 @@ class PackageEvidence:
 
     @property
     def has_enough_fixed_files(self) -> bool:
-        return self.fixed_files >= self.options.min_fixed_files
+        return self.fixed_files >= OPTIONS.min_fixed_files
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -89,7 +91,6 @@ class FormulaEvidence:
     packages: Sequence[PackageEvidence] = field(default_factory=tuple)
     combined: Combined | None
     combined_lead: Combined | None
-    options: DecisionOptions = field(default_factory=DecisionOptions)
 
     @property
     def supporting_packages(self) -> int:
@@ -103,25 +104,25 @@ class FormulaEvidence:
 
     @property
     def passes(self) -> bool:
-        return self.supporting_packages >= self.options.min_packages
+        return self.supporting_packages >= OPTIONS.min_packages
 
     @property
     def has_enough_fixed_packages(self) -> bool:
-        return self.fixed_packages >= self.options.min_packages
+        return self.fixed_packages >= OPTIONS.min_packages
 
     @property
     def range_reaches_score(self) -> bool:
         if self.combined is None:
             return True
 
-        return self.combined.high >= self.options.min_score
+        return self.combined.high >= OPTIONS.min_score
 
     @property
     def range_reaches_lead(self) -> bool:
         if self.combined_lead is None:
             return True
 
-        return self.combined_lead.high >= self.options.min_lead
+        return self.combined_lead.high >= OPTIONS.min_lead
 
     @property
     def range_reaches_margins(self) -> bool:
