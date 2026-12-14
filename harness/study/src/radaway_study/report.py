@@ -56,8 +56,8 @@ def render_beside(runs: Sequence[PackageRun], table: str) -> str:
     return f'\n\n### Beside packages\n\n{BESIDE_NOTE}\n\n{table}'
 
 
-def render_headline(design: StudyDesign, formulas: Mapping[str, FormulaEvidence]) -> str:
-    evidence = formulas[design.headline.label]
+def render_headline(design: StudyDesign, formulas: Mapping[Measure, FormulaEvidence]) -> str:
+    evidence = formulas[design.headline]
     return (
         f'# {design.title}\n\n'
         f'Headline: {design.headline.label} {evidence.verdict}, supported by '
@@ -75,9 +75,10 @@ def render_verdict_row(label: str, evidence: FormulaEvidence) -> Sequence[str]:
     )
 
 
-def render_verdicts(measures: Sequence[Measure], formulas: Mapping[str, FormulaEvidence]) -> str:
-    labels = (measure.label for measure in measures)
-    body = tuple(render_verdict_row(label, formulas[label]) for label in labels)
+def render_verdicts(
+    measures: Sequence[Measure], formulas: Mapping[Measure, FormulaEvidence]
+) -> str:
+    body = tuple(render_verdict_row(measure.label, formulas[measure]) for measure in measures)
     header = ('Formula', 'Verdict', 'Supporting packages', 'Combined score', 'Combined lead')
     note = 'Ranges are 95% ranges of the average over the packages.'
     return f'## Verdicts\n\n{render_table(header, body)}\n\n{note}'
@@ -99,7 +100,7 @@ def render_support_row(label: str, name: str, package: PackageEvidence) -> Seque
 
 def render_support_rows(measures: Sequence[Measure], result: RunResult) -> Iterable[Sequence[str]]:
     for formula in measures:
-        evidence = result.formulas[formula.label]
+        evidence = result.formulas[formula]
         for package_run, package in zip(result.packages, evidence.packages, strict=True):
             yield render_support_row(formula.label, package_run.sample.package.name, package)
 
@@ -121,10 +122,10 @@ def render_support(design: StudyDesign, result: RunResult) -> str:
 
 
 def render_correlation_rows(package_run: PackageRun) -> Iterable[Sequence[str]]:
-    for label, scores in package_run.scores.items():
+    for measure, scores in package_run.scores.items():
         yield (
             package_run.sample.package.name,
-            label,
+            measure.label,
             str(package_run.sample.files),
             format_score(scores.fixes_plain),
             format_score(scores.fixes_adjusted),
@@ -231,14 +232,14 @@ def render_extra_rows(
         yield (
             package_run.sample.package.name,
             str(package_run.sample.files),
-            *(format_score(package_run.scores[measure.label].fixes_adjusted) for measure in scored),
+            *(format_score(package_run.scores[measure].fixes_adjusted) for measure in scored),
         )
 
 
 def render_extra(design: StudyDesign, result: RunResult) -> str:
     header = ('Package', 'Files', *(measure.label for measure in (*design.formulas, design.pack)))
     verdicts = ', '.join(
-        f'{formula.label} {result.formulas[formula.label].verdict}' for formula in design.formulas
+        f'{formula.label} {result.formulas[formula].verdict}' for formula in design.formulas
     )
     table = render_table(header, render_extra_rows(design, result.packages))
     return f'### {result.label}\n\n{table}\n\nThe rule would say: {verdicts}.'

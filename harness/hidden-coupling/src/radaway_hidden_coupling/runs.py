@@ -24,14 +24,14 @@ if TYPE_CHECKING:
 
 MIN_PAST_COMMITS = 3
 
-HIDDEN_PARTNERS = Measure(label='hidden partners', column='hidden_partners')
-HIDDEN_STRENGTH = Measure(label='hidden strength', column='hidden_strength')
-HIDDEN_SHARE = Measure(label='hidden share', column='hidden_share')
-UNREACHABLE_PARTNERS = Measure(label='unreachable partners', column='unreachable_partners')
-CODE_LINES = Measure(label='code lines', column='code_lines')
-PAST_COMMITS = Measure(label='past commits', column='past_commits')
-PACK_WEIGHT = Measure(label='pack weight', column='pack_weight')
-VISIBLE_PARTNERS = Measure(label='visible partners', column='visible_partners')
+HIDDEN_PARTNERS = Measure(label='hidden partners')
+HIDDEN_STRENGTH = Measure(label='hidden strength')
+HIDDEN_SHARE = Measure(label='hidden share')
+UNREACHABLE_PARTNERS = Measure(label='unreachable partners')
+CODE_LINES = Measure(label='code lines')
+PAST_COMMITS = Measure(label='past commits')
+PACK_WEIGHT = Measure(label='pack weight')
+VISIBLE_PARTNERS = Measure(label='visible partners')
 
 DESIGN = StudyDesign(
     title='Hidden coupling study',
@@ -46,14 +46,14 @@ DESIGN = StudyDesign(
 
 def observe_row(facts: FileFacts, coupling: Coupling) -> Observation:
     values = {
-        HIDDEN_PARTNERS.column: coupling.hidden_partners,
-        HIDDEN_STRENGTH.column: coupling.hidden_strength,
-        HIDDEN_SHARE.column: coupling.hidden_share,
-        UNREACHABLE_PARTNERS.column: coupling.unreachable_partners,
-        CODE_LINES.column: facts.code_lines,
-        PAST_COMMITS.column: coupling.past_commits,
-        PACK_WEIGHT.column: facts.pack_weight,
-        VISIBLE_PARTNERS.column: coupling.visible_partners,
+        HIDDEN_PARTNERS: coupling.hidden_partners,
+        HIDDEN_STRENGTH: coupling.hidden_strength,
+        HIDDEN_SHARE: coupling.hidden_share,
+        UNREACHABLE_PARTNERS: coupling.unreachable_partners,
+        CODE_LINES: facts.code_lines,
+        PAST_COMMITS: coupling.past_commits,
+        PACK_WEIGHT: facts.pack_weight,
+        VISIBLE_PARTNERS: coupling.visible_partners,
     }
     return Observation(values=values, fixes=facts.outcome.fixes, churn=facts.outcome.churn)
 
@@ -81,7 +81,7 @@ class CouplingRun:
 
     def sample(self, package_rows: CouplingRows) -> Sample:
         observations = self.select(package_rows.rows)
-        return Sample(package=package_rows.facts.package, observations=observations, design=DESIGN)
+        return Sample(package=package_rows.facts.package, observations=observations)
 
 
 MAIN_RUN = CouplingRun(label='modules changed by at least 3 past commits')

@@ -7,7 +7,13 @@ import pytest
 from radaway_hidden_coupling.formulas import Coupling, ImportMap
 from radaway_hidden_coupling.past import Past
 from radaway_hidden_coupling.rows import CouplingRow, CouplingRows
-from radaway_hidden_coupling.runs import DESIGN, EXTRA_RUNS, MAIN_RUN, build_samples
+from radaway_hidden_coupling.runs import (
+    DESIGN,
+    EXTRA_RUNS,
+    HIDDEN_PARTNERS,
+    MAIN_RUN,
+    build_samples,
+)
 from radaway_radengine.corpus.domain import Corpus
 from radaway_study.files import FileFacts, PackageFacts
 from radaway_study.outcomes import FileOutcome
@@ -112,12 +118,12 @@ class TestRuns:
 
         samples = build_samples(unguarded, (made_up_rows,), ())
 
-        assert set(samples.deciding[0].read_series('hidden_partners')) == {1}
+        assert set(samples.deciding[0].read_series(HIDDEN_PARTNERS)) == {1}
 
     def test_the_main_run_reads_the_plain_coupling(self, made_up_rows: CouplingRows) -> None:
         samples = build_samples(MAIN_RUN, (made_up_rows,), ())
 
-        assert set(samples.deciding[0].read_series('hidden_partners')) == {3}
+        assert set(samples.deciding[0].read_series(HIDDEN_PARTNERS)) == {3}
 
     def test_each_extra_run_changes_one_thing_from_the_main_run(self) -> None:
         changed = {

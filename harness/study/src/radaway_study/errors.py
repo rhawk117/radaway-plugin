@@ -1,4 +1,4 @@
-"""Why a study package cannot be unpacked: an unreadable clone, or one without the commit."""
+"""Why a study cannot run: an unreadable clone, one without the commit, or a repeated measure label."""
 
 from typing import TYPE_CHECKING
 
@@ -25,3 +25,9 @@ class CloneLacksCommitError(StudyError):
         self.package = package
         self.commit = commit
         super().__init__(f'the clone of {package} lacks commit {commit}')
+
+
+class RepeatedMeasureLabelError(StudyError):
+    def __init__(self, *, label: str) -> None:
+        self.label = label
+        super().__init__(f'the study design names more than one measure {label!r}')

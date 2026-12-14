@@ -103,7 +103,7 @@ class TestScoreBounds:
             out |= {
                 f'{result.label}: {measure.label}'
                 for measure in DESIGN.measures
-                if not check_bounded(package.scores[measure.label])
+                if not check_bounded(package.scores[measure])
             }
         return out
 

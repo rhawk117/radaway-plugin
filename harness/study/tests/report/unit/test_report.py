@@ -35,12 +35,12 @@ if TYPE_CHECKING:
     from radaway_study.results import StudyResults
 
 DECIDING = 5
-ALPHA = Measure(label='alpha', column='alpha')
-BETA = Measure(label='beta', column='beta')
-SIZE = Measure(label='size', column='size')
-WEIGHT = Measure(label='weight', column='weight')
-SPAN = Measure(label='span', column='span')
-PACK = Measure(label='pack', column='pack')
+ALPHA = Measure(label='alpha')
+BETA = Measure(label='beta')
+SIZE = Measure(label='size')
+WEIGHT = Measure(label='weight')
+SPAN = Measure(label='span')
+PACK = Measure(label='pack')
 PACK_VALUES = dict(enumerate((3, 1, 4, 1, 5, 9, 2, 6), start=1))
 INDEXES = tuple(PACK_VALUES)
 SIZE_VALUE = 10
@@ -71,12 +71,12 @@ SECTION_MARKS = (
 
 def build_observation(index: int) -> Observation:
     values = {
-        ALPHA.column: index,
-        BETA.column: -index,
-        SIZE.column: SIZE_VALUE,
-        WEIGHT.column: WEIGHT_VALUE,
-        SPAN.column: SPAN_VALUE,
-        PACK.column: PACK_VALUES[index],
+        ALPHA: index,
+        BETA: -index,
+        SIZE: SIZE_VALUE,
+        WEIGHT: WEIGHT_VALUE,
+        SPAN: SPAN_VALUE,
+        PACK: PACK_VALUES[index],
     }
     return Observation(values=values, fixes=index, churn=CHURN_STEP * index)
 
@@ -87,9 +87,9 @@ def build_package(name: str) -> StudyPackage:
     )
 
 
-def build_sample(package: StudyPackage, design: StudyDesign) -> Sample:
+def build_sample(package: StudyPackage) -> Sample:
     observations = tuple(map(build_observation, INDEXES))
-    return Sample(package=package, observations=observations, design=design)
+    return Sample(package=package, observations=observations)
 
 
 def build_facts(package: StudyPackage) -> PackageFacts:
@@ -108,8 +108,8 @@ def build_scenario(design: StudyDesign, *, beside: int) -> Scenario:
     sides = map('beside{}'.format, range(beside))
     packages = tuple(map(build_package, names))
     side_packages = tuple(map(build_package, sides))
-    deciding = tuple(build_sample(package, design) for package in packages)
-    beside_samples = tuple(build_sample(package, design) for package in side_packages)
+    deciding = tuple(build_sample(package) for package in packages)
+    beside_samples = tuple(build_sample(package) for package in side_packages)
     main = RunSamples(label='main', deciding=deciding, beside=beside_samples)
     extra = RunSamples(label='extra', deciding=deciding)
     everyone = itertools.chain(packages, side_packages)

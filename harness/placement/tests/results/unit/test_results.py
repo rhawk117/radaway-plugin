@@ -23,7 +23,6 @@ PACK_WEIGHTS = (3, 1, 4, 1, 5, 9, 2, 6)
 LINKED = 8
 PACKAGE_COUNT = 4
 ALL_FILES = LINKED + 1
-FORMULA_LABELS = tuple(formula.label for formula in FORMULAS)
 SHARE_SCALE = 10
 CHURN_STEP = 10
 UNGUARDED_AWAY = 2
@@ -115,10 +114,10 @@ class TestRuns:
         first, _, _ = single_study.extras
         [package] = first.packages
         [unlinked] = (
-            item for item in package.sample.observations if not item.values[IMPORTER_COUNT.column]
+            item for item in package.sample.observations if not item.values[IMPORTER_COUNT]
         )
 
-        scores = [unlinked.values[formula.column] for formula in FORMULAS]
+        scores = [unlinked.values[formula] for formula in FORMULAS]
 
         assert set(scores) == {0}
 
@@ -139,9 +138,9 @@ class TestVerdicts:
     def find_missing_verdicts(self, study: StudyResults) -> set[str]:
         results = (study.main, *study.extras)
         return {
-            f'{result.label}: {label}'
-            for result, label in itertools.product(results, FORMULA_LABELS)
-            if label not in result.formulas
+            f'{result.label}: {formula.label}'
+            for result, formula in itertools.product(results, FORMULAS)
+            if formula not in result.formulas
         }
 
     def test_every_formula_has_a_verdict_in_every_run(self, repeated_study: StudyResults) -> None:

@@ -1,10 +1,12 @@
 """The scores and the verdicts a study design computes from observations."""
 
+from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 import pytest
 from radaway_study.decision import DecisionOptions
+from radaway_study.errors import RepeatedMeasureLabelError
 from radaway_study.packages import StudyPackage
 from radaway_study.results import (
     Measure,
@@ -33,11 +35,11 @@ SIZE_VALUE = 10
 ALL_FILES = len(PACK_WEIGHTS)
 FEW_FILES = 3
 PACKAGE_COUNT = 4
-SCORE = Measure(label='score', column='score')
-REVERSED = Measure(label='reversed', column='reversed')
-SIZE = Measure(label='size', column='size')
-PACK = Measure(label='pack', column='pack')
-TIMES = Measure(label='times', column='times')
+SCORE = Measure(label='score')
+REVERSED = Measure(label='reversed')
+SIZE = Measure(label='size')
+PACK = Measure(label='pack')
+TIMES = Measure(label='times')
 DESIGN = StudyDesign(
     title='Demo study',
     condition='3 or more past commits',
@@ -51,11 +53,11 @@ DESIGN = StudyDesign(
 
 def build_observation(index: int) -> Observation:
     values = {
-        SCORE.column: index,
-        REVERSED.column: -index,
-        SIZE.column: SIZE_VALUE,
-        PACK.column: PACK_WEIGHTS[index - 1],
-        TIMES.column: index,
+        SCORE: index,
+        REVERSED: -index,
+        SIZE: SIZE_VALUE,
+        PACK: PACK_WEIGHTS[index - 1],
+        TIMES: index,
     }
     return Observation(values=values, fixes=index, churn=CHURN_STEP * index)
 
@@ -63,7 +65,7 @@ def build_observation(index: int) -> Observation:
 def build_sample(package: StudyPackage, files: int) -> Sample:
     indexes = range(1, files + 1)
     observations = tuple(map(build_observation, indexes))
-    return Sample(package=package, observations=observations, design=DESIGN)
+    return Sample(package=package, observations=observations)
 
 
 BESIDE_SAMPLE = build_sample(BESIDE_PACKAGE, ALL_FILES)
@@ -91,7 +93,7 @@ class TestDesign:
 class TestScores:
     def test_a_formula_that_ranks_like_the_fixes_scores_one(self) -> None:
         [package, *_] = build_run(ALL_FILES, PACKAGE_COUNT).packages
-        scores = package.scores[SCORE.label]
+        scores = package.scores[SCORE]
 
         assert scores.fixes_plain == pytest.approx(1.0)
         assert scores.fixes_adjusted == pytest.approx(1.0)
@@ -99,34 +101,34 @@ class TestScores:
     def test_a_control_has_no_adjusted_score(self) -> None:
         [package, *_] = build_run(ALL_FILES, PACKAGE_COUNT).packages
 
-        assert package.scores[SIZE.label].fixes_adjusted is None
+        assert package.scores[SIZE].fixes_adjusted is None
 
     def test_a_package_with_few_files_has_no_score(self) -> None:
         [package, *_] = build_run(FEW_FILES, PACKAGE_COUNT).packages
 
-        assert package.scores[SCORE.label].fixes_plain is None
+        assert package.scores[SCORE].fixes_plain is None
 
 
 class TestVerdicts:
     def test_a_formula_that_beats_the_pack_in_every_package_passes(self) -> None:
         result = build_run(ALL_FILES, PACKAGE_COUNT)
 
-        assert result.formulas[SCORE.label].verdict == 'passes'
+        assert result.formulas[SCORE].verdict == 'passes'
 
     def test_a_formula_that_ranks_against_the_fixes_does_not_pass(self) -> None:
         result = build_run(ALL_FILES, PACKAGE_COUNT)
 
-        assert result.formulas[REVERSED.label].verdict == 'fails'
+        assert result.formulas[REVERSED].verdict == 'fails'
 
     def test_packages_with_few_files_leave_the_verdict_open(self) -> None:
         result = build_run(FEW_FILES, PACKAGE_COUNT)
 
-        assert result.formulas[SCORE.label].verdict == 'cannot be told'
+        assert result.formulas[SCORE].verdict == 'cannot be told'
 
     def test_every_formula_has_a_verdict(self) -> None:
         result = build_run(ALL_FILES, PACKAGE_COUNT)
 
-        assert set(result.formulas) == {SCORE.label, REVERSED.label}
+        assert set(result.formulas) == {SCORE, REVERSED}
 
 
 class TestBesidePackages:
@@ -140,7 +142,7 @@ class TestBesidePackages:
         result = self.build_with_beside((BESIDE_SAMPLE,))
         [package] = result.beside
 
-        assert set(package.scores) == {measure.label for measure in DESIGN.measures}
+        assert set(package.scores) == set(DESIGN.measures)
 
     def test_a_beside_package_never_counts_toward_a_verdict(self) -> None:
         plain = self.build_with_beside(())
@@ -166,3 +168,10 @@ class TestStudy:
 
         assert results.main.label == 'main'
         assert extra_result.label == 'extra'
+
+    def test_a_design_that_repeats_a_label_stops_with_an_error_naming_it(self) -> None:
+        repeated = replace(DESIGN, controls=(Measure(label=SCORE.label),))
+        main = RunSamples(label='main', deciding=(build_sample(PACKAGE, ALL_FILES),))
+
+        with pytest.raises(RepeatedMeasureLabelError, match='score'):
+            compute_study(main, (), repeated)

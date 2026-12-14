@@ -23,12 +23,12 @@ if TYPE_CHECKING:
 
     from radaway_placement.rows import FileRow, PackageRows
 
-PLAIN_DRIFT = Measure(label='plain drift', column='drift')
-MOVE_GAIN = Measure(label='move gain', column='move_gain')
-OUTSIDE_SHARE = Measure(label='outside share', column='outside_share')
-CODE_LINES = Measure(label='code lines', column='code_lines')
-IMPORTER_COUNT = Measure(label='importer count', column='importers')
-PACK_WEIGHT = Measure(label='pack weight', column='pack_weight')
+PLAIN_DRIFT = Measure(label='plain drift')
+MOVE_GAIN = Measure(label='move gain')
+OUTSIDE_SHARE = Measure(label='outside share')
+CODE_LINES = Measure(label='code lines')
+IMPORTER_COUNT = Measure(label='importer count')
+PACK_WEIGHT = Measure(label='pack weight')
 FORMULAS = (PLAIN_DRIFT, MOVE_GAIN, OUTSIDE_SHARE)
 
 DESIGN = StudyDesign(
@@ -45,12 +45,12 @@ ZERO_SCORED = ModulePlacement()
 def observe_row(facts: FileFacts, placement: ModulePlacement) -> Observation:
     scored = placement if placement.importers > 0 else ZERO_SCORED
     values = {
-        PLAIN_DRIFT.column: scored.drift or 0,
-        MOVE_GAIN.column: scored.move_gain or 0.0,
-        OUTSIDE_SHARE.column: scored.outside_share or 0.0,
-        CODE_LINES.column: facts.code_lines,
-        IMPORTER_COUNT.column: placement.importers,
-        PACK_WEIGHT.column: facts.pack_weight,
+        PLAIN_DRIFT: scored.drift or 0,
+        MOVE_GAIN: scored.move_gain or 0.0,
+        OUTSIDE_SHARE: scored.outside_share or 0.0,
+        CODE_LINES: facts.code_lines,
+        IMPORTER_COUNT: placement.importers,
+        PACK_WEIGHT: facts.pack_weight,
     }
     return Observation(values=values, fixes=facts.outcome.fixes, churn=facts.outcome.churn)
 
@@ -78,7 +78,7 @@ class Run:
 
     def sample(self, package_rows: PackageRows) -> Sample:
         observations = self.select(package_rows.rows)
-        return Sample(package=package_rows.facts.package, observations=observations, design=DESIGN)
+        return Sample(package=package_rows.facts.package, observations=observations)
 
     def collect(self, rows: Sequence[PackageRows]) -> RunSamples:
         deciding = tuple(map(self.sample, rows))
