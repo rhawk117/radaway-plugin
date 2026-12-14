@@ -68,16 +68,20 @@ class Resolution:
 def read_receiver(value: ast.expr) -> str:
     if isinstance(value, ast.Name):
         return value.id
+
     if isinstance(value, ast.Call) and read_tail_name(value.func) == SUPER_RECEIVER:
         return SUPER_RECEIVER
+
     return UNKNOWN_RECEIVER
 
 
 def read_call_shape(function: ast.expr) -> CallShape | None:
     if isinstance(function, ast.Name):
         return CallShape(name=function.id, receiver=NO_RECEIVER)
+
     if not isinstance(function, ast.Attribute):
         return None
+
     return CallShape(name=function.attr, receiver=read_receiver(function.value))
 
 
@@ -206,8 +210,10 @@ class Resolver:
         named = tuple(unit for unit in candidates if match_receiver(receiver, unit.owner))
         if named:
             return pick_single(named)
+
         if name in BUILTIN_METHODS or check_dunder(name):
             return Resolution()
+
         return pick_single(candidates)
 
     def resolve_super(self, name: str, caller: Unit) -> Resolution:
@@ -240,12 +246,17 @@ class Resolver:
         imported = table.get(shape.receiver or shape.name)
         if not shape.receiver and imported:
             return self.find_exported(imported.module, imported.name)
+
         if not shape.receiver:
             return self.find_exported(caller.source.module, shape.name)
+
         if shape.receiver in RECEIVER_NAMES:
             return self.resolve_own_method(shape.name, caller)
+
         if shape.receiver == SUPER_RECEIVER:
             return self.resolve_super(shape.name, caller)
+
         if imported:
             return self.resolve_member(imported, shape.name)
+
         return self.resolve_method(shape.name, shape.receiver)

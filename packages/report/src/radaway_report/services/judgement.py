@@ -78,11 +78,8 @@ class Judgement:
         report = start_report(self.evidence.subject, ReportKind.JUDGEMENT, (CORRECTNESS_SECTION,))
         after = summarize_reading(self.evidence.reading)
         before = self.baseline.reading
-        readings = (
-            {BEFORE_READING: before, AFTER_READING: after}
-            if before is not None
-            else {AFTER_READING: after}
-        )
+        earlier = {BEFORE_READING: before} if before is not None else {}
+        readings = {**earlier, AFTER_READING: after}
         return msgspec.structs.replace(
             report,
             files=self.change.files,

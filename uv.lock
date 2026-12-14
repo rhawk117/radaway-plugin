@@ -11,6 +11,7 @@ members = [
     "radaway-history",
     "radaway-instructions",
     "radaway-packcheck",
+    "radaway-placement",
     "radaway-plugin",
     "radaway-radengine",
     "radaway-report",
@@ -770,6 +771,33 @@ requires-dist = [
     { name = "radaway-astgrep", editable = "packages/astgrep" },
     { name = "radaway-core", editable = "packages/core" },
     { name = "radaway-fallout", editable = "packages/fallout" },
+    { name = "radaway-radengine", editable = "packages/radengine" },
+]
+
+[[package]]
+name = "radaway-placement"
+version = "0.1.0"
+source = { editable = "harness/placement" }
+dependencies = [
+    { name = "cyclopts" },
+    { name = "msgspec" },
+    { name = "pygit2" },
+    { name = "radaway-astgrep" },
+    { name = "radaway-core" },
+    { name = "radaway-dosimeter" },
+    { name = "radaway-history" },
+    { name = "radaway-radengine" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cyclopts", specifier = "==5.5.3" },
+    { name = "msgspec", specifier = ">=0.22.0" },
+    { name = "pygit2", specifier = ">=1.21.0" },
+    { name = "radaway-astgrep", editable = "packages/astgrep" },
+    { name = "radaway-core", editable = "packages/core" },
+    { name = "radaway-dosimeter", editable = "packages/dosimeter" },
+    { name = "radaway-history", editable = "packages/history" },
     { name = "radaway-radengine", editable = "packages/radengine" },
 ]
 

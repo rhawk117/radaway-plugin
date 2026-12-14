@@ -91,8 +91,10 @@ def read_matched(node: ast.Match) -> Discrimination | None:
 def read_discrimination(node: ast.AST) -> Discrimination | None:
     if isinstance(node, ast.Compare):
         return read_compared(node)
+
     if isinstance(node, ast.Match):
         return read_matched(node)
+
     return None
 
 

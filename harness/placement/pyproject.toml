@@ -1,0 +1,30 @@
+[project]
+name = "radaway-placement"
+version = "0.1.0"
+description = "Development-only experiment: does placement drift predict which files later need fixing"
+readme = "README.md"
+authors = [
+    { name = "rhawk117", email = "noplaceLike127dot0dot0dot1@proton.me" },
+]
+requires-python = ">=3.14"
+dependencies = [
+    "cyclopts==5.5.3",
+    "msgspec>=0.22.0",
+    "pygit2>=1.21.0",
+    "radaway-astgrep",
+    "radaway-core",
+    "radaway-dosimeter",
+    "radaway-history",
+    "radaway-radengine",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+radaway-astgrep = { workspace = true }
+radaway-core = { workspace = true }
+radaway-dosimeter = { workspace = true }
+radaway-history = { workspace = true }
+radaway-radengine = { workspace = true }

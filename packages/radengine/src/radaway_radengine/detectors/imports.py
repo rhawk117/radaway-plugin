@@ -52,12 +52,47 @@ class ImportEdge:
         return self.target != self.source.module
 
 
-def place_child(child: ast.AST, placement: Placement) -> Placement:
+def check_type_checking_name(test: ast.expr) -> bool:
+    if isinstance(test, ast.Name):
+        return test.id == TYPE_CHECKING_GUARD
+    return isinstance(test, ast.Attribute) and test.attr == TYPE_CHECKING_GUARD
+
+
+def check_type_checking_only(test: ast.expr) -> bool:
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
+        return any(map(check_type_checking_only, test.values))
+    return check_type_checking_name(test)
+
+
+def check_type_checking_negated(test: ast.expr) -> bool:
+    return (
+        isinstance(test, ast.UnaryOp)
+        and isinstance(test.op, ast.Not)
+        and check_type_checking_name(test.operand)
+    )
+
+
+def list_guarded_branch(node: ast.AST) -> Sequence[ast.stmt]:
+    if not isinstance(node, ast.If):
+        return ()
+
+    if check_type_checking_only(node.test):
+        return node.body
+
+    if check_type_checking_negated(node.test):
+        return node.orelse
+
+    return ()
+
+
+def place_child(child: ast.AST, parent: PlacedNode) -> Placement:
     if check_function_node(child):
         return Placement.FUNCTION
-    if isinstance(child, ast.If) and TYPE_CHECKING_GUARD in ast.unparse(child.test):
+
+    if any(child is statement for statement in list_guarded_branch(parent.node)):
         return Placement.GUARDED
-    return placement
+
+    return parent.placement
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -71,18 +106,16 @@ class PlacedNode:
 
     def build_edges(self, source: SourceFile) -> Iterator[ImportEdge]:
         for node in self.list_imports():
+            placement = place_child(node, self)
             for target in read_import_targets(source, node):
-                yield ImportEdge(source=source, target=target, placement=self.placement, node=node)
+                yield ImportEdge(source=source, target=target, placement=placement, node=node)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlacementEdges:
     def list_neighbours(self, node: PlacedNode) -> Iterator[PlacedNode]:
         children = ast.iter_child_nodes(node.node)
-        return (
-            PlacedNode(node=child, placement=place_child(child, node.placement))
-            for child in children
-        )
+        return (PlacedNode(node=child, placement=place_child(child, node)) for child in children)
 
 
 def read_source_edges(source: SourceFile) -> Iterator[ImportEdge]:

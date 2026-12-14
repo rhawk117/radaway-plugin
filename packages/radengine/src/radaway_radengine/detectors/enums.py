@@ -22,7 +22,7 @@ FLAG_RADIX = 2
 FEWEST_MEMBERS = 2
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(slots=True, frozen=True, kw_only=True)
 class EnumMember:
     name: str
     value: object
@@ -49,7 +49,7 @@ def list_counted_values(members: Sequence[EnumMember]) -> Sequence[object]:
     return tuple(position for position, _ in enumerate(members, start=FIRST_COUNT))
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(slots=True, frozen=True, kw_only=True)
 class EnumBody:
     info: ClassInfo
     members: Sequence[EnumMember] = ()
@@ -61,8 +61,10 @@ class EnumBody:
     def derive_auto_values(self) -> Sequence[object]:
         if self.bases & STRING_BASES:
             return list_lowered_names(self.members)
+
         if self.bases & FLAG_BASES:
             return list_flag_values(self.members)
+
         return list_counted_values(self.members)
 
     def check_spelled(self) -> bool:
@@ -82,7 +84,7 @@ def check_enum_bases(bases: Sequence[str]) -> bool:
     return not ENUM_BASES.isdisjoint(bases)
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(slots=True, frozen=True, kw_only=True)
 class SpelledEnumValues:
     limits: Limits
 

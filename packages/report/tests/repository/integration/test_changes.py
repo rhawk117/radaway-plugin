@@ -117,3 +117,14 @@ class TestOpenedSubfolder:
     def test_hunks_are_keyed_from_the_opened_folder(self, opened_repository: Repository) -> None:
         [file] = opened_repository.read_hunks('HEAD', ('pkg/a.py',))
         assert file == 'pkg/a.py'
+
+
+class TestRepositoryWithoutCommits:
+    @pytest.fixture
+    def empty_repository(self, scratch_repository: ScratchRepository) -> Repository:
+        scratch_repository.runner.run('git', 'init', '-q', '-b', 'main')
+        return open_repository(scratch_repository.root)
+
+    def test_reading_its_revision_is_refused(self, empty_repository: Repository) -> None:
+        with pytest.raises(UnknownRevisionError):
+            empty_repository.read_revision('HEAD')

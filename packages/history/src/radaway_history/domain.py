@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import msgspec
 
 MIN_TOGETHER = 3
+WHOLE_HISTORY = -1
 PAIR_SIZE = 2
 FILES_PART = operator.attrgetter('files')
 COUPLING_ORDER = operator.attrgetter('ratio', 'together')
@@ -40,9 +41,30 @@ class RankingOptions:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Rename:
+    old: str
+    new: str
+    lines: int = 0
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CommitRange:
+    base: str
+    tip: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadOptions:
+    follow_renames: bool = False
+    span: CommitRange | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Commit:
     files: tuple[str, ...]
     lines: Counter[str]
+    subject: str = ''
+    renames: Sequence[Rename] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

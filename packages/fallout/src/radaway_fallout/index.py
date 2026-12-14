@@ -26,8 +26,10 @@ PATH_KEY = operator.attrgetter('source.path')
 def read_code_node(source: SourceFile, node: ast.stmt) -> Sequence[Unit]:
     if check_function_node(node):
         return (Unit(kind=UnitKind.CODE, source=source, node=node, owner=None),)
+
     if not isinstance(node, ast.ClassDef):
         return ()
+
     members = filter(check_function_node, node.body)
     return tuple(
         Unit(kind=UnitKind.CODE, source=source, node=member, owner=node) for member in members

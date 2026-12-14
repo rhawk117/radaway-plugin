@@ -66,12 +66,18 @@ class Repository:
         except GitError as error:
             raise UnknownRevisionError(root=self.root, revision=revision) from error
 
+    def read_branch(self) -> str:
+        if self.git.head_is_detached:
+            return DETACHED_BRANCH
+
+        return self.git.head.shorthand
+
     def read_revision(self, base: str) -> Revision:
         return Revision(
             repo=str(self.root),
             base=self.resolve_revision(base).short_id,
             head=self.resolve_revision(HEAD_REVISION).short_id,
-            branch=DETACHED_BRANCH if self.git.head_is_detached else self.git.head.shorthand,
+            branch=self.read_branch(),
         )
 
     def list_changed(self, base: str, scopes: Sequence[str]) -> Sequence[str]:

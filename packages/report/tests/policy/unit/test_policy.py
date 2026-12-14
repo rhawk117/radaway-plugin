@@ -65,16 +65,22 @@ class ReportState:
         expected: set[type[Exception]] = set()
         if self.pending:
             expected.add(PendingFindingError)
+
         if not self.section_filled:
             expected.add(EmptySectionError)
+
         if self.section_filled and self.open_row:
             expected.add(OpenCorrectnessRowError)
+
         if self.fixed and not self.gated:
             expected.add(UngatedFixError)
+
         if self.fixed and not self.read:
             expected.add(MissingFinalReadingError)
+
         if self.fixed and self.still_firing:
             expected.add(StillFiringError)
+
         return expected
 
 

@@ -48,4 +48,5 @@ class TestLedgerFallout:
         assert {weight.file for weight in scoped.weights} == {'ledger/report.py'}
 
     def test_the_untested_function_is_listed(self, whole: FalloutReport) -> None:
-        assert whole.untested_functions == len(whole.untested) == 1
+        assert whole.untested_functions == 1
+        assert len(whole.untested) == 1

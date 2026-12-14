@@ -1,20 +1,20 @@
 # radaway: planned features brief for Claude Code
 
-As of 2026-12-12 · Ryan (rhawk117)
+As of 2026-12-13 · Ryan (rhawk117)
 
 ## Purpose and current state
 
-This brief tells Claude Code what is planned for radaway and how Ryan expects the work done. Nothing under "Planned" is built. All of it is on hold until Ryan says which spike starts first.
+This brief tells Claude Code what is planned for radaway and how Ryan expects the work done. The first spike, placement drift, ran on 2026-12-13 and failed its gate. Nothing else under "Planned" is built, and all of it is on hold until Ryan says which spike comes next.
 
 radaway is a Claude Code plugin, a Python uv workspace, that measures structural debt and reports it as a radiation dose in gray (Gy). It is ported from radaway 1.3.0, a Copilot CLI plugin.
 
 | Area | State |
 | --- | --- |
-| Packages | `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck`, plus `harness/testkit` |
+| Packages | `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck`, plus `harness/testkit` and `harness/placement` (the placement drift experiment, not shipped) |
 | Rule pack | 65 ast-grep rules, 5 of them for test files only (`tests.yml`); every rule carries one principle |
 | Detectors | 28 dynamically evaluated detectors in `radengine` (data clumps, tramp parameters, import cycles, `enum-spelled-values`, `defensive-none` and more) |
-| Tests | 311, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.2% line coverage |
-| Self-check | every rule and detector runs over the packages, the hooks, `harness/testkit/src`, the CI scripts and all tests, with no hits |
+| Tests | 490, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.2% line coverage |
+| Self-check | every rule and detector runs over the packages, the hooks, `harness/testkit/src`, `harness/placement/src`, the CI scripts and all tests, with no hits |
 | Doses | package alone: httpx 13.07 Gy, SuperAGI 18.81 Gy, radaway 0.0 Gy; with tests: 7.01, 14.13 and 0.0 Gy |
 | Git | committed in batches on `feat/repository-setup` |
 
@@ -159,7 +159,7 @@ Uses: review cost of a change (changed functions plus forced lookups outside the
 
 ## Sequencing and acceptance
 
-Nothing starts until Ryan names the first spike. When he does, work in this order, and stop at each gate to report:
+Nothing more starts until Ryan names the next spike. When he does, work in this order, and stop at each gate to report:
 
 1. **Spikes on existing data, no new dependency.** Placement drift, hidden coupling and connascence by distance reuse imports, co-change and current detectors. Gate: each one, on httpx, SuperAGI and radaway, ranks files against fix commits and churn better than the existing pack, by rank correlation.
 2. **The shared code map.** One model built per run that every later measure queries. Gate: existing detectors produce identical findings when moved onto it.
@@ -184,7 +184,7 @@ Do not decide these. Ask, with the evidence, and wait.
 
 | Decision | Context |
 | --- | --- |
-| Which spike starts first | the design is on hold until he chooses |
+| Which spike comes next | placement drift was chosen first and ran on 2026-12-13; it fails its gate (`docs/design.md`); hidden coupling and connascence by distance are left from step 1 |
 | Name of the shared code map | propose candidates as a table |
 | stdlib `ast` or ast-grep-py for the test-burden spike | `ast` is Python-only; ast-grep-py is language-neutral but unproven on every node kind |
 | Measuring test-suite correctness | Ryan has a specific idea he has not described yet; wait for it before designing anything in this area |
