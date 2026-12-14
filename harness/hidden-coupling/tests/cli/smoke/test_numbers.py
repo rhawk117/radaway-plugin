@@ -1,4 +1,14 @@
-"""The study command line over a small made-up history: every printed number worked out by hand."""
+"""The study command line over a small made-up history, every printed number worked out by hand.
+
+Three commits change a, b and c; three more change c, d and e. Only a imports b.
+Files a to e have 3, 3, 6, 3 and 3 past commits. Their partners are
+a: b (imported) and c; b: a (imported) and c; c: a, b, d, e; d: c, e; e: c, d.
+So hidden partners are 1, 1, 4, 2, 2 and visible partners 1, 1, 0, 0, 0.
+A feature commit that is no fix comes after the measured commit, then three fixes
+leave later fixes of 0, 1, 3, 1, 2 for a to e. Rank scores (ties share the mean rank) give
+hidden partners 8 / sqrt(9 * 9.5) = 0.865, visible partners -6.25 / sqrt(7.5 * 9.5) = -0.740
+and past commits 5 / sqrt(5 * 9.5) = 0.725.
+"""
 
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -51,11 +61,9 @@ class Scenario:
     later: Sequence[Edit] = ()
 
 
-# Three commits change a, b and c; three more change c, d and e. Only a imports b.
 ABC = Edit(subject='base', paths=(FIRST, SECOND, THIRD))
 CDE = Edit(subject='base', paths=(THIRD, FOURTH, FIFTH))
 FIRST_TWO = Edit(subject='base', paths=(FIRST, SECOND))
-# A feature commit that is no fix, then three fixes: b 1, c 3, d 1, e 2 and a 0.
 NUMBERED = Scenario(
     seed=SEED,
     past=(ABC, ABC, ABC, CDE, CDE, CDE),
@@ -132,14 +140,6 @@ def find_row(report: str, prefix: str) -> str:
 
 
 class TestPrintedNumbers:
-    """Hand work. Files a to e have 3, 3, 6, 3 and 3 past commits. Their partners are
-    a: b (imported) and c; b: a (imported) and c; c: a, b, d, e; d: c, e; e: c, d.
-    So hidden partners are 1, 1, 4, 2, 2 and visible partners 1, 1, 0, 0, 0.
-    Later fixes are 0, 1, 3, 1, 2. Rank scores (ties share the mean rank) give
-    hidden partners 8 / sqrt(9 * 9.5) = 0.865, visible partners -6.25 / sqrt(7.5 * 9.5) = -0.740
-    and past commits 5 / sqrt(5 * 9.5) = 0.725.
-    """
-
     def test_the_hidden_partners_score_against_later_fixes(
         self, numbered_clones: DemoClones, capsys: pytest.CaptureFixture[str]
     ) -> None:
