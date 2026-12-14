@@ -43,6 +43,8 @@ def build_trailing_package(fixed_files: int = SUPPORTING_FILES) -> PackageEviden
 
 SUPPORTING = build_package()
 TRAILING = build_trailing_package()
+CHURN_TRAILING = build_package(formula_churn=0.1, pack_churn=0.3)
+FEW_FIXED = build_trailing_package(ENOUGH_FILES - 1)
 
 
 def build_formula(
@@ -124,82 +126,88 @@ class TestPackageEvidence:
         assert not build_package(fixed_files=ENOUGH_FILES - 1).has_enough_fixed_files
 
 
+def build_mix(supporting: int) -> Sequence[PackageEvidence]:
+    return (SUPPORTING,) * supporting + (TRAILING,) * (ALL - supporting)
+
+
 class TestFormulaPasses:
+    three_of_four = (SUPPORTING,) * PASSING + (TRAILING,)
+    three_supporting = (SUPPORTING,) * PASSING
+    few_fixed_three_of_four = (build_package(fixed_files=1),) * PASSING + (
+        build_trailing_package(1),
+    )
+    two_of_four = (SUPPORTING,) * 2 + (TRAILING,) * 2
+    two_beside_churn_trailing = (SUPPORTING,) * 2 + (CHURN_TRAILING,) * 2
+    all_churn_trailing = (CHURN_TRAILING,) * ALL
+    reaching = build_range(high=0.5)
+
     @given(supporting=st.integers(min_value=0, max_value=4))
     @example(supporting=3)
     @example(supporting=2)
     def test_three_supporting_packages_pass(self, supporting: int) -> None:
-        packages = (*(SUPPORTING,) * supporting, *(TRAILING,) * (ALL - supporting))
-        verdict = build_formula(packages).verdict
+        verdict = build_formula(build_mix(supporting)).verdict
         assert (verdict == 'passes') == (supporting >= 3)
 
     def test_exactly_three_of_four_pass(self) -> None:
-        packages = (SUPPORTING,) * PASSING + (TRAILING,)
-        assert build_formula(packages).verdict == 'passes'
+        assert build_formula(self.three_of_four).verdict == 'passes'
 
     def test_a_pass_stays_a_pass_when_few_files_were_fixed(self) -> None:
-        few = build_package(fixed_files=1)
-        assert build_formula((few,) * PASSING + (build_trailing_package(1),)).verdict == 'passes'
+        assert build_formula(self.few_fixed_three_of_four).verdict == 'passes'
 
     def test_a_pass_stays_a_pass_when_the_range_reaches_the_margins(self) -> None:
-        reaching = build_range(high=0.5)
-        assert build_formula((SUPPORTING,) * PASSING, reaching, reaching).verdict == 'passes'
+        formula = build_formula(self.three_supporting, self.reaching, self.reaching)
+        assert formula.verdict == 'passes'
 
     def test_two_supporting_packages_do_not_pass(self) -> None:
-        packages = (SUPPORTING,) * 2 + (TRAILING,) * 2
-        assert build_formula(packages).verdict == 'fails'
+        assert build_formula(self.two_of_four).verdict == 'fails'
 
     def test_a_package_that_trails_on_churn_is_not_support(self) -> None:
-        churn_trailing = build_package(formula_churn=0.1, pack_churn=0.3)
-        packages = (SUPPORTING,) * 2 + (churn_trailing,) * 2
-        assert build_formula(packages).supporting_packages == 2
+        assert build_formula(self.two_beside_churn_trailing).supporting_packages == 2
 
     def test_three_packages_that_meet_the_margins_but_trail_on_churn_fail(self) -> None:
-        churn_trailing = build_package(formula_churn=0.1, pack_churn=0.3)
-        assert build_formula((churn_trailing,) * ALL).verdict == 'fails'
+        assert build_formula(self.all_churn_trailing).verdict == 'fails'
 
 
 class TestFormulaFixedFiles:
+    three_with_few = (TRAILING,) * PASSING + (FEW_FIXED,)
+    two_with_few = (TRAILING,) * 2 + (FEW_FIXED,) * 2
+    two_with_edge = (TRAILING,) * 2 + (
+        build_trailing_package(ENOUGH_FILES),
+        build_trailing_package(1),
+    )
+
     def test_exactly_three_packages_with_thirty_files_can_fail(self) -> None:
-        few = build_trailing_package(ENOUGH_FILES - 1)
-        packages = (TRAILING,) * PASSING + (few,)
-        assert build_formula(packages).verdict == 'fails'
+        assert build_formula(self.three_with_few).verdict == 'fails'
 
     def test_two_packages_with_thirty_files_cannot_be_told(self) -> None:
-        few = build_trailing_package(ENOUGH_FILES - 1)
-        packages = (TRAILING,) * 2 + (few,) * 2
-        assert build_formula(packages).verdict == 'cannot be told'
+        assert build_formula(self.two_with_few).verdict == 'cannot be told'
 
     def test_exactly_thirty_fixed_files_count_toward_the_three_packages(self) -> None:
-        edge = build_trailing_package(ENOUGH_FILES)
-        packages = (TRAILING,) * 2 + (edge, build_trailing_package(1))
-        assert build_formula(packages).verdict == 'fails'
+        assert build_formula(self.two_with_edge).verdict == 'fails'
 
 
 class TestFormulaRange:
+    all_trailing = (TRAILING,) * ALL
+
     def test_a_range_high_at_both_margins_cannot_be_told(self) -> None:
-        packages = (TRAILING,) * ALL
-        formula = build_formula(packages, build_range(high=0.1), build_range(high=0.05))
+        formula = build_formula(self.all_trailing, build_range(high=0.1), build_range(high=0.05))
         assert formula.verdict == 'cannot be told'
 
     def test_a_range_under_the_score_margin_fails(self) -> None:
-        packages = (TRAILING,) * ALL
-        formula = build_formula(packages, build_range(high=0.0999), build_range(high=0.5))
+        formula = build_formula(self.all_trailing, build_range(high=0.0999), build_range(high=0.5))
         assert formula.verdict == 'fails'
 
     def test_a_range_under_the_lead_margin_fails(self) -> None:
-        packages = (TRAILING,) * ALL
-        formula = build_formula(packages, build_range(high=0.5), build_range(high=0.0499))
+        formula = build_formula(self.all_trailing, build_range(high=0.5), build_range(high=0.0499))
         assert formula.verdict == 'fails'
 
     def test_no_combined_range_cannot_be_told(self) -> None:
-        packages = (TRAILING,) * ALL
-        assert build_formula(packages, None, None).verdict == 'cannot be told'
+        assert build_formula(self.all_trailing, None, None).verdict == 'cannot be told'
 
     def test_no_combined_score_range_cannot_be_told_when_the_lead_reaches(self) -> None:
-        packages = (TRAILING,) * ALL
-        assert build_formula(packages, None, build_range(high=0.05)).verdict == 'cannot be told'
+        formula = build_formula(self.all_trailing, None, build_range(high=0.05))
+        assert formula.verdict == 'cannot be told'
 
     def test_no_combined_score_range_fails_when_the_lead_range_is_under(self) -> None:
-        packages = (TRAILING,) * ALL
-        assert build_formula(packages, None, build_range(high=0.0499)).verdict == 'fails'
+        formula = build_formula(self.all_trailing, None, build_range(high=0.0499))
+        assert formula.verdict == 'fails'

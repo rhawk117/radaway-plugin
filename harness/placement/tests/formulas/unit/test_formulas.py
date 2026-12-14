@@ -65,14 +65,20 @@ class TestPlainDrift:
     ) -> None:
         assert pair_in_one_folder['pkg.one'].drift == 0
 
+    init_paths = ('pkg/__init__.py', TOP_PATH)
+    init_links = frozenset({make_link(TOP, 'pkg')})
+    spread_paths = ('a/b/x/used.py', 'a/b/y/one.py', 'a/b/z/two.py')
+    spread_links = frozenset({
+        make_link('a.b.y.one', 'a.b.x.used'),
+        make_link('a.b.z.two', 'a.b.x.used'),
+    })
+
     def test_the_package_init_sits_in_its_package_folder(self) -> None:
-        placed = find_placements(('pkg/__init__.py', TOP_PATH), {make_link(TOP, 'pkg')})
-        assert placed['pkg'].drift == 1
+        assert find_placement(self.init_paths, self.init_links, 'pkg').drift == 1
 
     def test_the_drift_reaches_the_deepest_common_folder_of_the_importers(self) -> None:
-        paths = ('a/b/x/used.py', 'a/b/y/one.py', 'a/b/z/two.py')
-        links = {make_link('a.b.y.one', 'a.b.x.used'), make_link('a.b.z.two', 'a.b.x.used')}
-        assert find_placement(paths, links, 'a.b.x.used').drift == 1
+        placed = find_placement(self.spread_paths, self.spread_links, 'a.b.x.used')
+        assert placed.drift == 1
 
 
 class TestMoveGain:
@@ -92,38 +98,50 @@ class TestMoveGain:
     ) -> None:
         assert pair_in_one_folder['pkg.one'].move_gain == 0
 
+    nested_paths = ('pkg/a/x/used.py', 'pkg/b/y/one.py', 'pkg/b/z/two.py')
+    nested_links = frozenset({
+        make_link('pkg.b.y.one', 'pkg.a.x.used'),
+        make_link('pkg.b.z.two', 'pkg.a.x.used'),
+    })
+
     def test_a_folder_that_only_holds_folders_is_a_candidate(self) -> None:
-        paths = ('pkg/a/x/used.py', 'pkg/b/y/one.py', 'pkg/b/z/two.py')
-        links = {make_link('pkg.b.y.one', 'pkg.a.x.used'), make_link('pkg.b.z.two', 'pkg.a.x.used')}
-        assert find_placement(paths, links, 'pkg.a.x.used').move_gain == 3
+        placed = find_placement(self.nested_paths, self.nested_links, 'pkg.a.x.used')
+        assert placed.move_gain == 3
 
 
 class TestOutsideShare:
+    home_paths = (*PAIR_PATHS, 'pkg/three.py')
+    home_links = frozenset({PAIR_LINK, make_link('pkg.one', 'pkg.three')})
+    no_links = frozenset[Link]()
+    split_paths = (*PAIR_PATHS, 'other/three.py')
+    split_links = frozenset({PAIR_LINK, make_link('pkg.one', 'other.three')})
+
     def test_links_that_all_stay_in_the_folder_share_nothing_outside(self) -> None:
-        paths = (*PAIR_PATHS, 'pkg/three.py')
-        links = {PAIR_LINK, make_link('pkg.one', 'pkg.three')}
-        assert find_placement(paths, links, 'pkg.one').outside_share == 0
+        assert find_placement(self.home_paths, self.home_links, 'pkg.one').outside_share == 0
 
     def test_a_module_with_no_link_has_no_outside_share(self) -> None:
-        assert find_placement(PAIR_PATHS, set(), 'pkg.one').outside_share is None
+        assert find_placement(PAIR_PATHS, self.no_links, 'pkg.one').outside_share is None
 
     def test_links_in_either_direction_count(self) -> None:
-        paths = (*PAIR_PATHS, 'other/three.py')
-        links = {PAIR_LINK, make_link('pkg.one', 'other.three')}
-        assert find_placement(paths, links, 'pkg.one').outside_share == 0.5
+        placed = find_placement(self.split_paths, self.split_links, 'pkg.one')
+        assert placed.outside_share == 0.5
 
 
 class TestCounting:
+    trio_paths = (*PAIR_PATHS, 'pkg/three.py')
+    trio_links = frozenset({PAIR_LINK, make_link('pkg.three', 'pkg.one')})
+    tested_paths = ('pkg/one.py', 'tests/test_one.py')
+    tested_links = frozenset({make_link('tests.test_one', 'pkg.one')})
+    no_paths = ()
+    no_links = frozenset[Link]()
+
     def test_importers_are_distinct_modules(self) -> None:
-        paths = (*PAIR_PATHS, 'pkg/three.py')
-        links = {PAIR_LINK, make_link('pkg.three', 'pkg.one')}
-        assert find_placement(paths, links, 'pkg.one').importers == 2
+        assert find_placement(self.trio_paths, self.trio_links, 'pkg.one').importers == 2
 
     def test_test_modules_are_not_placed_nor_counted_as_importers(self) -> None:
-        paths = ('pkg/one.py', 'tests/test_one.py')
-        placed = find_placements(paths, {make_link('tests.test_one', 'pkg.one')})
+        placed = find_placements(self.tested_paths, self.tested_links)
         assert set(placed) == {'pkg.one'}
         assert placed['pkg.one'].importers == 0
 
     def test_an_empty_corpus_places_nothing(self) -> None:
-        assert find_placements((), set()) == {}
+        assert find_placements(self.no_paths, self.no_links) == {}
