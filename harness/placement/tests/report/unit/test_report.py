@@ -10,7 +10,8 @@ from radaway_placement.report import render_report
 from radaway_placement.results import FORMULAS, compute_placement
 from radaway_placement.rows import FileRow, PackageRows
 from radaway_placement.study import STUDY
-from radaway_study.files import FileFacts
+from radaway_radengine.corpus.domain import Corpus
+from radaway_study.files import FileFacts, PackageFacts
 from radaway_study.outcomes import FileOutcome
 
 if TYPE_CHECKING:
@@ -40,8 +41,18 @@ LISTING = Listing(
 )
 
 
+def read_facts(package_rows: PackageRows) -> PackageFacts:
+    return PackageFacts(
+        package=package_rows.package,
+        corpus=Corpus(),
+        files=tuple(row.facts for row in package_rows.rows),
+        unreadable=package_rows.unreadable,
+    )
+
+
 def render_packages(packages: Sequence[PackageRows]) -> str:
-    return render_report(packages, compute_placement(packages), LISTING)
+    facts = tuple(map(read_facts, packages))
+    return render_report(facts, compute_placement(packages), LISTING)
 
 
 def render_study(rows_by_package: Sequence[Sequence[FileRow]]) -> str:

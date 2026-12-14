@@ -36,11 +36,11 @@ class StudyCommand:
 
     def run(self, clones: ClonesArgument, /) -> int:
         base = clones.resolve()
-        facts = (read_package_facts(base, package) for package in self.study.packages)
+        facts = tuple(read_package_facts(base, package) for package in self.study.packages)
         rows = tuple(map(build_package_rows, facts))
         listing = build_listing(base, self.study.listed)
         results = compute_placement(rows)
-        print(render_report(rows, results, listing), end='')
+        print(render_report(facts, results, listing), end='')
         return EXIT_OK
 
 

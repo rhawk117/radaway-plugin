@@ -52,6 +52,7 @@ def read_outcome(observations: Sequence[Observation], outcome: OutcomeColumn) ->
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StudyDesign:
     title: str
+    condition: str
     formulas: Sequence[Measure] = field(default_factory=tuple)
     controls: Sequence[Measure] = field(default_factory=tuple)
     beside: Sequence[Measure] = field(default_factory=tuple)

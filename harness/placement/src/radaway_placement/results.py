@@ -33,6 +33,7 @@ FORMULAS = (PLAIN_DRIFT, MOVE_GAIN, OUTSIDE_SHARE)
 
 DESIGN = StudyDesign(
     title='Placement drift study',
+    condition='an importer',
     formulas=FORMULAS,
     controls=(CODE_LINES, IMPORTER_COUNT),
     pack=PACK_WEIGHT,

@@ -40,6 +40,7 @@ PACK = Measure(label='pack', column='pack')
 TIMES = Measure(label='times', column='times')
 DESIGN = StudyDesign(
     title='Demo study',
+    condition='3 or more past commits',
     formulas=(SCORE, REVERSED),
     controls=(SIZE,),
     pack=PACK,

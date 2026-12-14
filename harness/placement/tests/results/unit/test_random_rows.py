@@ -11,7 +11,8 @@ from radaway_placement.report import render_report
 from radaway_placement.results import DESIGN, compute_placement
 from radaway_placement.rows import FileRow, PackageRows
 from radaway_placement.study import STUDY
-from radaway_study.files import FileFacts
+from radaway_radengine.corpus.domain import Corpus
+from radaway_study.files import FileFacts, PackageFacts
 from radaway_study.outcomes import FileOutcome
 
 if TYPE_CHECKING:
@@ -51,7 +52,13 @@ row_lists = st.lists(rows, max_size=9)
 
 def render_one_package(files: Sequence[FileRow]) -> str:
     package = PackageRows(package=PACKAGE, rows=files, unreadable=UNREADABLE)
-    return render_report((package,), compute_placement((package,)), EMPTY_LISTING)
+    read = PackageFacts(
+        package=PACKAGE,
+        corpus=Corpus(),
+        files=tuple(row.facts for row in files),
+        unreadable=UNREADABLE,
+    )
+    return render_report((read,), compute_placement((package,)), EMPTY_LISTING)
 
 
 def list_scores(scores: MeasureScores) -> Sequence[Score]:
