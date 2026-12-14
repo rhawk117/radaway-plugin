@@ -76,7 +76,8 @@ class CommitDiff:
 
     @property
     def subject(self) -> str:
-        subject, _, _ = self.commit.message.partition('\n')
+        message = self.commit.raw_message.decode('utf-8', errors='replace')
+        subject, _, _ = message.partition('\n')
         return subject
 
     def find_renames(self) -> Iterable[Rename]:

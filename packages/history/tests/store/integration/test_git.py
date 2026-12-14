@@ -88,6 +88,44 @@ class TestSubjects:
         assert first.subject == 'base'
 
 
+class TestSubjectEncodings:
+    @pytest.fixture
+    def unknown_encoding(self, scratch_repository: ScratchRepository) -> HistoryReader:
+        scratch_repository.create({'a.py': 'one\n'})
+        scratch_repository.write_files({'a.py': 'one\ntwo\n'})
+        scratch_repository.runner.run('git', 'add', '-A')
+        scratch_repository.runner.run(
+            'git', *IDENTITY, '-c', 'i18n.commitEncoding=no-such-charset', 'commit', '-qm', 'fix'
+        )
+        return create_history_reader(scratch_repository.root, ())
+
+    @pytest.fixture
+    def misfit_bytes(self, scratch_repository: ScratchRepository, tmp_path: Path) -> HistoryReader:
+        scratch_repository.create({'a.py': 'one\n'})
+        scratch_repository.write_files({'a.py': 'one\ntwo\n'})
+        scratch_repository.runner.run('git', 'add', '-A')
+        message = tmp_path.joinpath('message.txt')
+        message.write_bytes(b'fix caf\xe9\n')
+        scratch_repository.runner.run(
+            'git', *IDENTITY, '-c', 'i18n.commitEncoding=ascii', 'commit', '-q', '-F', str(message)
+        )
+        return create_history_reader(scratch_repository.root, ())
+
+    @pytest.mark.regression
+    def test_an_unknown_declared_encoding_still_gives_a_subject(
+        self, unknown_encoding: HistoryReader
+    ) -> None:
+        newest, _ = unknown_encoding.read_history(WHOLE_HISTORY).commits
+        assert newest.subject == 'fix'
+
+    @pytest.mark.regression
+    def test_bytes_that_miss_the_declared_encoding_still_give_a_subject(
+        self, misfit_bytes: HistoryReader
+    ) -> None:
+        newest, _ = misfit_bytes.read_history(WHOLE_HISTORY).commits
+        assert newest.subject.startswith('fix caf')
+
+
 class TestMergedHistory:
     @pytest.fixture
     def history(self, scratch_repository: ScratchRepository) -> History:
