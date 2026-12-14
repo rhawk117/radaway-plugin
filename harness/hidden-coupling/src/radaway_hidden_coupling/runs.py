@@ -7,11 +7,10 @@ from radaway_study.decision import DecisionOptions
 from radaway_study.results import (
     Measure,
     Observation,
-    RunSamples,
-    Sample,
     StudyDesign,
     compute_study,
 )
+from radaway_study.sampling import build_run_samples
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -75,14 +74,6 @@ class CouplingRun:
     def observe(self, row: CouplingRow) -> Observation:
         return observe_row(row.facts, self.read_coupling(row))
 
-    def select(self, rows: Sequence[CouplingRow]) -> Sequence[Observation]:
-        kept = filter(self.keeps, rows)
-        return tuple(map(self.observe, kept))
-
-    def sample(self, package_rows: CouplingRows) -> Sample:
-        observations = self.select(package_rows.rows)
-        return Sample(package=package_rows.facts.package, observations=observations)
-
 
 MAIN_RUN = CouplingRun(label='modules changed by at least 3 past commits')
 EXTRA_RUNS = (
@@ -92,17 +83,9 @@ EXTRA_RUNS = (
 )
 
 
-def build_samples(
-    run: CouplingRun, deciding: Sequence[CouplingRows], beside: Sequence[CouplingRows]
-) -> RunSamples:
-    sampled = tuple(map(run.sample, deciding))
-    sampled_beside = tuple(map(run.sample, beside))
-    return RunSamples(label=run.label, deciding=sampled, beside=sampled_beside)
-
-
 def compute_coupling_study(
     deciding: Sequence[CouplingRows], beside: Sequence[CouplingRows]
 ) -> StudyResults:
-    main = build_samples(MAIN_RUN, deciding, beside)
-    extras = tuple(build_samples(run, deciding, beside) for run in EXTRA_RUNS)
+    main = build_run_samples(MAIN_RUN, deciding, beside)
+    extras = tuple(build_run_samples(run, deciding, beside) for run in EXTRA_RUNS)
     return compute_study(main, extras, DESIGN)

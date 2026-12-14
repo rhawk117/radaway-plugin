@@ -7,11 +7,10 @@ from radaway_study.decision import DecisionOptions
 from radaway_study.results import (
     Measure,
     Observation,
-    RunSamples,
-    Sample,
     StudyDesign,
     compute_study,
 )
+from radaway_study.sampling import build_run_samples
 
 from radaway_placement.formulas import ModulePlacement
 
@@ -72,18 +71,6 @@ class Run:
     def observe(self, row: FileRow) -> Observation:
         return observe_row(row.facts, self.place(row))
 
-    def select(self, rows: Sequence[FileRow]) -> Sequence[Observation]:
-        kept = filter(self.keeps, rows)
-        return tuple(map(self.observe, kept))
-
-    def sample(self, package_rows: PackageRows) -> Sample:
-        observations = self.select(package_rows.rows)
-        return Sample(package=package_rows.facts.package, observations=observations)
-
-    def collect(self, rows: Sequence[PackageRows]) -> RunSamples:
-        deciding = tuple(map(self.sample, rows))
-        return RunSamples(label=self.label, deciding=deciding)
-
 
 MAIN_RUN = Run(label='files with at least one importer')
 EXTRA_RUNS = (
@@ -94,6 +81,6 @@ EXTRA_RUNS = (
 
 
 def compute_placement(rows: Sequence[PackageRows]) -> StudyResults:
-    main = MAIN_RUN.collect(rows)
-    extras = tuple(run.collect(rows) for run in EXTRA_RUNS)
+    main = build_run_samples(MAIN_RUN, rows, ())
+    extras = tuple(build_run_samples(run, rows, ()) for run in EXTRA_RUNS)
     return compute_study(main, extras, DESIGN)

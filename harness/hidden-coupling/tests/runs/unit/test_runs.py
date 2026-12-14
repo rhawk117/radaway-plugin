@@ -12,12 +12,12 @@ from radaway_hidden_coupling.runs import (
     EXTRA_RUNS,
     HIDDEN_PARTNERS,
     MAIN_RUN,
-    build_samples,
 )
 from radaway_radengine.corpus.domain import Corpus
 from radaway_study.files import FileFacts, PackageFacts
 from radaway_study.outcomes import FileOutcome
 from radaway_study.packages import StudyPackage
+from radaway_study.sampling import build_run_samples
 
 PACKAGE = StudyPackage(
     name='demo', folder=PurePosixPath('src/demo'), measured='a', counted_until='b'
@@ -85,7 +85,7 @@ def made_up_rows() -> CouplingRows:
 
 class TestRuns:
     def count_main_files(self, rows: CouplingRows) -> int:
-        samples = build_samples(MAIN_RUN, (rows,), ())
+        samples = build_run_samples(MAIN_RUN, (rows,), ())
         return samples.deciding[0].files
 
     def test_the_main_run_judges_only_modules_with_three_past_commits(
@@ -98,7 +98,7 @@ class TestRuns:
     ) -> None:
         every = next(run for run in EXTRA_RUNS if run.every_module)
 
-        samples = build_samples(every, (made_up_rows,), ())
+        samples = build_run_samples(every, (made_up_rows,), ())
 
         assert samples.deciding[0].files == 3
 
@@ -107,7 +107,7 @@ class TestRuns:
     ) -> None:
         kept = next(run for run in EXTRA_RUNS if not run.deleted)
 
-        samples = build_samples(kept, (made_up_rows,), ())
+        samples = build_run_samples(kept, (made_up_rows,), ())
 
         assert samples.deciding[0].files == 1
 
@@ -116,12 +116,12 @@ class TestRuns:
     ) -> None:
         unguarded = next(run for run in EXTRA_RUNS if run.unguarded)
 
-        samples = build_samples(unguarded, (made_up_rows,), ())
+        samples = build_run_samples(unguarded, (made_up_rows,), ())
 
         assert set(samples.deciding[0].read_series(HIDDEN_PARTNERS)) == {1}
 
     def test_the_main_run_reads_the_plain_coupling(self, made_up_rows: CouplingRows) -> None:
-        samples = build_samples(MAIN_RUN, (made_up_rows,), ())
+        samples = build_run_samples(MAIN_RUN, (made_up_rows,), ())
 
         assert set(samples.deciding[0].read_series(HIDDEN_PARTNERS)) == {3}
 
@@ -140,7 +140,7 @@ class TestRuns:
     def test_beside_packages_are_sampled_apart_from_deciding_ones(
         self, made_up_rows: CouplingRows
     ) -> None:
-        samples = build_samples(MAIN_RUN, (), (made_up_rows,))
+        samples = build_run_samples(MAIN_RUN, (), (made_up_rows,))
 
         assert not samples.deciding
         assert samples.beside[0].files == 2
