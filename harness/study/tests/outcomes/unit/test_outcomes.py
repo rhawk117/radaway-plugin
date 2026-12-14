@@ -45,9 +45,15 @@ def build_commit(subject: str, lines: Mapping[str, int], renames: Sequence[Renam
     return Commit(files=tuple(lines), lines=Counter(lines), subject=subject, renames=renames)
 
 
-def read_outcome(newest_first: Sequence[Commit], path: str) -> FileOutcome:
-    outcomes = count_outcomes(newest_first, (OLD, OTHER))
+def read_measured(
+    newest_first: Sequence[Commit], measured: Sequence[str], path: str
+) -> FileOutcome:
+    outcomes = count_outcomes(newest_first, measured)
     return outcomes[path]
+
+
+def read_outcome(newest_first: Sequence[Commit], path: str) -> FileOutcome:
+    return read_measured(newest_first, (OLD, OTHER), path)
 
 
 class TestFixSubject:
@@ -139,6 +145,10 @@ class TestRenameLineage:
         build_commit('fix it', {THIRD: FIX_LINES}),
         build_commit('chain', {}, (rename, Rename(old=NEW, new=THIRD))),
     )
+    fix_after_rename_onto_name = (
+        build_commit('fix it', {OLD: FIX_LINES}),
+        build_commit('move', {}, (Rename(old=OTHER, new=OLD),)),
+    )
     fix_to_swapped_names = (
         build_commit('fix it', {OLD: FIX_LINES}),
         build_commit('swap', {}, (rename, Rename(old=NEW, new=OLD))),
@@ -153,6 +163,14 @@ class TestRenameLineage:
 
     def test_a_chain_of_renames_in_one_commit_credits_only_names_held_before(self) -> None:
         assert read_outcome(self.fix_after_chain, OLD).fixes == 0
+
+    def test_a_chain_of_renames_in_one_commit_credits_the_file_holding_the_first_new_name(
+        self,
+    ) -> None:
+        assert read_measured(self.fix_after_chain, (NEW,), NEW).fixes == 1
+
+    def test_a_name_another_file_is_renamed_onto_counts_for_that_file(self) -> None:
+        assert read_measured(self.fix_after_rename_onto_name, (OLD,), OLD).fixes == 0
 
     def test_a_swap_credits_a_fix_to_the_file_that_holds_the_name_now(self) -> None:
         assert read_outcome(self.fix_to_swapped_holder, OLD).fixes == 1

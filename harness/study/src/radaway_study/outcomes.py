@@ -80,14 +80,15 @@ class OutcomeTally:
     fixes: Counter[str] = field(default_factory=Counter)
     churn: Counter[str] = field(default_factory=Counter)
 
-    def check_known(self, rename: Rename) -> bool:
-        return rename.old in self.names
-
     def track_renames(self, commit: Commit) -> None:
-        known = tuple(filter(self.check_known, commit.renames))
-        origins = {rename.new: self.names[rename.old] for rename in known}
-        for rename in known:
+        origins = {
+            rename.new: self.names[rename.old]
+            for rename in commit.renames
+            if rename.old in self.names
+        }
+        for rename in commit.renames:
             self.names.pop(rename.old, None)
+            self.names.pop(rename.new, None)
 
         self.names.update(origins)
         for name, path in origins.items():
