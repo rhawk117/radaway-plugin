@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 OLD = 'pkg/old.py'
 NEW = 'pkg/new.py'
 OTHER = 'pkg/other.py'
+THIRD = 'pkg/third.py'
 FIX_LINES = 5
 LATER_LINES = 6
 WHOLE_FILE = 9
@@ -93,10 +94,6 @@ class TestRenames:
         build_commit('fix it', {NEW: FIX_LINES}),
         build_commit('move', {}, (rename,)),
     )
-    fix_to_old_name_after_move = (
-        build_commit('fix it', {OLD: FIX_LINES}),
-        build_commit('move', {}, (rename,)),
-    )
     fix_touching_both = (
         build_commit(
             'fix it', {OLD: FIX_LINES, NEW: FIX_LINES}, (Rename(old=OLD, new=NEW, lines=1),)
@@ -127,8 +124,38 @@ class TestRenames:
     def test_the_last_name_follows_the_rename_for_a_later_fix(self) -> None:
         assert read_outcome(self.fix_after_move, OLD).last_name == NEW
 
-    def test_the_old_name_still_counts_after_the_rename(self) -> None:
-        assert read_outcome(self.fix_to_old_name_after_move, OLD).fixes == 1
-
     def test_one_commit_adds_at_most_one_fix(self) -> None:
         assert read_outcome(self.fix_touching_both, OLD).fixes == 1
+
+
+class TestRenameLineage:
+    rename = Rename(old=OLD, new=NEW)
+    fix_to_recreated_name = (
+        build_commit('fix it', {OLD: FIX_LINES}),
+        build_commit('recreate', {OLD: LATER_LINES}),
+        build_commit('move', {}, (rename,)),
+    )
+    fix_after_chain = (
+        build_commit('fix it', {THIRD: FIX_LINES}),
+        build_commit('chain', {}, (rename, Rename(old=NEW, new=THIRD))),
+    )
+    fix_to_swapped_names = (
+        build_commit('fix it', {OLD: FIX_LINES}),
+        build_commit('swap', {}, (rename, Rename(old=NEW, new=OLD))),
+    )
+    fix_to_swapped_holder = (
+        build_commit('fix it', {NEW: FIX_LINES}),
+        build_commit('swap', {}, (rename, Rename(old=NEW, new=OLD))),
+    )
+
+    def test_a_recreated_old_name_counts_for_no_measured_file(self) -> None:
+        assert read_outcome(self.fix_to_recreated_name, OLD).fixes == 0
+
+    def test_a_chain_of_renames_in_one_commit_credits_only_names_held_before(self) -> None:
+        assert read_outcome(self.fix_after_chain, OLD).fixes == 0
+
+    def test_a_swap_credits_a_fix_to_the_file_that_holds_the_name_now(self) -> None:
+        assert read_outcome(self.fix_to_swapped_holder, OLD).fixes == 1
+
+    def test_a_swap_credits_no_fix_to_the_name_the_file_left(self) -> None:
+        assert read_outcome(self.fix_to_swapped_names, OLD).fixes == 0

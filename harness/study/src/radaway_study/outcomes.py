@@ -84,10 +84,14 @@ class OutcomeTally:
         return rename.old in self.names
 
     def track_renames(self, commit: Commit) -> None:
-        for rename in filter(self.check_known, commit.renames):
-            path = self.names[rename.old]
-            self.names[rename.new] = path
-            self.last_names[path] = rename.new
+        known = tuple(filter(self.check_known, commit.renames))
+        origins = {rename.new: self.names[rename.old] for rename in known}
+        for rename in known:
+            self.names.pop(rename.old, None)
+
+        self.names.update(origins)
+        for name, path in origins.items():
+            self.last_names[path] = name
 
     def sum_lines(self, commit: Commit) -> Counter[str]:
         renamed = read_renamed_names(commit.renames)
@@ -109,10 +113,11 @@ class OutcomeTally:
         return {self.names[name] for name in changed if name in self.names}
 
     def record(self, commit: Commit) -> None:
-        self.track_renames(commit)
+        touched = self.find_touched(commit)
         self.count_lines(commit)
+        self.track_renames(commit)
         if check_fix_subject(commit.subject):
-            self.fixes.update(self.find_touched(commit))
+            self.fixes.update(touched)
 
     def build_outcome(self, path: str) -> FileOutcome:
         return FileOutcome(
