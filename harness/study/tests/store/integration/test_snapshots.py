@@ -2,12 +2,16 @@
 
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 
 import pytest
 from radaway_study.errors import CloneLacksCommitError, CloneUnreadableError
 from radaway_study.packages import StudyPackage
 from radaway_study.store import Snapshot, unpack_package
-from radaway_testkit.repositories import ScratchRepository
+from radaway_testkit.repositories import make_clone_folder
+
+if TYPE_CHECKING:
+    from radaway_testkit.repositories import ScratchRepository
 
 DEMO = StudyPackage(
     name='Demo App',
@@ -26,9 +30,7 @@ class TwoCommits:
 
 @pytest.fixture
 def demo_clone(tmp_path: Path) -> ScratchRepository:
-    root = tmp_path.joinpath(DEMO.name)
-    root.mkdir()
-    return ScratchRepository(root=root)
+    return make_clone_folder(clones=tmp_path, name=DEMO.name)
 
 
 @pytest.fixture

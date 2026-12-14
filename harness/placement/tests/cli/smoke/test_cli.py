@@ -9,7 +9,7 @@ from radaway_core.cli import EXIT_FAILED, EXIT_OK
 from radaway_placement import main
 from radaway_placement.study import Study
 from radaway_study.packages import StudyPackage
-from radaway_testkit.repositories import ScratchRepository
+from radaway_testkit.repositories import make_clone_folder
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -25,9 +25,7 @@ class DemoClones:
 
 
 def clone_demo(clones: Path, name: str) -> StudyPackage:
-    root = clones.joinpath(name)
-    root.mkdir()
-    repository = ScratchRepository(root=root)
+    repository = make_clone_folder(clones=clones, name=name)
     repository.create({
         'src/demo/__init__.py': '',
         'src/demo/a.py': 'from demo.sub.b import helper\n\nkey = helper(1)\n',

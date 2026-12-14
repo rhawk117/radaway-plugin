@@ -20,11 +20,13 @@ from radaway_core.cli import EXIT_OK
 from radaway_hidden_coupling import main
 from radaway_hidden_coupling.study import CouplingPackage, CouplingStudy
 from radaway_study.packages import StudyPackage
-from radaway_testkit.repositories import IDENTITY, ScratchRepository
+from radaway_testkit.repositories import make_clone_folder
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from pathlib import Path
+
+    from radaway_testkit.repositories import ScratchRepository
 
 DEMO_NAME = 'Demo App'
 ROOT = 'src/demo'
@@ -88,15 +90,13 @@ class DemoClones:
 def commit_edit(repository: ScratchRepository, edit: Edit) -> None:
     marker = repository.read_head()
     texts = {path: repository.root.joinpath(path).read_text() for path in edit.paths}
-    repository.write_files({path: f'{text}# {marker}\n' for path, text in texts.items()})
-    repository.runner.run('git', 'add', '-A')
-    repository.runner.run('git', *IDENTITY, 'commit', '-qm', edit.subject)
+    repository.commit_files(
+        {path: f'{text}# {marker}\n' for path, text in texts.items()}, edit.subject
+    )
 
 
 def build_clones(tmp_path: Path, scenario: Scenario) -> DemoClones:
-    root = tmp_path.joinpath(DEMO_NAME)
-    root.mkdir()
-    repository = ScratchRepository(root=root)
+    repository = make_clone_folder(clones=tmp_path, name=DEMO_NAME)
     repository.create(scenario.seed)
     first = repository.read_head()
     for edit in scenario.past:

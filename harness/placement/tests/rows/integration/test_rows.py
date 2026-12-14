@@ -10,7 +10,7 @@ from radaway_placement.formulas import ModulePlacement
 from radaway_placement.rows import build_package_rows
 from radaway_study.files import read_package_facts
 from radaway_study.packages import StudyPackage
-from radaway_testkit.repositories import ScratchRepository
+from radaway_testkit.repositories import make_clone_folder
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -48,9 +48,7 @@ class DemoStudy:
 
 @pytest.fixture
 def demo_study(tmp_path: Path) -> DemoStudy:
-    root = tmp_path.joinpath(DEMO_NAME)
-    root.mkdir()
-    repository = ScratchRepository(root=root)
+    repository = make_clone_folder(clones=tmp_path, name=DEMO_NAME)
     repository.create(DEMO_FILES)
     head = repository.read_head()
     package = StudyPackage(

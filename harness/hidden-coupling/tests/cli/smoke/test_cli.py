@@ -10,10 +10,12 @@ from radaway_core.cli import EXIT_FAILED, EXIT_OK
 from radaway_hidden_coupling import main
 from radaway_hidden_coupling.study import CouplingPackage, CouplingStudy
 from radaway_study.packages import StudyPackage
-from radaway_testkit.repositories import ScratchRepository
+from radaway_testkit.repositories import make_clone_folder
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from radaway_testkit.repositories import ScratchRepository
 
 DEMO_NAME = 'Demo App'
 EDITS = 3
@@ -38,9 +40,7 @@ def commit_edit_together(repository: ScratchRepository, number: int) -> None:
 
 @pytest.fixture
 def demo_clones(tmp_path: Path) -> DemoClones:
-    root = tmp_path.joinpath(DEMO_NAME)
-    root.mkdir()
-    repository = ScratchRepository(root=root)
+    repository = make_clone_folder(clones=tmp_path, name=DEMO_NAME)
     repository.create(SEED)
     first = repository.read_head()
     for number in range(EDITS):

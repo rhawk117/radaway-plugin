@@ -108,7 +108,7 @@ class TestWorkedExample:
     def test_past_commits_are_carried(self, worked_scenario: Scenario) -> None:
         assert worked_scenario.measure(FOCUS).past_commits == OWN_COMMITS
 
-    def test_a_partner_importing_the_file_is_visible_from_both_sides(
+    def test_a_file_importing_its_partner_sees_that_partner_as_visible(
         self, worked_scenario: Scenario
     ) -> None:
         assert worked_scenario.measure('c.py').visible_partners == 1

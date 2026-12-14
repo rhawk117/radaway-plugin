@@ -2,6 +2,7 @@ import os
 import tomllib
 from pathlib import Path
 
+import mdformat
 import pytest
 from hypothesis import settings
 
@@ -76,4 +77,5 @@ def mdformat_options(repository_root: Path) -> dict[str, object]:
     text = repository_root.joinpath('.mdformat.toml').read_text(encoding='utf-8')
     options = dict[str, object](tomllib.loads(text))
     options.pop('exclude')
+    mdformat.text('warm up\n', options=options)
     return options

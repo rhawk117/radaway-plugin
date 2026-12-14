@@ -10,12 +10,13 @@ from radaway_hidden_coupling.rows import build_coupling_rows
 from radaway_hidden_coupling.study import CouplingPackage
 from radaway_study.files import read_package_facts
 from radaway_study.packages import StudyPackage
-from radaway_testkit.repositories import ScratchRepository
+from radaway_testkit.repositories import make_clone_folder
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from radaway_hidden_coupling.rows import CouplingRow, CouplingRows
+    from radaway_testkit.repositories import ScratchRepository
 
 DEMO_NAME = 'Demo App'
 FIRST = 'src/demo/a.py'
@@ -48,9 +49,7 @@ def commit_edit_together(repository: ScratchRepository, number: int) -> None:
 
 @pytest.fixture
 def demo_study(tmp_path: Path) -> DemoStudy:
-    root = tmp_path.joinpath(DEMO_NAME)
-    root.mkdir()
-    repository = ScratchRepository(root=root)
+    repository = make_clone_folder(clones=tmp_path, name=DEMO_NAME)
     repository.create(DEMO_FILES)
     first = repository.read_head()
     for number in range(EDITS):
