@@ -1,4 +1,4 @@
-"""Fix labels follow the README word lists, and fixes and churn follow files through renames."""
+"""Fix labels follow the experiment README word lists; fixes and churn follow renames."""
 
 from collections import Counter
 from types import MappingProxyType

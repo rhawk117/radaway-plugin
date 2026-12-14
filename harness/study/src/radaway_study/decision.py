@@ -1,4 +1,4 @@
-"""The verdict on one formula, decided from its package scores under the README's decision rule."""
+"""The verdict on one formula, decided under the decision rule in the experiment README."""
 
 from dataclasses import dataclass, field
 from operator import attrgetter

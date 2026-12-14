@@ -1,4 +1,4 @@
-"""Import links follow the README defaults: submodules, re-exports, tests and type checking."""
+"""Import links follow the experiment README defaults: submodules, re-exports, tests, types."""
 
 from types import MappingProxyType
 from typing import TYPE_CHECKING

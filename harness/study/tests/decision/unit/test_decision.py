@@ -1,4 +1,4 @@
-"""A formula's verdict follows the decision rule of the package README, margin by margin."""
+"""A formula's verdict follows the decision rule of the experiment README, margin by margin."""
 
 from typing import TYPE_CHECKING
 
