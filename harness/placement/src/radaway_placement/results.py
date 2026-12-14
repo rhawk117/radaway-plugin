@@ -18,9 +18,10 @@ from radaway_placement.scores import (
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from radaway_study.packages import StudyPackage
+
     from radaway_placement.rows import FileRow, PackageRows
     from radaway_placement.scores import Estimate, Score, Series
-    from radaway_placement.study import StudyPackage
 
 type MeasureColumn = Literal[
     'drift', 'move_gain', 'outside_share', 'code_lines', 'importers', 'pack_weight'

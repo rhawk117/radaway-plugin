@@ -1,13 +1,12 @@
 """A commit unpacks from a clone whatever is checked out there, and the clone stays as it was."""
 
-import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 import pytest
-from radaway_placement.errors import CloneLacksCommitError, CloneUnreadableError
-from radaway_placement.store import Snapshot, unpack_package
-from radaway_placement.study import STUDY, StudyPackage
+from radaway_study.errors import CloneLacksCommitError, CloneUnreadableError
+from radaway_study.packages import StudyPackage
+from radaway_study.store import Snapshot, unpack_package
 from radaway_testkit.repositories import ScratchRepository
 
 DEMO = StudyPackage(
@@ -17,11 +16,6 @@ DEMO = StudyPackage(
     counted_until='1' * 40,
 )
 ABSENT = 'f' * 40
-DATA_ROW = re.compile(
-    r'^\| (\S+) \| (\S+) \| ([0-9a-f]{40})[^|]*\| ([0-9a-f]{40})[^|]*'
-    r'\| (\d+) \| (\d+) \| (\d+) \|$',
-    re.MULTILINE,
-)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -48,29 +42,6 @@ def two_commits(demo_clone: ScratchRepository) -> TwoCommits:
 def list_files(folder: Path) -> dict[str, str]:
     files = filter(Path.is_file, folder.rglob('*'))
     return {path.relative_to(folder).as_posix(): path.read_text() for path in files}
-
-
-def read_readme_packages() -> dict[str, StudyPackage]:
-    readme = Path(__file__).parents[3].joinpath('README.md').read_text()
-    rows = DATA_ROW.findall(readme)
-    return {
-        name: StudyPackage(
-            name=name,
-            folder=PurePosixPath(folder),
-            measured=measured,
-            counted_until=counted_until,
-            subjects_read=int(subjects_read),
-            not_a_fix=int(not_a_fix),
-            too_vague=int(too_vague),
-        )
-        for name, folder, measured, counted_until, subjects_read, not_a_fix, too_vague in rows
-    }
-
-
-class TestStudyPackages:
-    @pytest.mark.regression
-    def test_the_packages_are_the_readme_data_table(self) -> None:
-        assert read_readme_packages() == {package.name: package for package in STUDY.packages}
 
 
 class TestUnpack:

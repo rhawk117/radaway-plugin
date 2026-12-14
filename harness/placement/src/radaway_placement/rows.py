@@ -13,21 +13,21 @@ from radaway_dosimeter.services import create_dosimeter
 from radaway_history.domain import WHOLE_HISTORY, CommitRange, ReadOptions
 from radaway_history.store import create_history_reader
 from radaway_radengine.corpus import load_corpus
+from radaway_study.store import list_repository_files, unpack_package
 
 from radaway_placement.formulas import measure_placements
 from radaway_placement.links import read_links, read_runtime_links
 from radaway_placement.outcomes import count_outcomes
-from radaway_placement.store import list_repository_files, unpack_package
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
     from pathlib import PurePosixPath
 
     from radaway_radengine.corpus.domain import Corpus, SourceFile
+    from radaway_study.packages import StudyPackage
 
     from radaway_placement.formulas import ModulePlacement
     from radaway_placement.outcomes import FileOutcome
-    from radaway_placement.study import StudyPackage
 
 PATH_KEY = attrgetter('path')
 PYTHON_SUFFIXES = ('.py',)

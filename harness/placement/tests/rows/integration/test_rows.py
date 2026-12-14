@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 from radaway_placement.formulas import ModulePlacement
 from radaway_placement.rows import build_package_rows
-from radaway_placement.study import StudyPackage
+from radaway_study.packages import StudyPackage
 from radaway_testkit.repositories import IDENTITY, ScratchRepository
 
 if TYPE_CHECKING:

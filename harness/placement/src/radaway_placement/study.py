@@ -4,19 +4,10 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
+from radaway_study.packages import StudyPackage
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class StudyPackage:
-    name: str
-    folder: PurePosixPath
-    measured: str
-    counted_until: str
-    subjects_read: int = 0
-    not_a_fix: int = 0
-    too_vague: int = 0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

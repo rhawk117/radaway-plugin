@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 import pytest
 from radaway_core.cli import EXIT_FAILED, EXIT_OK
 from radaway_placement import main
-from radaway_placement.study import Study, StudyPackage
+from radaway_placement.study import Study
+from radaway_study.packages import StudyPackage
 from radaway_testkit.repositories import ScratchRepository
 
 if TYPE_CHECKING:

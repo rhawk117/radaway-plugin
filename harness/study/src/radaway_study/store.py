@@ -10,12 +10,12 @@ from typing import TYPE_CHECKING
 import pygit2
 from pygit2 import GitError
 
-from radaway_placement.errors import CloneLacksCommitError, CloneUnreadableError
+from radaway_study.errors import CloneLacksCommitError, CloneUnreadableError
 
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from radaway_placement.study import StudyPackage
+    from radaway_study.packages import StudyPackage
 
 ARCHIVE_NAME = 'package.tar'
 
@@ -66,7 +66,7 @@ class Snapshot:
 @contextmanager
 def unpack_package(clones: Path, package: StudyPackage, commit: str) -> Generator[Path]:
     snapshot = Snapshot(clone=clones.joinpath(package.name), package=package, commit=commit)
-    with tempfile.TemporaryDirectory(prefix='radaway-placement-') as folder:
+    with tempfile.TemporaryDirectory(prefix='radaway-study-') as folder:
         unpacked = Path(folder).joinpath(package.folder.name)
         snapshot.write(unpacked)
         yield unpacked

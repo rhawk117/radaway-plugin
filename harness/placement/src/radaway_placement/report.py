@@ -8,12 +8,13 @@ from radaway_placement.results import FORMULAS, PACK_WEIGHT, PLAIN_DRIFT
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
+    from radaway_study.packages import StudyPackage
+
     from radaway_placement.decision import FormulaEvidence, PackageEvidence
     from radaway_placement.listing import ListedModule, Listing
     from radaway_placement.results import PackageRun, RunResult, Sample, StudyResults
     from radaway_placement.rows import PackageRows
     from radaway_placement.scores import Combined, Score
-    from radaway_placement.study import StudyPackage
 
 NO_SCORE = 'no score'
 SCORED = (*FORMULAS, PACK_WEIGHT)

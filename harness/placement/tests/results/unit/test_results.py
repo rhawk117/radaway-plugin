@@ -14,7 +14,7 @@ from radaway_placement.results import (
     compute_study,
 )
 from radaway_placement.rows import FileRow, MeasuredFile, PackageRows
-from radaway_placement.study import StudyPackage
+from radaway_study.packages import StudyPackage
 
 if TYPE_CHECKING:
     from radaway_placement.results import RunResult, StudyResults
