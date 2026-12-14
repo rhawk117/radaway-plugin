@@ -4,12 +4,16 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
-from radaway_hidden_coupling.past import read_past
+from radaway_hidden_coupling.past import tally_past
 from radaway_history.domain import CommitRange
+from radaway_study.store import read_commits
 from radaway_testkit.repositories import IDENTITY, ScratchRepository
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
+
+    from radaway_hidden_coupling.past import Past
 
 LINE_COUNT = 40
 BODY = ''.join(f'value_{number} = {number}\n' for number in range(LINE_COUNT))
@@ -28,6 +32,9 @@ class Measured:
     @property
     def span(self) -> CommitRange:
         return CommitRange(base=self.first, tip=self.measured)
+
+    def read_past(self, paths: Sequence[str]) -> Past:
+        return tally_past(read_commits(self.repository.root, self.span), paths)
 
 
 def commit_pair_edit(repository: ScratchRepository, number: int) -> None:
@@ -64,21 +71,21 @@ def merged_history(tmp_path: Path) -> Measured:
 
 class TestReadPast:
     def test_a_renamed_file_keeps_its_commits(self, renamed_history: Measured) -> None:
-        past = read_past(renamed_history.repository.root, renamed_history.span, PAIR)
+        past = renamed_history.read_past(PAIR)
 
         assert past.commits == {'new.py': TOGETHER, 'b.py': TOGETHER}
 
     def test_a_renamed_file_keeps_its_partners(self, renamed_history: Measured) -> None:
-        past = read_past(renamed_history.repository.root, renamed_history.span, PAIR)
+        past = renamed_history.read_past(PAIR)
 
         assert past.shared == {'new.py': {'b.py': TOGETHER}, 'b.py': {'new.py': TOGETHER}}
 
     def test_the_first_commit_is_left_out(self, merged_history: Measured) -> None:
-        past = read_past(merged_history.repository.root, merged_history.span, TRIO)
+        past = merged_history.read_past(TRIO)
 
         assert past.commits['seed.py'] == 0
 
     def test_a_merge_is_left_out(self, merged_history: Measured) -> None:
-        past = read_past(merged_history.repository.root, merged_history.span, TRIO)
+        past = merged_history.read_past(TRIO)
 
         assert past.commits == {'seed.py': 0, 'a.py': 1, 'c.py': 1}

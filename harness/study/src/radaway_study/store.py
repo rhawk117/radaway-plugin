@@ -84,5 +84,5 @@ def list_repository_files(clones: Path, package: StudyPackage, commit: str) -> f
 
 def read_commits(clone: Path, span: CommitRange) -> Sequence[Commit]:
     options = ReadOptions(follow_renames=True, span=span)
-    reader = create_history_reader(clone.resolve(), PYTHON_SUFFIXES, options)
+    reader = create_history_reader(clone, PYTHON_SUFFIXES, options)
     return reader.read_history(WHOLE_HISTORY).commits

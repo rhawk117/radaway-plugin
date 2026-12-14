@@ -8,13 +8,10 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from radaway_study.store import read_commits
-
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
-    from pathlib import Path
 
-    from radaway_history.domain import Commit, CommitRange, Rename
+    from radaway_history.domain import Commit, Rename
 
 PAIR_SIZE = 2
 
@@ -104,7 +101,3 @@ def tally_past(
         lineage.follow(commit.renames)
 
     return Past(commits=dict(touches), shared=pick_partners(pairs, options.min_together))
-
-
-def read_past(clone: Path, span: CommitRange, paths: Iterable[str]) -> Past:
-    return tally_past(read_commits(clone, span), paths)

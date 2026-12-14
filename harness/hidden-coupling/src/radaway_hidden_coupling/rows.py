@@ -5,9 +5,10 @@ from typing import TYPE_CHECKING
 
 from radaway_study.files import read_package_facts
 from radaway_study.links import read_links, read_runtime_links
+from radaway_study.store import read_commits
 
 from radaway_hidden_coupling.formulas import create_import_map, measure_coupling
-from radaway_hidden_coupling.past import read_past
+from radaway_hidden_coupling.past import tally_past
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -52,7 +53,8 @@ def build_rows(*, facts: PackageFacts, past: Past, imports: ImportMap) -> Sequen
 def build_coupling_rows(clones: Path, package: CouplingPackage) -> CouplingRows:
     facts = read_package_facts(clones, package.package)
     paths = (file.path for file in facts.files)
-    past = read_past(clones.joinpath(package.package.name), package.span, paths)
+    commits = read_commits(clones.joinpath(package.package.name), package.span)
+    past = tally_past(commits, paths)
     imports = create_import_map(read_links(facts.corpus), map_paths(facts.files))
     rows = build_rows(facts=facts, past=past, imports=imports)
     return CouplingRows(facts=facts, rows=rows, past=past, imports=imports)
