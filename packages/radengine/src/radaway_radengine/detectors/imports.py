@@ -52,23 +52,23 @@ class ImportEdge:
         return self.target != self.source.module
 
 
-def is_type_checking_name(test: ast.expr) -> bool:
+def check_type_checking_name(test: ast.expr) -> bool:
     if isinstance(test, ast.Name):
         return test.id == TYPE_CHECKING_GUARD
     return isinstance(test, ast.Attribute) and test.attr == TYPE_CHECKING_GUARD
 
 
-def is_type_checking_only(test: ast.expr) -> bool:
+def check_type_checking_only(test: ast.expr) -> bool:
     if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
-        return any(map(is_type_checking_only, test.values))
-    return is_type_checking_name(test)
+        return any(map(check_type_checking_only, test.values))
+    return check_type_checking_name(test)
 
 
-def is_type_checking_negated(test: ast.expr) -> bool:
+def check_type_checking_negated(test: ast.expr) -> bool:
     return (
         isinstance(test, ast.UnaryOp)
         and isinstance(test.op, ast.Not)
-        and is_type_checking_name(test.operand)
+        and check_type_checking_name(test.operand)
     )
 
 
@@ -76,10 +76,10 @@ def list_guarded_branch(node: ast.AST) -> Sequence[ast.stmt]:
     if not isinstance(node, ast.If):
         return ()
 
-    if is_type_checking_only(node.test):
+    if check_type_checking_only(node.test):
         return node.body
 
-    if is_type_checking_negated(node.test):
+    if check_type_checking_negated(node.test):
         return node.orelse
 
     return ()
