@@ -1,4 +1,7 @@
-"""Walks the commits behind HEAD and counts the lines each one changed in the files that matched."""
+"""Walks the commits behind HEAD, or the commits between two commits.
+
+Reads each commit's subject, the lines it changed in the files that matched and its renames.
+"""
 
 import itertools
 import operator
