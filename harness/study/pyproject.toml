@@ -1,0 +1,28 @@
+[project]
+name = "radaway-study"
+version = "0.1.0"
+description = "Development-only: the clone reading, statistics and report tables the spikes share"
+readme = "README.md"
+authors = [
+    { name = "rhawk117", email = "noplaceLike127dot0dot0dot1@proton.me" },
+]
+requires-python = ">=3.14"
+dependencies = [
+    "pygit2>=1.21.0",
+    "radaway-astgrep",
+    "radaway-core",
+    "radaway-dosimeter",
+    "radaway-history",
+    "radaway-radengine",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+radaway-astgrep = { workspace = true }
+radaway-core = { workspace = true }
+radaway-dosimeter = { workspace = true }
+radaway-history = { workspace = true }
+radaway-radengine = { workspace = true }

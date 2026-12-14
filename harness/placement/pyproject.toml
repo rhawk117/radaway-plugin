@@ -16,6 +16,7 @@ dependencies = [
     "radaway-dosimeter",
     "radaway-history",
     "radaway-radengine",
+    "radaway-study",
 ]
 
 [build-system]
@@ -28,3 +29,4 @@ radaway-core = { workspace = true }
 radaway-dosimeter = { workspace = true }
 radaway-history = { workspace = true }
 radaway-radengine = { workspace = true }
+radaway-study = { workspace = true }

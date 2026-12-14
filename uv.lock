@@ -8,6 +8,7 @@ members = [
     "radaway-core",
     "radaway-dosimeter",
     "radaway-fallout",
+    "radaway-hidden-coupling",
     "radaway-history",
     "radaway-instructions",
     "radaway-packcheck",
@@ -15,6 +16,7 @@ members = [
     "radaway-plugin",
     "radaway-radengine",
     "radaway-report",
+    "radaway-study",
     "radaway-testkit",
 ]
 
@@ -716,6 +718,27 @@ requires-dist = [
 ]
 
 [[package]]
+name = "radaway-hidden-coupling"
+version = "0.1.0"
+source = { editable = "harness/hidden-coupling" }
+dependencies = [
+    { name = "cyclopts" },
+    { name = "radaway-core" },
+    { name = "radaway-history" },
+    { name = "radaway-radengine" },
+    { name = "radaway-study" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cyclopts", specifier = "==5.5.3" },
+    { name = "radaway-core", editable = "packages/core" },
+    { name = "radaway-history", editable = "packages/history" },
+    { name = "radaway-radengine", editable = "packages/radengine" },
+    { name = "radaway-study", editable = "harness/study" },
+]
+
+[[package]]
 name = "radaway-history"
 version = "0.1.0"
 source = { editable = "packages/history" }
@@ -787,6 +810,7 @@ dependencies = [
     { name = "radaway-dosimeter" },
     { name = "radaway-history" },
     { name = "radaway-radengine" },
+    { name = "radaway-study" },
 ]
 
 [package.metadata]
@@ -799,6 +823,7 @@ requires-dist = [
     { name = "radaway-dosimeter", editable = "packages/dosimeter" },
     { name = "radaway-history", editable = "packages/history" },
     { name = "radaway-radengine", editable = "packages/radengine" },
+    { name = "radaway-study", editable = "harness/study" },
 ]
 
 [[package]]
@@ -925,6 +950,29 @@ requires-dist = [
     { name = "radaway-core", editable = "packages/core" },
     { name = "radaway-dosimeter", editable = "packages/dosimeter" },
     { name = "radaway-fallout", editable = "packages/fallout" },
+    { name = "radaway-radengine", editable = "packages/radengine" },
+]
+
+[[package]]
+name = "radaway-study"
+version = "0.1.0"
+source = { editable = "harness/study" }
+dependencies = [
+    { name = "pygit2" },
+    { name = "radaway-astgrep" },
+    { name = "radaway-core" },
+    { name = "radaway-dosimeter" },
+    { name = "radaway-history" },
+    { name = "radaway-radengine" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pygit2", specifier = ">=1.21.0" },
+    { name = "radaway-astgrep", editable = "packages/astgrep" },
+    { name = "radaway-core", editable = "packages/core" },
+    { name = "radaway-dosimeter", editable = "packages/dosimeter" },
+    { name = "radaway-history", editable = "packages/history" },
     { name = "radaway-radengine", editable = "packages/radengine" },
 ]
 

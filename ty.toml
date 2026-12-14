@@ -12,7 +12,9 @@ root = [
     "packages/instructions/src",
     "packages/packcheck/src",
     "harness/testkit/src",
+    "harness/study/src",
     "harness/placement/src",
+    "harness/hidden-coupling/src",
     ".github/actions/test-suite",
     ".",
 ]
