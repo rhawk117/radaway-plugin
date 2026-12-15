@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from hypothesis import assume, given
+from hypothesis import assume, example, given
 from hypothesis import strategies as st
 from radaway_radengine.detectors.domain import Limits
 from radaway_radengine.detectors.tramps import TrampParameters
@@ -28,6 +28,15 @@ def publish(report):
     return save(report)
 """
 
+
+RELAY_OF_SAME_NAME = (
+    RELAY
+    + """
+
+def build(report):
+    return save(report)
+"""
+)
 
 RESERVED = frozenset(('report', 'publish', 'save', 'self', 'run', 'super', 'len'))
 CALLER = 'pkg.caller:'
@@ -52,9 +61,9 @@ def open_tree() -> Generator[SourceTree]:
         yield SourceTree(root=Path(folder))
 
 
-def find_threaded(detector: Detector, caller: str) -> set[str]:
+def find_threaded(detector: Detector, caller: str, relay: str = RELAY) -> set[str]:
     with open_tree() as tree:
-        corpus = tree.load({'pkg/relay.py': RELAY, 'pkg/caller.py': caller})
+        corpus = tree.load({'pkg/relay.py': relay, 'pkg/caller.py': caller})
         found = detector.find_problems(corpus)
         return {finding.summary for finding in found if CALLER in finding.summary}
 
@@ -150,6 +159,24 @@ class TestUnthreadedChains:
                 return publish({parameter})
             """
         assert not find_threaded(tramp_detector, caller)
+
+    @pytest.mark.regression
+    @given(parameter=NAMES)
+    @example(parameter='size').via(
+        'a same-named forwarding function in another module made a local caller a tramp'
+    )
+    def test_a_callee_defined_in_the_callers_module_is_judged_alone(
+        self, tramp_detector: Detector, parameter: str
+    ) -> None:
+        caller = f"""
+            def build(value):
+                return len(value)
+
+
+            def run({parameter}):
+                return build({parameter})
+            """
+        assert not find_threaded(tramp_detector, caller, RELAY_OF_SAME_NAME)
 
     @given(parameter=NAMES)
     def test_a_base_outside_the_package_is_not_a_relay(

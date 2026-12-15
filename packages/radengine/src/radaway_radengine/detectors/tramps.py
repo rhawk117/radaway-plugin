@@ -212,6 +212,7 @@ class TrampSearch:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Relay:
+    module: str
     function: str
     parameter: str
 
@@ -221,22 +222,25 @@ class RelayIndex:
     relays: set[Relay] = field(default_factory=set)
     definitions: Definitions
 
-    def check_binding(self, binding: Binding) -> bool:
+    def check_binding(self, binding: Binding, module: str) -> bool:
         callee = binding.target.callee
-        bound = binding.list_bound_names(self.definitions.get(callee, ()))
-        return any(Relay(function=callee, parameter=name) in self.relays for name in bound)
+        candidates = self.definitions.get(callee, ())
+        local = [item for item in candidates if item.source.module == module]
+        local = list(filter(binding.check_target, local))
+        scope = local if local and binding.target.receiver is None else candidates
+        modules = {candidate.source.module for candidate in scope}
+        pairs = itertools.product(modules, binding.list_bound_names(scope))
+        found = (Relay(module=home, function=callee, parameter=name) for home, name in pairs)
+        return any(relay in self.relays for relay in found)
 
-    def check_relayed(self, body: FunctionBody, parameter: str) -> bool:
+    def check_relayed(self, body: FunctionBody, parameter: str, module: str) -> bool:
         bindings = body.list_bindings(body.list_uses(parameter))
-        return any(map(self.check_binding, bindings))
+        return any(self.check_binding(binding, module) for binding in bindings)
 
 
-def index_definitions(functions: Sequence[FunctionInfo]) -> dict[str, Sequence[FunctionInfo]]:
-    return group_by(functions, NODE_NAME_KEY)
-
-
-def list_relays(function: str, tramps: set[str]) -> Iterator[Relay]:
-    return (Relay(function=function, parameter=parameter) for parameter in tramps)
+def list_relays(function: FunctionInfo, tramps: set[str]) -> Iterator[Relay]:
+    module = function.source.module
+    return (Relay(module=module, function=function.node.name, parameter=name) for name in tramps)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -246,10 +250,9 @@ class TrampGraph:
 
     def list_chained(self, function: FunctionInfo) -> list[str]:
         body = read_function_body(function)
-        tramps = self.forwarded[function]
-        return sorted(
-            parameter for parameter in tramps if self.index.check_relayed(body, parameter)
-        )
+        module = function.source.module
+        relayed = self.index.check_relayed
+        return sorted(name for name in self.forwarded[function] if relayed(body, name, module))
 
     def map_chains(self) -> dict[FunctionInfo, list[str]]:
         chains = {function: self.list_chained(function) for function in self.forwarded}
@@ -262,9 +265,10 @@ def build_tramp_graph(corpus: Corpus) -> TrampGraph:
         injected=list_protocol_names(corpus.classes),
     )
     forwarded = {function: search.list_tramps(function) for function in corpus.code_functions}
-    found = (list_relays(function.node.name, tramps) for function, tramps in forwarded.items())
+    found = (list_relays(function, tramps) for function, tramps in forwarded.items())
     relays = set(itertools.chain.from_iterable(found))
-    index = RelayIndex(relays=relays, definitions=index_definitions(corpus.code_functions))
+    definitions = group_by(corpus.code_functions, NODE_NAME_KEY)
+    index = RelayIndex(relays=relays, definitions=definitions)
     return TrampGraph(forwarded=forwarded, index=index)
 
 
