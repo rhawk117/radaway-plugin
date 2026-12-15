@@ -29,6 +29,7 @@ FLAT_BRANCHES = 2
 MIN_FILES = 5
 MAX_FILES = 10
 PLACEBO_FILES = 40
+PLACEBO_SHUFFLES = 15
 TOLERANCE = 1e-9
 PLACEBO_BAND = 0.05
 FAR_BELOW_SHARE = 0.1
@@ -279,7 +280,8 @@ class TestScoreValue:
 class TestScorePlacebo:
     @given(files=LARGE)
     def test_shuffled_labels_stay_near_half(self, files: Sequence[File]) -> None:
-        placebo = score_placebo(measure_package(files), list_credits(files), ScoreOptions())
+        options = ScoreOptions(shuffles=PLACEBO_SHUFFLES)
+        placebo = score_placebo(measure_package(files), list_credits(files), options)
         assert placebo is not None
         assert abs(placebo - HALF) < PLACEBO_BAND
 
