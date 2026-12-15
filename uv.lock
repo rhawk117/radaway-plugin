@@ -971,6 +971,7 @@ version = "0.1.0"
 source = { editable = "harness/test-burden" }
 dependencies = [
     { name = "cyclopts" },
+    { name = "pygit2" },
     { name = "radaway-core" },
     { name = "radaway-history" },
     { name = "radaway-study" },
@@ -979,6 +980,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "cyclopts", specifier = "==5.5.3" },
+    { name = "pygit2", specifier = ">=1.21.0" },
     { name = "radaway-core", editable = "packages/core" },
     { name = "radaway-history", editable = "packages/history" },
     { name = "radaway-study", editable = "harness/study" },
