@@ -15,6 +15,7 @@ root = [
     "harness/study/src",
     "harness/placement/src",
     "harness/hidden-coupling/src",
+    "harness/test-burden/src",
     ".github/actions/test-suite",
     ".",
 ]
