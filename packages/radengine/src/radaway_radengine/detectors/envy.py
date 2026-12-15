@@ -11,6 +11,7 @@ from radaway_core.grouping import group_by
 from radaway_core.taxonomy import Principle
 
 from radaway_radengine.corpus.domain import Site
+from radaway_radengine.corpus.imports import resolve_module
 from radaway_radengine.corpus.scope import map_parents, walk_statements
 from radaway_radengine.detectors.domain import Finding, keep_crowded
 
@@ -25,7 +26,7 @@ SINGLE_CHARACTER = 1
 SELF_NAME = 'self'
 NO_USES = 0
 COUNT_PART = operator.itemgetter(1)
-CONSTANT_KEY = operator.attrgetter('constant')
+CONSTANT_KEY = operator.attrgetter('home', 'constant')
 
 
 def read_receiver_name(node: ast.AST) -> str | None:
@@ -125,21 +126,19 @@ def check_constant_name(name: str) -> bool:
     return name.isupper() and len(name) > SINGLE_CHARACTER
 
 
-def read_constant_imports(body: Sequence[ast.stmt], internal: str) -> Iterator[str]:
-    imports = (node for node in body if check_internal_import(node, internal))
-    aliases = itertools.chain.from_iterable(node.names for node in imports)
-    return (alias.name for alias in aliases if check_constant_name(alias.name))
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ConstantImport:
     constant: str
+    home: str
     source: SourceFile
 
 
 def list_constant_imports(source: SourceFile) -> Iterator[ConstantImport]:
-    constants = read_constant_imports(source.tree.body, source.package)
-    return (ConstantImport(constant=constant, source=source) for constant in constants)
+    imports = (node for node in source.tree.body if check_internal_import(node, source.package))
+    for node in imports:
+        home = resolve_module(source, node)
+        names = (alias.name for alias in node.names if check_constant_name(alias.name))
+        yield from (ConstantImport(constant=name, home=home, source=source) for name in names)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -160,7 +159,8 @@ class ConstantDependencies:
         shared = keep_crowded(grouped, self.limits.constant_importers)
         return itertools.starmap(self.describe_shared, shared.items())
 
-    def describe_shared(self, constant: str, found: Sequence[ConstantImport]) -> Finding:
+    def describe_shared(self, key: tuple[str, str], found: Sequence[ConstantImport]) -> Finding:
+        _, constant = key
         sites = tuple(Site(file=item.source.path) for item in found)
         summary = f'{constant} is imported by {len(found)} modules'
         return Finding(detector=self.name, summary=summary, measure=len(found), sites=sites)
