@@ -1,28 +1,33 @@
 """Scores of fixed against unfixed functions on generated packages match hand-computed oracles."""
 
-from dataclasses import dataclass
-from itertools import chain, combinations, product, starmap
+from itertools import combinations, product
 from math import sqrt
 from operator import attrgetter, mul
 from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
-from radaway_test_burden.credits import FixCredit
-from radaway_test_burden.functions import FunctionMeasure
 from radaway_test_burden.scores import (
     ScoreOptions,
     merge_packages,
     score_package,
     score_placebo,
 )
+from radaway_testkit.burden import (
+    Shape,
+    build_package,
+    build_rows,
+    build_shaped_file,
+    list_credits,
+    measure_package,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from hypothesis.strategies import SearchStrategy
     from radaway_study.scores import Estimate
     from radaway_test_burden.scores import Value
+    from radaway_testkit.burden import File
 
 FLAT_LINES = 10
 FLAT_BRANCHES = 2
@@ -38,61 +43,6 @@ RANGE_TOLERANCE = 1e-6
 Z_95 = 1.96
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Row:
-    parameters: int
-    lines: int
-    branches: int
-    fixed: bool
-    self_fields: int = 0
-
-    @property
-    def inputs(self) -> int:
-        return self.parameters + self.self_fields
-
-
-type File = Sequence[Row]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Shape:
-    lines: SearchStrategy[int]
-    branches: SearchStrategy[int]
-    fields: SearchStrategy[int]
-
-
-def build_rows(
-    inputs: SearchStrategy[int], shape: Shape, *, fixed: bool
-) -> SearchStrategy[Sequence[Row]]:
-    row = st.builds(
-        Row,
-        parameters=inputs,
-        self_fields=shape.fields,
-        lines=shape.lines,
-        branches=shape.branches,
-        fixed=st.just(fixed),
-    )
-    return st.lists(row, min_size=1, max_size=4)
-
-
-def join_halves(halves: tuple[Sequence[Row], Sequence[Row]]) -> File:
-    return tuple(chain(*halves))
-
-
-def build_file(
-    fixed_inputs: SearchStrategy[int], unfixed_inputs: SearchStrategy[int], shape: Shape
-) -> SearchStrategy[File]:
-    fixed = build_rows(fixed_inputs, shape, fixed=True)
-    unfixed = build_rows(unfixed_inputs, shape, fixed=False)
-    return st.tuples(fixed, unfixed).map(join_halves)
-
-
-def build_package(
-    file: SearchStrategy[File], size: int, high: int
-) -> SearchStrategy[Sequence[File]]:
-    return st.lists(file, min_size=size, max_size=high)
-
-
 LINES = st.integers(min_value=1, max_value=50)
 BRANCHES = st.integers(min_value=1, max_value=10)
 LOW_INPUTS = st.integers(min_value=0, max_value=5)
@@ -101,57 +51,21 @@ ANY_INPUTS = st.integers(min_value=0, max_value=6)
 NO_FIELDS = st.just(0)
 FLAT = Shape(lines=st.just(FLAT_LINES), branches=st.just(FLAT_BRANCHES), fields=NO_FIELDS)
 VARYING = Shape(lines=LINES, branches=BRANCHES, fields=NO_FIELDS)
-PLANTED = build_package(build_file(HIGH_INPUTS, LOW_INPUTS, FLAT), MIN_FILES, MAX_FILES)
-MIXED = build_package(build_file(ANY_INPUTS, ANY_INPUTS, FLAT), MIN_FILES, MAX_FILES)
-VARIED = build_package(build_file(ANY_INPUTS, ANY_INPUTS, VARYING), MIN_FILES, MAX_FILES)
-UNIFORM = build_package(build_file(st.just(3), st.just(3), VARYING), MIN_FILES, MAX_FILES)
+PLANTED = build_package(build_shaped_file(HIGH_INPUTS, LOW_INPUTS, FLAT), MIN_FILES, MAX_FILES)
+MIXED = build_package(build_shaped_file(ANY_INPUTS, ANY_INPUTS, FLAT), MIN_FILES, MAX_FILES)
+VARIED = build_package(build_shaped_file(ANY_INPUTS, ANY_INPUTS, VARYING), MIN_FILES, MAX_FILES)
+UNIFORM = build_package(build_shaped_file(st.just(3), st.just(3), VARYING), MIN_FILES, MAX_FILES)
 FIELDED_SHAPE = Shape(lines=st.just(FLAT_LINES), branches=st.just(FLAT_BRANCHES), fields=ANY_INPUTS)
-FIELDED = build_package(build_file(ANY_INPUTS, ANY_INPUTS, FIELDED_SHAPE), MIN_FILES, MAX_FILES)
+FIELDED = build_package(
+    build_shaped_file(ANY_INPUTS, ANY_INPUTS, FIELDED_SHAPE), MIN_FILES, MAX_FILES
+)
 FIXED_ONLY = build_rows(ANY_INPUTS, VARYING, fixed=True)
 UNFIXED_ONLY = build_rows(ANY_INPUTS, VARYING, fixed=False)
 ONE_SIDED = st.one_of(FIXED_ONLY, UNFIXED_ONLY)
-FEW = build_package(build_file(ANY_INPUTS, ANY_INPUTS, FLAT), 1, MIN_FILES - 1)
-LARGE = build_package(build_file(ANY_INPUTS, ANY_INPUTS, VARYING), PLACEBO_FILES, PLACEBO_FILES)
-
-
-def measure_row(path: str, position: int, row: Row) -> FunctionMeasure:
-    return FunctionMeasure(
-        path=path,
-        name=f'fn{position}',
-        first=position,
-        last=position,
-        code_lines=row.lines,
-        cyclomatic=row.branches,
-        parameters=row.parameters,
-        self_fields=row.self_fields,
-    )
-
-
-def measure_file(index: int, file: File) -> Sequence[FunctionMeasure]:
-    path = f'mod{index}.py'
-    return tuple(measure_row(path, position, row) for position, row in enumerate(file))
-
-
-def measure_package(files: Sequence[File]) -> Sequence[FunctionMeasure]:
-    per_file = starmap(measure_file, enumerate(files))
-    return tuple(chain.from_iterable(per_file))
-
-
-def build_credit(path: str, position: int, share: float) -> FixCredit:
-    return FixCredit(
-        commit=f'c{path}-{position}', path=path, name=f'fn{position}', how='blame', share=share
-    )
-
-
-def list_file_credits(index: int, file: File, share: float) -> Sequence[FixCredit]:
-    path = f'mod{index}.py'
-    fixed = (position for position, row in enumerate(file) if row.fixed)
-    return tuple(build_credit(path, position, share) for position in fixed)
-
-
-def list_credits(files: Sequence[File], share: float = 1.0) -> Sequence[FixCredit]:
-    per_file = (list_file_credits(index, file, share) for index, file in enumerate(files))
-    return tuple(chain.from_iterable(per_file))
+FEW = build_package(build_shaped_file(ANY_INPUTS, ANY_INPUTS, FLAT), 1, MIN_FILES - 1)
+LARGE = build_package(
+    build_shaped_file(ANY_INPUTS, ANY_INPUTS, VARYING), PLACEBO_FILES, PLACEBO_FILES
+)
 
 
 def compute_pair_oracle(fixed: int, unfixed: int) -> float:

@@ -1,23 +1,30 @@
 """Residualization removes code lines and branches from the score, and near equal residuals tie."""
 
-from dataclasses import dataclass
-from itertools import chain, product, starmap
+from dataclasses import replace
+from itertools import product
 from operator import attrgetter
 from statistics import fmean
 from typing import TYPE_CHECKING, Literal
 
 from hypothesis import given
 from hypothesis import strategies as st
-from radaway_test_burden.credits import FixCredit
-from radaway_test_burden.functions import FunctionMeasure
 from radaway_test_burden.scores import ScoreOptions, score_package
 from radaway_test_burden.within import FileResiduals, score_file
+from radaway_testkit.burden import (
+    Shape,
+    build_halved_file,
+    build_package,
+    build_rows,
+    list_credits,
+    measure_package,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from hypothesis.strategies import SearchStrategy
     from radaway_study.scores import Estimate
+    from radaway_testkit.burden import File, Row
 
 MIN_FILES = 5
 MAX_FILES = 10
@@ -25,21 +32,8 @@ HALF = 0.5
 TOLERANCE = 1e-9
 TIE_LIMIT = 1e-9
 CLEAR_GAP = 1e-8
-NO_FIELDS = 0
-FULL_SHARE = 1.0
-HOW = 'blame'
 
 type Follows = Literal['lines', 'branches']
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Row:
-    lines: int
-    branches: int
-    fixed: bool
-
-
-type File = Sequence[Row]
 
 LONG_LINES = st.integers(min_value=21, max_value=50)
 SHORT_LINES = st.integers(min_value=1, max_value=20)
@@ -50,81 +44,43 @@ ANY_BRANCHES = st.integers(min_value=1, max_value=10)
 NEAR_GAP = st.floats(min_value=-TIE_LIMIT / 2, max_value=TIE_LIMIT / 2)
 FIXED_AHEAD = st.floats(min_value=CLEAR_GAP, max_value=1.0)
 UNFIXED_AHEAD = st.floats(min_value=-1.0, max_value=-CLEAR_GAP)
+NO_INPUTS = st.just(0)
 
 
-def build_rows(
+def build_followed_rows(
     lines: SearchStrategy[int], branches: SearchStrategy[int], *, fixed: bool
 ) -> SearchStrategy[Sequence[Row]]:
-    row = st.builds(Row, lines=lines, branches=branches, fixed=st.just(fixed))
-    return st.lists(row, min_size=1, max_size=4)
+    shape = Shape(lines=lines, branches=branches, fields=NO_INPUTS)
+    return build_rows(NO_INPUTS, shape, fixed=fixed)
 
 
-def join_halves(halves: tuple[Sequence[Row], Sequence[Row]]) -> File:
-    return tuple(chain(*halves))
-
-
-def build_package(
+def build_followed_package(
     fixed: SearchStrategy[Sequence[Row]], unfixed: SearchStrategy[Sequence[Row]]
 ) -> SearchStrategy[Sequence[File]]:
-    file = st.tuples(fixed, unfixed).map(join_halves)
-    return st.lists(file, min_size=MIN_FILES, max_size=MAX_FILES)
+    return build_package(build_halved_file(fixed, unfixed), MIN_FILES, MAX_FILES)
 
 
-LONGEST_FIXED = build_package(
-    build_rows(LONG_LINES, ANY_BRANCHES, fixed=True),
-    build_rows(SHORT_LINES, ANY_BRANCHES, fixed=False),
+LONGEST_FIXED = build_followed_package(
+    build_followed_rows(LONG_LINES, ANY_BRANCHES, fixed=True),
+    build_followed_rows(SHORT_LINES, ANY_BRANCHES, fixed=False),
 )
-BRANCHIEST_FIXED = build_package(
-    build_rows(ANY_LINES, MANY_BRANCHES, fixed=True),
-    build_rows(ANY_LINES, FEW_BRANCHES, fixed=False),
+BRANCHIEST_FIXED = build_followed_package(
+    build_followed_rows(ANY_LINES, MANY_BRANCHES, fixed=True),
+    build_followed_rows(ANY_LINES, FEW_BRANCHES, fixed=False),
 )
 
 
-def measure_row(path: str, position: int, row: Row, *, follows: Follows) -> FunctionMeasure:
-    return FunctionMeasure(
-        path=path,
-        name=f'fn{position}',
-        first=position,
-        last=position,
-        code_lines=row.lines,
-        cyclomatic=row.branches,
-        parameters=attrgetter(follows)(row),
-        self_fields=NO_FIELDS,
-    )
+def replace_parameters(row: Row, follows: Follows) -> Row:
+    return replace(row, parameters=attrgetter(follows)(row))
 
 
-def measure_file(index: int, file: File, follows: Follows) -> Sequence[FunctionMeasure]:
-    path = f'mod{index}.py'
-    return tuple(
-        measure_row(path, position, row, follows=follows) for position, row in enumerate(file)
-    )
-
-
-def build_credit(path: str, position: int) -> FixCredit:
-    return FixCredit(
-        commit=f'c{path}-{position}', path=path, name=f'fn{position}', how=HOW, share=FULL_SHARE
-    )
-
-
-def list_credits(index: int, file: File) -> Sequence[FixCredit]:
-    path = f'mod{index}.py'
-    fixed = (position for position, row in enumerate(file) if row.fixed)
-    return tuple(build_credit(path, position) for position in fixed)
-
-
-def measure_package(files: Sequence[File], follows: Follows) -> Sequence[FunctionMeasure]:
-    per_file = (measure_file(index, file, follows) for index, file in enumerate(files))
-    return tuple(chain.from_iterable(per_file))
-
-
-def list_package_credits(files: Sequence[File]) -> Sequence[FixCredit]:
-    per_file = starmap(list_credits, enumerate(files))
-    return tuple(chain.from_iterable(per_file))
+def replace_file_parameters(file: File, follows: Follows) -> File:
+    return tuple(replace_parameters(row, follows) for row in file)
 
 
 def estimate_package(files: Sequence[File], follows: Follows) -> Estimate | None:
-    measures = measure_package(files, follows)
-    return score_package(measures, list_package_credits(files), ScoreOptions())
+    followed = [replace_file_parameters(file, follows) for file in files]
+    return score_package(measure_package(followed), list_credits(files), ScoreOptions())
 
 
 def compute_pair_oracle(fixed: int, unfixed: int) -> float:
