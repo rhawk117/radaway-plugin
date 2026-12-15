@@ -12,7 +12,8 @@ from radaway_study.packages import StudyPackage
 from radaway_test_burden.credits import check_source_path, list_fix_credits
 from radaway_test_burden.functions import measure_source
 from radaway_testkit.children import ChildRunner
-from radaway_testkit.repositories import IDENTITY, make_clone_folder
+from radaway_testkit.clones import ALPHA_FIXED, BASE, MODULE, create_demo_repository
+from radaway_testkit.repositories import IDENTITY
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -22,19 +23,7 @@ if TYPE_CHECKING:
     from radaway_test_burden.functions import FunctionMeasure
     from radaway_testkit.repositories import ScratchRepository
 
-MODULE = 'src/demo/mod.py'
 FOLDER = PurePosixPath('src/demo')
-BASE = """
-def alpha(value):
-    first = value + 1
-    second = first + 1
-    return second
-
-
-def beta(value):
-    return value
-"""
-ALPHA_FIXED = BASE.replace('first + 1', 'first + 2')
 BETA_GROWN = BASE.replace('    return value\n', '    value += 1\n    return value\n')
 BOTH_CHANGED = ALPHA_FIXED.replace('    return value\n', '    value += 1\n    return value\n')
 ALPHA_ANNOTATED = BASE.replace('def alpha(value):', 'def alpha(value: int) -> int:')
@@ -67,14 +56,12 @@ def build_package(measured: str, counted_until: str) -> StudyPackage:
 
 @pytest.fixture
 def demo_repository(tmp_path: Path) -> ScratchRepository:
-    repository = make_clone_folder(clones=tmp_path, name='demo')
-    return repository.create({MODULE: BASE})
+    return create_demo_repository(tmp_path, 'demo', BASE)
 
 
 @pytest.fixture
 def nested_repository(tmp_path: Path) -> ScratchRepository:
-    repository = make_clone_folder(clones=tmp_path, name='nested')
-    return repository.create({MODULE: NESTED})
+    return create_demo_repository(tmp_path, 'nested', NESTED)
 
 
 def commit_dated(repository: ScratchRepository, subject: str, stamp: str) -> str:
