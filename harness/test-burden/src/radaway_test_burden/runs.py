@@ -17,7 +17,7 @@ from radaway_test_burden.scores import (
     score_package,
     score_placebo,
 )
-from radaway_test_burden.study import BURDEN_STUDY
+from radaway_test_burden.study import STUDY
 from radaway_test_burden.verdict import VerdictPolicy
 
 if TYPE_CHECKING:
@@ -120,7 +120,7 @@ class Unpacked:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StudyReader:
     clones: Path
-    study: BurdenStudy = BURDEN_STUDY
+    study: BurdenStudy = STUDY
 
     def measure_package(self, package: StudyPackage) -> Sequence[FunctionMeasure]:
         with unpack_package(self.clones, package, package.measured) as folder:

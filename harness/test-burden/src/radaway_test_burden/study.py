@@ -34,4 +34,4 @@ class BurdenStudy:
     beside: Sequence[pinned.StudyPackage] = ()
 
 
-BURDEN_STUDY = BurdenStudy(deciding=DECIDING, beside=BESIDE)
+STUDY = BurdenStudy(deciding=DECIDING, beside=BESIDE)
