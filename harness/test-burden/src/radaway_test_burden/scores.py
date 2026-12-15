@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from radaway_test_burden.credits import FixCredit
     from radaway_test_burden.functions import FunctionMeasure
 
-type Value = Literal['inputs', 'parameters', 'self_fields']
+type Value = Literal['inputs', 'parameters', 'self_fields', 'burden_bits', 'seams']
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
