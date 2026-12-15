@@ -3,11 +3,13 @@
 import re
 from collections import ChainMap
 from dataclasses import dataclass, field
+from operator import attrgetter
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from pygit2 import Blob, Repository
 from pygit2.enums import SortMode
+from radaway_core.grouping import group_by
 from radaway_study.outcomes import check_fix_subject
 
 if TYPE_CHECKING:
@@ -72,6 +74,11 @@ class History:
     def read_patch_id(self, fix: Fix) -> Oid:
         return self.repo.diff(fix.parent, fix.commit).patchid
 
+    def drop_repeats(self, fixes: Iterable[Fix]) -> Sequence[Fix]:
+        by_patch = group_by(fixes, self.read_patch_id)
+        oldest = map(pick_oldest, by_patch.values())
+        return tuple(oldest)
+
     def check_traced(self, hunk: BlameHunk) -> bool:
         return hunk.boundary or hunk.final_commit_id == self.measured
 
@@ -102,12 +109,9 @@ def list_fixes(history: History, counted_until: str) -> Iterator[Fix]:
     return map(make_fix, filter(check_fix_commit, walker))
 
 
-def drop_repeats(history: History, fixes: Iterable[Fix]) -> Sequence[Fix]:
-    firsts: dict[Oid, Fix] = {}
-    for fix in fixes:
-        firsts.setdefault(history.read_patch_id(fix), fix)
-
-    return tuple(firsts.values())
+def pick_oldest(repeats: Iterable[Fix]) -> Fix:
+    by_hex = sorted(repeats, key=attrgetter('commit.id'))
+    return min(by_hex, key=attrgetter('commit.commit_time'))
 
 
 def list_lines(hunks: Iterable[DiffHunk], origin: str) -> Iterator[DiffLine]:

@@ -16,7 +16,6 @@ from radaway_test_burden.blame import (
     History,
     check_source_path,
     count_changed,
-    drop_repeats,
     list_fixes,
     list_lines,
 )
@@ -135,13 +134,9 @@ def check_annotation_only(old: ast.AST, new: ast.AST) -> bool:
     return old_form == ast.dump(strip_annotations(new))
 
 
-def check_silent_name(old: Mapping[str, ast.AST], new: Mapping[str, ast.AST], name: str) -> bool:
-    return check_annotation_only(old[name], new[name])
-
-
 def find_silent(old: Mapping[str, ast.AST], new: Mapping[str, ast.AST]) -> Collection[str]:
     shared = old.keys() & new.keys()
-    return {name for name in shared if check_silent_name(old, new, name)}
+    return {name for name in shared if check_annotation_only(old[name], new[name])}
 
 
 def read_side(source: str | None, path: str) -> Side:
@@ -294,5 +289,5 @@ def list_fix_credits(
     reader = CommitReader(
         history=history, index=MeasuredIndex(by_path=by_path), folder=package.folder
     )
-    fixes = drop_repeats(history, list_fixes(history, package.counted_until))
+    fixes = history.drop_repeats(list_fixes(history, package.counted_until))
     return reader.list_credits(fixes)
