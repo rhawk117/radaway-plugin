@@ -119,6 +119,8 @@ class Unpacked:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StudyReader:
     clones: Path
+    deciding: Sequence[StudyPackage] = DECIDING
+    beside: Sequence[StudyPackage] = BESIDE
 
     def measure_package(self, package: StudyPackage) -> Sequence[FunctionMeasure]:
         with unpack_package(self.clones, package, package.measured) as folder:
@@ -133,8 +135,8 @@ class StudyReader:
         return PackageInputs(package=package, measures=measures, credits=fixes)
 
     def read_study(self) -> StudyInputs:
-        deciding = tuple(map(self.read, DECIDING))
-        beside = tuple(map(self.read, BESIDE))
+        deciding = tuple(map(self.read, self.deciding))
+        beside = tuple(map(self.read, self.beside))
         return StudyInputs(deciding=deciding, beside=beside)
 
 

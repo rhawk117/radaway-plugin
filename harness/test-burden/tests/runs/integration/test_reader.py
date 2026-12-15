@@ -21,7 +21,7 @@ class FixedClone:
 
 
 @pytest.fixture
-def fixed_clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FixedClone:
+def fixed_clone(tmp_path: Path) -> FixedClone:
     repository = create_demo_repository(tmp_path, 'demo', BASE)
     measured = repository.read_head()
     repository.write_files({MODULE: ALPHA_FIXED})
@@ -32,9 +32,8 @@ def fixed_clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FixedClone:
         measured=measured,
         counted_until=repository.read_head(),
     )
-    monkeypatch.setattr(runs, 'DECIDING', (package,))
-    monkeypatch.setattr(runs, 'BESIDE', ())
-    return FixedClone(reader=StudyReader(clones=tmp_path), package=package)
+    reader = StudyReader(clones=tmp_path, deciding=(package,), beside=())
+    return FixedClone(reader=reader, package=package)
 
 
 class TestStudyReader:
