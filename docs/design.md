@@ -296,6 +296,73 @@ The owner read the reported lines of the 15 sampled `scattered-discriminator` fi
 - **Using `__dict__` becomes a rule of its own.** The pack has none.
 - **`repeated-error-mapping` counts handlers together only when they raise with the same message.** Today it compares the two exception names and nothing else. Not measured.
 
+### 2026-12-15 (test burden spike): inputs cannot be told
+
+The owner approved an investigation of test burden, not a build, and the first question changed. The plan asked whether the corpora's test suites run under coverage contexts; the owner dropped covering tests as a truth, so the one question is whether a function's inputs predict which functions of a file are fixed later, once its length and branching are set aside. `harness/test-burden` measures it, `harness/test-burden/results.md` holds every number, and nothing the plugin ships uses it. The rule was written and approved before any score was computed, and sits in `harness/test-burden/README.md`.
+
+- **Verdict: inputs cannot be told.** The average score over the seven deciding packages is 0.536, with a 95% range of 0.510 to 0.562. The rule passes at an average of at least 0.55 with the whole range above 0.5, and fails when the whole range is below 0.55. The range is above 0.5 but the average is under 0.55, and the range is not wholly below 0.55, so it is neither. No dosimeter, detector or weight change follows, and nothing is built.
+- **The score.** Among pairs of one fixed and one unfixed function in the same file, the share of pairs where the fixed function ranks higher on inputs after code lines and cyclomatic complexity are removed from the ranks. A tie counts half, files weigh by their number of fixed functions, and 0.5 is chance. Inputs are the parameters without `self` or `cls` plus the distinct `self` attributes read. The range comes from leaving out one file at a time.
+
+| Package | Role | Judged functions | Fixed functions | Score (95% range) | Shuffled-label score |
+| --- | --- | --- | --- | --- | --- |
+| celery | deciding | 2855 | 268 | 0.534 (0.489 to 0.580) | 0.500 |
+| pylint | deciding | 1785 | 164 | 0.539 (0.488 to 0.589) | 0.495 |
+| scrapy | deciding | 1540 | 89 | 0.538 (0.465 to 0.610) | 0.500 |
+| sphinx | deciding | 4348 | 52 | 0.533 (0.437 to 0.628) | 0.497 |
+| mitmproxy | deciding | 2567 | 55 | 0.527 (0.434 to 0.620) | 0.503 |
+| matplotlib | deciding | 5611 | 338 | 0.545 (0.502 to 0.589) | 0.500 |
+| SQLAlchemy | deciding | 9224 | 100 | 0.536 (0.481 to 0.590) | 0.500 |
+| SuperAGI | beside | 645 | 80 | 0.482 (0.387 to 0.577) | 0.501 |
+| dagster | beside | 8581 | 299 | 0.550 (0.515 to 0.585) | 0.498 |
+| prefect | beside | 4411 | 463 | 0.530 (0.491 to 0.570) | 0.500 |
+| conda | beside | 2448 | 97 | 0.453 (0.383 to 0.524) | 0.499 |
+| django | beside | 8757 | 929 | 0.546 (0.519 to 0.573) | 0.500 |
+| twisted | beside | 8706 | 66 | 0.479 (0.395 to 0.562) | 0.501 |
+
+- **All seven deciding packages sit between 0.527 and 0.545.** None passes alone and none is below chance. The shuffled-label scores, the average of 100 shuffles of the fix labels within each file, are all 0.495 to 0.503, so the scoring does not invent a lead. Three packages beside score under 0.5 (SuperAGI 0.482, conda 0.453, Twisted 0.479) and dagster and Django reach 0.550 and 0.546; the packages beside carry no verdict.
+- **Formulas beside carry no verdict.** The same score for other measures, on the same pairs:
+
+| Package | parameters alone | self fields alone | SPEC.md's burden in bits | seams |
+| --- | --- | --- | --- | --- |
+| celery | 0.525 | 0.531 | 0.551 | 0.481 |
+| pylint | 0.481 | 0.534 | 0.549 | 0.526 |
+| scrapy | 0.456 | 0.586 | 0.521 | 0.512 |
+| sphinx | 0.493 | 0.491 | 0.481 | 0.358 |
+| mitmproxy | 0.456 | 0.530 | 0.483 | 0.610 |
+| matplotlib | 0.530 | 0.542 | 0.551 | 0.488 |
+| SQLAlchemy | 0.546 | 0.441 | 0.555 | 0.433 |
+| SuperAGI | 0.428 | 0.497 | 0.463 | 0.517 |
+| dagster | 0.545 | 0.535 | 0.540 | 0.534 |
+| prefect | 0.523 | 0.522 | 0.549 | 0.569 |
+| conda | 0.460 | 0.445 | 0.506 | 0.525 |
+| django | 0.529 | 0.531 | 0.555 | 0.485 |
+| twisted | 0.493 | 0.501 | 0.483 | 0.584 |
+| Average of the deciding packages | 0.498 (0.466 to 0.531) | 0.522 (0.496 to 0.549) | 0.527 (0.501 to 0.554) | 0.487 (0.454 to 0.519) |
+
+- **SPEC.md's burden in bits does no better than inputs.** Its average is 0.527 (0.501 to 0.554), under the headline's 0.536. Seams average 0.487, below chance. Parameters alone average 0.498 and self fields alone 0.522, so of the two parts, the self attributes score higher than the signature.
+- **The extra run.** Inputs again, with credits of at least half the changed lines: celery 0.540, pylint 0.491, scrapy 0.563, sphinx 0.435, mitmproxy 0.462, matplotlib 0.547, SQLAlchemy 0.568, SuperAGI 0.481, dagster 0.512, prefect 0.553, conda 0.475, django 0.558, twisted 0.482. The average of the deciding packages is 0.515 (0.473 to 0.557). It carries no verdict, and it is lower than the headline, so a stricter credit does not sharpen the signal.
+- **Counts agreed with the investigation.** A counts-only run came first, as a gate on the plan's risk R4 that every deciding package's fixed count be within 20% of the investigation's. They were: celery 268 against 255, pylint 164 against 163, scrapy 89 against 100, sphinx 52 against 61, mitmproxy 55 against 57, matplotlib 338 against 307, SQLAlchemy 100 against 97. All 13 packages took 53 minutes, so no package reached the 30-minute blame gate. The full report was produced twice, 47 minutes each, from separately made clones, and the two texts are byte-identical.
+
+Rulings and choices made while building it:
+
+- **The share denominator** is the lines added and removed in the package's non-test Python files (owner).
+- **The shuffle orders labels by a keyed blake2b hash** of the seed, the word `shuffle` and the file's index, 100 shuffles, and does not use `random.Random`. Ruff flags `random.Random` with S311, and suppressions are banned. A hash with a key gives the same shuffles on every run, which the two byte-identical reports rely on (owner).
+- **pygit2 is declared directly** in `harness/test-burden` (owner, `uv add`).
+- **Where a function starts and what it owns.** A span starts at its first decorator. Nested `def` lines, branches and `self` reads count for the nested def only. A classmethod's `cls.x` counts as a self field, and a nested def inherits the outer receiver unless it shadows it. A blame-traced line outside every measured function falls to credit by name (the primary's choices, told to the owner).
+- **Residualizing happens within a file, on ranks.** Files of three functions or fewer tie at 0.5, since too little remains to rank (the primary's choice).
+- **The hidden inputs of the burden in bits** count 1 bit per kind from a fixed standard-library list; seams are CapWords calls plus input and output calls, distinct by callee text; unknown types and enums count 2; a module global is a `global` declaration or a read of a module-level name that is not ALL_CAPS (owner, with the rest the primary's choices; the NPATH mapping is in `task-09.md`).
+- **Two detector false positives were fixed on this branch**, not on a ticket of their own (owner). `tramp-parameters` looked up a callee by its bare name across modules, so unrelated functions of the same name matched. `constant-dependencies` counted importers by bare constant name, so three different `STUDY` constants added up to one constant imported by three modules. Both now follow the name to the module that defines it, including a re-exported constant, an assigned name and an aliased re-export. The owner then had `BURDEN_STUDY` renamed back to `STUDY`.
+- **The nine pinned packages moved** from `harness/hidden-coupling` into `radaway_study.pinned`, so the two studies read one list (the primary's call, made without asking; the owner kept it). Plan invariant I2 was amended to allow the radengine changes and this move.
+- **Shared score-test builders go to `radaway_testkit`** (`burden.py`), which now depends on `radaway-test-burden` (owner). A builder counts as shared when two test files reach it, directly or through another shared builder. The runner's package lists are injected, never monkeypatched. The study value is a frozen struct with empty defaults plus a named constant holding the real lists, as hidden coupling's `CouplingStudy` does.
+- **The placebo test runs 15 shuffles** and takes 31 seconds of its 60.
+
+What it does not show:
+
+- **It says nothing about the tests' quality.** It never looks at a test. Covering tests were dropped as a truth, so whether a function is covered, by how many tests or how well is unmeasured.
+- **It does not show that inputs cause fixes**, and a lead of 0.536 cannot be told from chance by this rule. A pass would have shown prediction only.
+- **The larger formulas are not tested.** SPEC.md's burden in bits, with paths, conditions and a hidden-input domain, ran beside the headline and carries no verdict; its range reaches 0.554 and its average is 0.527.
+- **What follows is the owner's to name.** Nothing here chooses between a bigger corpus, another truth, or leaving test burden.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -336,6 +403,8 @@ Combined:
 Thresholds relative to the code being read, not fixed: flag a function in the top decile of its package (`statistics.quantiles`) or more than three median absolute deviations above the median (`statistics.median`). A fixed limit stays only as a floor. This is where the `statistics` module earns its place.
 
 Before it weighs anything in the dosimeter, check it against measured truth: on the corpora, compare it with the tests that actually reach each function (coverage contexts) and with the functions bug-fix commits touched (`history`), by rank correlation (`statistics.correlation(..., method='ranked')`). If it does not predict those better than cyclomatic complexity alone, it is numerology and does not ship.
+
+The gate that ran on 2026-12-15 was narrower and replaced covering tests: among functions of one file, do those with more inputs get more later fixes once code lines and cyclomatic complexity are removed. It could not be told; see the entry dated 2026-12-15 (test burden spike).
 
 Known weak points: partition counts are a heuristic, and unannotated code is guessed at 2 per parameter; NPATH explodes and only the logarithm is usable; hidden inputs are found by name (`datetime.now`, `random`, `os.environ`, `open`), so a wrapper hides them.
 
@@ -387,7 +456,7 @@ Recorded 2026-12-12 at the owner's request, after the test-burden proposal. The 
 
 **How they combine.** Each measure is continuous and judged against its own distribution in the code being read (quantiles and median absolute deviations, as for test burden), never against a fixed limit alone. The dose takes them as weighted standard scores, so one extreme value counts more than many mild ones. Each measure has to earn its place the same way test burden does: on the corpora, it must rank files and functions against fix commits and churn better than the measures already in the pack, by rank correlation, or it stays out. Several of these overlap (blast radius, core and periphery, main-sequence distance); the overlap is a reason to keep the one that predicts best, not all three.
 
-**Where to start.** Placement drift and hidden coupling reused data radaway already has (imports, co-change), ran as spikes without a new dependency, and failed. Connascence by distance would have reused the existing detectors and was skipped. Test burden comes next, before the map. Folder clusters, blame and vocabulary need the map and pygit2 first.
+**Where to start.** Placement drift and hidden coupling reused data radaway already has (imports, co-change), ran as spikes without a new dependency, and failed. Connascence by distance would have reused the existing detectors and was skipped. Test burden ran on 2026-12-15 on the inputs of a function and could not be told; Ryan names what comes next. Folder clusters, blame and vocabulary need the map and pygit2 first.
 
 ### Reading time: how long code takes to understand, in seconds
 
