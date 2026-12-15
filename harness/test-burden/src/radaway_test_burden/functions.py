@@ -111,7 +111,10 @@ def pick_receiver(function: FunctionNode, scope: Scope) -> str | None:
 
         return first.arg
 
-    own = {argument.arg for argument in ast.walk(function.args) if isinstance(argument, ast.arg)}
+    arguments = function.args
+    singles = chain(arguments.posonlyargs, arguments.args, arguments.kwonlyargs)
+    variadic = filter(None, (arguments.vararg, arguments.kwarg))
+    own = {argument.arg for argument in chain(singles, variadic)}
     return None if scope.receiver in own else scope.receiver
 
 

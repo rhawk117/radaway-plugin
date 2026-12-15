@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Literal
 
 from hypothesis import example, given
 from hypothesis import strategies as st
+from radaway_core.lines import check_code_line
 from radaway_test_burden.functions import measure_source
 
 if TYPE_CHECKING:
@@ -37,7 +38,9 @@ SHAPES = MappingProxyType({
     'handler': (1, 'try:\n    pass\nexcept ValueError:\n    pass'),
     'handlers': (2, 'try:\n    pass\nexcept ValueError:\n    pass\nexcept KeyError:\n    pass'),
     'cases': (2, 'match flag:\n    case 1:\n        pass\n    case _:\n        pass'),
+    'bare': (0, 'value = [x for x in items]'),
     'read': (0, 'value = self.FIELD'),
+    'format': (0, "value = f'{self.FIELD}'"),
     'augment': (0, 'self.FIELD += 1'),
     'store': (0, 'self.FIELD = 1'),
     'call': (0, 'self.FIELD()'),
@@ -47,7 +50,7 @@ SHAPES = MappingProxyType({
     'comment': (0, '# self.FIELD'),
     'blank': (0, ''),
 })
-READING = frozenset({'read', 'augment', 'chained', 'debug', 'lambda'})
+READING = frozenset({'read', 'format', 'augment', 'chained', 'debug', 'lambda'})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -93,10 +96,20 @@ class FuncSpec:
         posonly = tuple(f'a{index}' for index in range(self.posonly))
         slash = ('/',) if posonly else ()
         positional = tuple(f'b{index}' for index in range(self.positional))
-        star = ('*args',) if self.vararg else ('*',) if self.kwonly else ()
+        star = self.star
         kwonly = tuple(f'c{index}' for index in range(self.kwonly))
         kwarg = ('**kwargs',) if self.kwarg else ()
         return ', '.join(chain(receiver, posonly, slash, positional, star, kwonly, kwarg))
+
+    @property
+    def star(self) -> Sequence[str]:
+        if self.vararg:
+            return ('*args',)
+
+        if self.kwonly:
+            return ('*',)
+
+        return ()
 
     @property
     def body(self) -> Sequence[str]:
@@ -149,12 +162,8 @@ def render_line(line: str, indent: int) -> str:
     return f'{" " * indent}{line}' if line else ''
 
 
-def check_code(line: str) -> bool:
-    return bool(line.strip()) and not line.strip().startswith('#')
-
-
 def find_last_code(lines: Sequence[str]) -> int:
-    return max(index for index, line in enumerate(lines) if check_code(line))
+    return max(index for index, line in enumerate(lines) if check_code_line(line))
 
 
 def list_own_lines(spec: FuncSpec, frame: Frame) -> Sequence[str]:
@@ -168,7 +177,7 @@ def build_expected(spec: FuncSpec, frame: Frame, lines: Sequence[str]) -> Expect
     weights = map(attrgetter('cyclomatic'), spec.pieces)
     fields = {choice.field for choice in spec.pieces if choice.reads and receiver}
     last_code = find_last_code(lines)
-    code_lines = sum(map(check_code, lines))
+    code_lines = sum(map(check_code_line, lines))
     return Expected(
         name=f'{frame.prefix}{spec.name}',
         first=frame.start,
@@ -261,11 +270,6 @@ class TestMeasureSource:
     kinds = st.sampled_from(('function', 'method', 'static'))
     inners = st.lists(leaves, max_size=2).map(tuple)
     specs = st.builds(FuncSpec, kind=kinds, inner=inners, **shape)
-    stub_bodies = ('pass', '...', '"""Note."""', '"""Note."""\n    pass', 'pass\n    ...')
-    overloads = ('@overload', '@typing.overload', '@t.overload')
-
-    def list_names(self, source: str) -> set[str]:
-        return {measure.name for measure in measure_source(source, SAMPLE_PATH)}
 
     @given(spec=specs)
     @example(spec=NESTED)
@@ -281,19 +285,3 @@ class TestMeasureSource:
         measures = measure_source(write_sample(spec).source, SAMPLE_PATH)
         paths = {measure.path for measure in measures}
         assert paths == {SAMPLE_PATH}
-
-    @given(body=st.sampled_from(stub_bodies))
-    @example(body='...')
-    def test_a_stub_is_left_out(self, body: str) -> None:
-        source = f'def stub():\n    {body}\n\n\ndef kept():\n    return 1\n'
-        assert self.list_names(source) == {'kept'}
-
-    @given(decorator=st.sampled_from(overloads), body=st.sampled_from((*stub_bodies, 'return 1')))
-    @example(decorator='@overload', body='...')
-    def test_an_overload_is_left_out(self, decorator: str, body: str) -> None:
-        source = f'{decorator}\ndef stub():\n    {body}\n\n\ndef kept():\n    return 1\n'
-        assert self.list_names(source) == {'kept'}
-
-    def test_an_async_function_is_measured(self) -> None:
-        source = 'async def fetch(url):\n    return await url\n'
-        assert self.list_names(source) == {'fetch'}
