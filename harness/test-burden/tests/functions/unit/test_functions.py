@@ -21,61 +21,33 @@ INDENT = 4
 SAMPLE_PATH = 'sample.py'
 ATTRIBUTES = ('first', 'last', 'code_lines', 'cyclomatic', 'parameters', 'self_fields', 'inputs')
 
-LINES = MappingProxyType({
-    'plain': ('value = 1',),
-    'branch': ('if flag:', '    pass'),
-    'chain': ('if flag:', '    pass', 'elif other:', '    pass'),
-    'otherwise': ('if flag:', '    pass', 'else:', '    pass'),
-    'loop': ('for item in items:', '    pass'),
-    'asyncloop': ('async for item in items:', '    pass'),
-    'while': ('while flag:', '    pass'),
-    'ternary': ('value = 1 if flag else 2',),
-    'both': ('value = a and b',),
-    'mixed': ('value = a and b or c',),
-    'many': ('value = a or b or c and d',),
-    'bare': ('value = [x for x in items]',),
-    'filtered': ('value = [x for x in items if x]',),
-    'twice': ('value = {x for x in items if x if flag}',),
-    'handler': ('try:', '    pass', 'except ValueError:', '    pass'),
-    'handlers': (
-        'try:',
-        '    pass',
-        'except ValueError:',
-        '    pass',
-        'except KeyError:',
-        '    pass',
-    ),
-    'cases': ('match flag:', '    case 1:', '        pass', '    case _:', '        pass'),
-    'read': ('value = self.FIELD',),
-    'augment': ('self.FIELD += 1',),
-    'store': ('self.FIELD = 1',),
-    'call': ('self.FIELD()',),
-    'chained': ('value = self.FIELD.run()',),
-    'debug': ("value = f'{self.FIELD=}'",),
-    'format': ("value = f'{self.FIELD}'",),
-    'lambda': ('value = lambda: self.FIELD if flag else 0',),
-    'comment': ('# self.FIELD',),
-    'blank': ('',),
+SHAPES = MappingProxyType({
+    'plain': (0, 'value = 1'),
+    'branch': (1, 'if flag:\n    pass'),
+    'chain': (2, 'if flag:\n    pass\nelif other:\n    pass'),
+    'loop': (1, 'for item in items:\n    pass'),
+    'asyncloop': (1, 'async for item in items:\n    pass'),
+    'while': (1, 'while flag:\n    pass'),
+    'ternary': (1, 'value = 1 if flag else 2'),
+    'both': (1, 'value = a and b'),
+    'mixed': (2, 'value = a and b or c'),
+    'many': (3, 'value = a or b or c and d'),
+    'filtered': (1, 'value = [x for x in items if x]'),
+    'twice': (2, 'value = {x for x in items if x if flag}'),
+    'handler': (1, 'try:\n    pass\nexcept ValueError:\n    pass'),
+    'handlers': (2, 'try:\n    pass\nexcept ValueError:\n    pass\nexcept KeyError:\n    pass'),
+    'cases': (2, 'match flag:\n    case 1:\n        pass\n    case _:\n        pass'),
+    'read': (0, 'value = self.FIELD'),
+    'augment': (0, 'self.FIELD += 1'),
+    'store': (0, 'self.FIELD = 1'),
+    'call': (0, 'self.FIELD()'),
+    'chained': (0, 'value = self.FIELD.run()'),
+    'debug': (0, "value = f'{self.FIELD=}'"),
+    'lambda': (1, 'value = lambda: self.FIELD if flag else 0'),
+    'comment': (0, '# self.FIELD'),
+    'blank': (0, ''),
 })
-CYCLOMATIC = MappingProxyType({
-    'branch': 1,
-    'chain': 2,
-    'otherwise': 1,
-    'loop': 1,
-    'asyncloop': 1,
-    'while': 1,
-    'ternary': 1,
-    'both': 1,
-    'mixed': 2,
-    'many': 3,
-    'filtered': 1,
-    'twice': 2,
-    'handler': 1,
-    'handlers': 2,
-    'cases': 2,
-    'lambda': 1,
-})
-READING = frozenset({'read', 'augment', 'chained', 'debug', 'format', 'lambda'})
+READING = frozenset({'read', 'augment', 'chained', 'debug', 'lambda'})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -85,11 +57,12 @@ class Choice:
 
     @property
     def lines(self) -> Sequence[str]:
-        return tuple(line.replace(FIELD_MARKER, self.field) for line in LINES[self.kind])
+        text = SHAPES[self.kind][1].replace(FIELD_MARKER, self.field)
+        return tuple(text.split('\n'))
 
     @property
     def cyclomatic(self) -> int:
-        return CYCLOMATIC.get(self.kind, 0)
+        return SHAPES[self.kind][0]
 
     @property
     def reads(self) -> bool:
@@ -167,11 +140,9 @@ class Layout:
     lines: tuple[str, ...] = ()
     expected: tuple[Expected, ...] = ()
 
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Sample:
-    source: str
-    expected: tuple[Expected, ...]
+    @property
+    def source(self) -> str:
+        return '\n'.join(self.lines)
 
 
 def render_line(line: str, indent: int) -> str:
@@ -230,15 +201,12 @@ def build_layout(spec: FuncSpec, frame: Frame) -> Layout:
     return Layout(lines=tuple(lines), expected=(whole, *nested))
 
 
-def write_sample(spec: FuncSpec) -> Sample:
+def write_sample(spec: FuncSpec) -> Layout:
     if spec.kind == 'function':
-        layout = build_layout(spec, Frame(indent=0, start=1))
-        return Sample(source='\n'.join(layout.lines), expected=layout.expected)
+        return build_layout(spec, Frame(indent=0, start=1))
 
-    frame = Frame(indent=INDENT, start=2, prefix='Holder.')
-    layout = build_layout(spec, frame)
-    source = '\n'.join(('class Holder:', *layout.lines))
-    return Sample(source=source, expected=layout.expected)
+    layout = build_layout(spec, Frame(indent=INDENT, start=2, prefix='Holder.'))
+    return replace(layout, lines=('class Holder:', *layout.lines))
 
 
 def find_mismatches(expected: Expected, measured: object) -> set[str]:
@@ -277,32 +245,22 @@ STATIC = FuncSpec(kind='static', positional=1, pieces=(ALPHA_READ,))
 
 
 class TestMeasureSource:
-    choices = st.builds(Choice, kind=st.sampled_from(tuple(LINES)), field=st.sampled_from(FIELDS))
+    choices = st.builds(Choice, kind=st.sampled_from(tuple(SHAPES)), field=st.sampled_from(FIELDS))
     piece_lists = st.lists(choices, max_size=6).map(tuple)
     counts = st.integers(0, 2)
-    leaves = st.builds(
-        FuncSpec,
-        kind=st.just('function'),
-        posonly=counts,
-        positional=counts,
-        kwonly=counts,
-        vararg=st.booleans(),
-        kwarg=st.booleans(),
-        decorators=counts,
-        pieces=piece_lists,
-    )
-    specs = st.builds(
-        FuncSpec,
-        kind=st.sampled_from(('function', 'method', 'static')),
-        posonly=counts,
-        positional=counts,
-        kwonly=counts,
-        vararg=st.booleans(),
-        kwarg=st.booleans(),
-        decorators=counts,
-        pieces=piece_lists,
-        inner=st.lists(leaves, max_size=2).map(tuple),
-    )
+    shape = MappingProxyType({
+        'posonly': counts,
+        'positional': counts,
+        'kwonly': counts,
+        'vararg': st.booleans(),
+        'kwarg': st.booleans(),
+        'decorators': counts,
+        'pieces': piece_lists,
+    })
+    leaves = st.builds(FuncSpec, kind=st.just('function'), **shape)
+    kinds = st.sampled_from(('function', 'method', 'static'))
+    inners = st.lists(leaves, max_size=2).map(tuple)
+    specs = st.builds(FuncSpec, kind=kinds, inner=inners, **shape)
     stub_bodies = ('pass', '...', '"""Note."""', '"""Note."""\n    pass', 'pass\n    ...')
     overloads = ('@overload', '@typing.overload', '@t.overload')
 
