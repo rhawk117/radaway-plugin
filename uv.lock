@@ -17,6 +17,7 @@ members = [
     "radaway-radengine",
     "radaway-report",
     "radaway-study",
+    "radaway-test-burden",
     "radaway-testkit",
 ]
 
@@ -962,6 +963,25 @@ requires-dist = [
     { name = "radaway-dosimeter", editable = "packages/dosimeter" },
     { name = "radaway-history", editable = "packages/history" },
     { name = "radaway-radengine", editable = "packages/radengine" },
+]
+
+[[package]]
+name = "radaway-test-burden"
+version = "0.1.0"
+source = { editable = "harness/test-burden" }
+dependencies = [
+    { name = "cyclopts" },
+    { name = "radaway-core" },
+    { name = "radaway-history" },
+    { name = "radaway-study" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cyclopts", specifier = "==5.5.3" },
+    { name = "radaway-core", editable = "packages/core" },
+    { name = "radaway-history", editable = "packages/history" },
+    { name = "radaway-study", editable = "harness/study" },
 ]
 
 [[package]]
