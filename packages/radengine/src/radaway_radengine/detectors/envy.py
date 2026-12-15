@@ -26,6 +26,7 @@ SINGLE_CHARACTER = 1
 SELF_NAME = 'self'
 NO_USES = 0
 COUNT_PART = operator.itemgetter(1)
+NAME_PART = operator.attrgetter('name')
 CONSTANT_KEY = operator.attrgetter('home', 'constant')
 
 
@@ -134,30 +135,53 @@ class ConstantImport:
 
 
 type ReexportKey = tuple[str, str]
-type Reexports = Mapping[ReexportKey, str]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Origin:
+    module: str
+    constant: str
+
+
+type Reexports = Mapping[ReexportKey, Origin]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Reexport:
     module: str
-    constant: str
-    origin: str
+    bound: str
+    origin: Origin
 
     @property
     def key(self) -> ReexportKey:
-        return (self.module, self.constant)
+        return (self.module, self.bound)
 
 
 def check_from_import(node: ast.stmt) -> TypeIs[ast.ImportFrom]:
     return isinstance(node, ast.ImportFrom)
 
 
+def read_assigned_names(node: ast.stmt) -> Iterator[str]:
+    if isinstance(node, ast.Assign):
+        yield from (target.id for target in node.targets if isinstance(target, ast.Name))
+
+    if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+        yield node.target.id
+
+
 def list_reexports(source: SourceFile) -> Iterator[Reexport]:
+    names = map(read_assigned_names, source.tree.body)
+    assigned = set(itertools.chain.from_iterable(names))
     for node in filter(check_from_import, source.tree.body):
-        origin = resolve_module(source, node)
+        module = resolve_module(source, node)
         yield from (
-            Reexport(module=source.module, constant=alias.name, origin=origin)
+            Reexport(
+                module=source.module,
+                bound=alias.asname or alias.name,
+                origin=Origin(module=module, constant=alias.name),
+            )
             for alias in node.names
+            if (alias.asname or alias.name) not in assigned
         )
 
 
@@ -165,24 +189,25 @@ def list_reexports(source: SourceFile) -> Iterator[Reexport]:
 class HomeIndex:
     reexports: Reexports
 
-    def find_home(self, home: str, constant: str) -> str:
-        seen: set[str] = set()
-        current: str = home
-        while current not in seen:
-            seen.add(current)
-            current = self.reexports.get((current, constant), current)
+    def find_home(self, home: str, constant: str) -> Origin:
+        seen: set[ReexportKey] = set()
+        current: Origin = Origin(module=home, constant=constant)
+        while (current.module, current.constant) not in seen:
+            seen.add((current.module, current.constant))
+            current = self.reexports.get((current.module, current.constant), current)
         return current
+
+    def create_import(self, source: SourceFile, module: str, name: str) -> ConstantImport:
+        home = self.find_home(module, name)
+        return ConstantImport(constant=home.constant, home=home.module, source=source)
 
 
 def list_constant_imports(source: SourceFile, index: HomeIndex) -> Iterator[ConstantImport]:
     imports = (node for node in source.tree.body if check_internal_import(node, source.package))
     for node in imports:
         module = resolve_module(source, node)
-        names = (alias.name for alias in node.names if check_constant_name(alias.name))
-        yield from (
-            ConstantImport(constant=name, home=index.find_home(module, name), source=source)
-            for name in names
-        )
+        names = filter(check_constant_name, map(NAME_PART, node.names))
+        yield from (index.create_import(source, module, name) for name in names)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
