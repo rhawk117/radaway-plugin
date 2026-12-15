@@ -44,7 +44,7 @@ class FunctionMeasure:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Scope:
-    parent: ast.AST
+    owner: ast.AST
     prefix: str = ''
     receiver: str | None = None
 
@@ -104,7 +104,7 @@ def check_judged(function: FunctionNode) -> bool:
 
 
 def pick_receiver(function: FunctionNode, scope: Scope) -> str | None:
-    if isinstance(scope.parent, ast.ClassDef):
+    if isinstance(scope.owner, ast.ClassDef):
         first = next(chain(function.args.posonlyargs, function.args.args), None)
         if first is None or has_decorator(function.decorator_list, 'staticmethod'):
             return None
@@ -117,17 +117,17 @@ def pick_receiver(function: FunctionNode, scope: Scope) -> str | None:
 
 def enter_scope(node: ast.AST, scope: Scope) -> Scope:
     if isinstance(node, ast.ClassDef):
-        return Scope(parent=node, prefix=f'{scope.prefix}{node.name}.')
+        return Scope(owner=node, prefix=f'{scope.prefix}{node.name}.')
 
     if isinstance(node, DEFINITIONS):
         prefix = f'{scope.prefix}{node.name}.'
-        return Scope(parent=node, prefix=prefix, receiver=pick_receiver(node, scope))
+        return Scope(owner=node, prefix=prefix, receiver=pick_receiver(node, scope))
 
-    return Scope(parent=node, prefix=scope.prefix, receiver=scope.receiver)
+    return Scope(owner=scope.owner, prefix=scope.prefix, receiver=scope.receiver)
 
 
 def iter_functions(tree: ast.Module) -> Iterator[Placed]:
-    pending: list[tuple[ast.AST, Scope]] = [(tree, Scope(parent=tree))]
+    pending: list[tuple[ast.AST, Scope]] = [(tree, Scope(owner=tree))]
     while pending:
         node, scope = pending.pop()
         inner = enter_scope(node, scope)
@@ -151,7 +151,7 @@ def find_nested_lines(nested: Sequence[FunctionNode]) -> set[int]:
 
 
 def count_receiver_parameter(placed: Placed) -> int:
-    is_method = isinstance(placed.scope.parent, ast.ClassDef)
+    is_method = isinstance(placed.scope.owner, ast.ClassDef)
     return int(is_method and placed.receiver is not None)
 
 
