@@ -2,13 +2,14 @@
 
 import ast
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import chain
 from operator import attrgetter
 from typing import TYPE_CHECKING
 
 from radaway_core.lines import check_code_line
 
+from radaway_test_burden.burden import Subject, count_seams, find_module_names, weigh_bits
 from radaway_test_burden.counts import (
     DEFINITIONS,
     count_cyclomatic,
@@ -36,6 +37,8 @@ class FunctionMeasure:
     cyclomatic: int
     parameters: int
     self_fields: int
+    burden_bits: float
+    seams: int
 
     @property
     def inputs(self) -> int:
@@ -47,6 +50,13 @@ class Scope:
     owner: ast.AST
     prefix: str = ''
     receiver: str | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Source:
+    path: str
+    lines: Mapping[int, str] = field(default_factory=dict)
+    names: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -158,20 +168,30 @@ def count_receiver_parameter(placed: Placed) -> int:
     return int(is_method and placed.receiver is not None)
 
 
-def measure_placed(placed: Placed, path: str, lines: Mapping[int, str]) -> FunctionMeasure:
+def measure_placed(placed: Placed, source: Source) -> FunctionMeasure:
     function = placed.function
     ownership = split_function(function)
     skipped = find_nested_lines(ownership.nested)
     span = find_span(function)
+    self_fields = count_self_fields(ownership.owned, placed.receiver)
+    subject = Subject(
+        function=function,
+        owned=ownership.owned,
+        skipped=count_receiver_parameter(placed),
+        self_fields=self_fields,
+        names=source.names,
+    )
     return FunctionMeasure(
-        path=path,
+        path=source.path,
         name=f'{placed.scope.prefix}{function.name}',
         first=find_first_line(function),
         last=find_last_line(function),
-        code_lines=count_span_code_lines(lines, span, skipped),
+        code_lines=count_span_code_lines(source.lines, span, skipped),
         cyclomatic=count_cyclomatic(ownership.owned),
         parameters=count_parameters(function.args) - count_receiver_parameter(placed),
-        self_fields=count_self_fields(ownership.owned, placed.receiver),
+        self_fields=self_fields,
+        burden_bits=weigh_bits(subject),
+        seams=count_seams(ownership.owned),
     )
 
 
@@ -179,5 +199,7 @@ def measure_source(source: str, path: str) -> Sequence[FunctionMeasure]:
     tree = ast.parse(source, filename=path)
     split = LINE_BREAK.split(source)
     lines = dict(enumerate(split, start=1))
+    names = find_module_names(tree.body)
+    context = Source(path=path, lines=lines, names=names)
     judged = (placed for placed in iter_functions(tree) if check_judged(placed.function))
-    return tuple(measure_placed(placed, path, lines) for placed in judged)
+    return tuple(measure_placed(placed, context) for placed in judged)

@@ -1,18 +1,24 @@
-"""Generated functions and fix credits the test-burden score tests share."""
+"""Generated functions, fix credits and sources the test-burden tests share."""
 
 from dataclasses import dataclass
 from itertools import chain, starmap
+from textwrap import indent
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from hypothesis import strategies as st
 from radaway_test_burden.credits import FixCredit
-from radaway_test_burden.functions import FunctionMeasure
+from radaway_test_burden.functions import FunctionMeasure, measure_source
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
 
     from hypothesis.strategies import SearchStrategy
 
+LEVEL = '    '
+SAMPLE_PATH = 'sample.py'
+TARGET = 'target'
+PLAIN = 'value = 1'
 FULL_SHARE = 1.0
 CREDIT_HOW = 'blame'
 
@@ -24,6 +30,8 @@ class Row:
     fixed: bool
     parameters: int = 0
     self_fields: int = 0
+    burden_bits: float = 0.0
+    seams: int = 0
 
     @property
     def inputs(self) -> int:
@@ -88,6 +96,8 @@ def measure_row(path: str, position: int, row: Row) -> FunctionMeasure:
         cyclomatic=row.branches,
         parameters=row.parameters,
         self_fields=row.self_fields,
+        burden_bits=row.burden_bits,
+        seams=row.seams,
     )
 
 
@@ -128,3 +138,50 @@ def list_credits(files: Sequence[File], share: float = FULL_SHARE) -> Sequence[F
     per_file = starmap(list_fixed_spots, enumerate(files))
     fixed = chain.from_iterable(per_file)
     return tuple(build_credit(spot.path, spot.position, share) for spot in fixed)
+
+
+SHAPES = MappingProxyType({
+    'function': ('', ()),
+    'method': ('', ('self',)),
+    'static': ('@staticmethod\n', ()),
+    'classmethod': ('@classmethod\n', ('cls',)),
+})
+
+
+def measure_target(source: str) -> FunctionMeasure:
+    measures = measure_source(source, SAMPLE_PATH)
+    return next(measure for measure in measures if measure.name.endswith(TARGET))
+
+
+def build_target(body: str, signature: str = '', prelude: str = '') -> str:
+    return f'{prelude}def target({signature}):\n{indent(body, LEVEL)}\n'
+
+
+def measure_body(snippets: Sequence[str]) -> FunctionMeasure:
+    body = '\n'.join((PLAIN, *snippets))
+    return measure_target(build_target(body))
+
+
+def build_definition(kind: str, parameters: Sequence[str], body: str = 'return 1') -> str:
+    decorator, receivers = SHAPES[kind]
+    signature = ', '.join(chain(receivers, parameters))
+    definition = build_target(body, signature)
+    if kind == 'function':
+        return definition
+
+    decorated = f'{decorator}{definition}'
+    return f'class Box:\n{indent(decorated, LEVEL)}'
+
+
+def render_parameter(index: int, annotation: str) -> str:
+    return f'p{index}: {annotation}'.removesuffix(': ')
+
+
+def build_parameters(annotations: Sequence[str]) -> Sequence[str]:
+    numbered = enumerate(annotations)
+    return tuple(starmap(render_parameter, numbered))
+
+
+def find_bit_misses(snippets: Iterable[str], expected: float) -> set[str]:
+    bits = {snippet: measure_body((snippet,)).burden_bits for snippet in snippets}
+    return {snippet for snippet, found in bits.items() if found != expected}
