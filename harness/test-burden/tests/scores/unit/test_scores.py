@@ -1,7 +1,9 @@
 """Scores of fixed against unfixed functions on generated packages match hand-computed oracles."""
 
 from dataclasses import dataclass
-from itertools import chain, product, starmap
+from itertools import chain, combinations, product, starmap
+from math import sqrt
+from operator import attrgetter, mul
 from typing import TYPE_CHECKING
 
 from hypothesis import given
@@ -20,6 +22,7 @@ if TYPE_CHECKING:
 
     from hypothesis.strategies import SearchStrategy
     from radaway_study.scores import Estimate
+    from radaway_test_burden.scores import Value
 
 FLAT_LINES = 10
 FLAT_BRANCHES = 2
@@ -30,14 +33,21 @@ TOLERANCE = 1e-9
 PLACEBO_BAND = 0.05
 FAR_BELOW_SHARE = 0.1
 HALF = 0.5
+RANGE_TOLERANCE = 1e-6
+Z_95 = 1.96
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Row:
-    inputs: int
+    parameters: int
     lines: int
     branches: int
     fixed: bool
+    self_fields: int = 0
+
+    @property
+    def inputs(self) -> int:
+        return self.parameters + self.self_fields
 
 
 type File = Sequence[Row]
@@ -47,13 +57,19 @@ type File = Sequence[Row]
 class Shape:
     lines: SearchStrategy[int]
     branches: SearchStrategy[int]
+    fields: SearchStrategy[int]
 
 
 def build_rows(
     inputs: SearchStrategy[int], shape: Shape, *, fixed: bool
 ) -> SearchStrategy[Sequence[Row]]:
     row = st.builds(
-        Row, inputs=inputs, lines=shape.lines, branches=shape.branches, fixed=st.just(fixed)
+        Row,
+        parameters=inputs,
+        self_fields=shape.fields,
+        lines=shape.lines,
+        branches=shape.branches,
+        fixed=st.just(fixed),
     )
     return st.lists(row, min_size=1, max_size=4)
 
@@ -81,12 +97,18 @@ BRANCHES = st.integers(min_value=1, max_value=10)
 LOW_INPUTS = st.integers(min_value=0, max_value=5)
 HIGH_INPUTS = st.integers(min_value=6, max_value=9)
 ANY_INPUTS = st.integers(min_value=0, max_value=6)
-FLAT = Shape(lines=st.just(FLAT_LINES), branches=st.just(FLAT_BRANCHES))
-VARYING = Shape(lines=LINES, branches=BRANCHES)
+NO_FIELDS = st.just(0)
+FLAT = Shape(lines=st.just(FLAT_LINES), branches=st.just(FLAT_BRANCHES), fields=NO_FIELDS)
+VARYING = Shape(lines=LINES, branches=BRANCHES, fields=NO_FIELDS)
 PLANTED = build_package(build_file(HIGH_INPUTS, LOW_INPUTS, FLAT), MIN_FILES, MAX_FILES)
 MIXED = build_package(build_file(ANY_INPUTS, ANY_INPUTS, FLAT), MIN_FILES, MAX_FILES)
 VARIED = build_package(build_file(ANY_INPUTS, ANY_INPUTS, VARYING), MIN_FILES, MAX_FILES)
 UNIFORM = build_package(build_file(st.just(3), st.just(3), VARYING), MIN_FILES, MAX_FILES)
+FIELDED_SHAPE = Shape(lines=st.just(FLAT_LINES), branches=st.just(FLAT_BRANCHES), fields=ANY_INPUTS)
+FIELDED = build_package(build_file(ANY_INPUTS, ANY_INPUTS, FIELDED_SHAPE), MIN_FILES, MAX_FILES)
+FIXED_ONLY = build_rows(ANY_INPUTS, VARYING, fixed=True)
+UNFIXED_ONLY = build_rows(ANY_INPUTS, VARYING, fixed=False)
+ONE_SIDED = st.one_of(FIXED_ONLY, UNFIXED_ONLY)
 FEW = build_package(build_file(ANY_INPUTS, ANY_INPUTS, FLAT), 1, MIN_FILES - 1)
 LARGE = build_package(build_file(ANY_INPUTS, ANY_INPUTS, VARYING), PLACEBO_FILES, PLACEBO_FILES)
 
@@ -99,8 +121,8 @@ def measure_row(path: str, position: int, row: Row) -> FunctionMeasure:
         last=position,
         code_lines=row.lines,
         cyclomatic=row.branches,
-        parameters=row.inputs,
-        self_fields=0,
+        parameters=row.parameters,
+        self_fields=row.self_fields,
     )
 
 
@@ -138,21 +160,31 @@ def compute_pair_oracle(fixed: int, unfixed: int) -> float:
     return float(fixed > unfixed)
 
 
-def compute_file_oracle(file: File) -> float:
-    fixed = [row.inputs for row in file if row.fixed]
-    unfixed = [row.inputs for row in file if not row.fixed]
+def compute_file_oracle(file: File, value: Value) -> float:
+    levels = attrgetter(value)
+    fixed = [levels(row) for row in file if row.fixed]
+    unfixed = [levels(row) for row in file if not row.fixed]
     pairs = [compute_pair_oracle(*pair) for pair in product(fixed, unfixed)]
     return sum(pairs) / len(pairs)
 
 
-def compute_package_oracle(files: Sequence[File]) -> float:
+def compute_package_oracle(files: Sequence[File], value: Value = 'inputs') -> float:
     weights = [sum(row.fixed for row in file) for file in files]
-    scores = [compute_file_oracle(file) for file in files]
+    scores = [compute_file_oracle(file, value) for file in files]
     return sum(weight * score for weight, score in zip(weights, scores, strict=True)) / sum(weights)
 
 
-def estimate_package(files: Sequence[File]) -> Estimate | None:
-    return score_package(measure_package(files), list_credits(files), ScoreOptions())
+def compute_error_oracle(files: Sequence[File]) -> float:
+    size = len(files) - 1
+    held_out = [compute_package_oracle(rest) for rest in combinations(files, size)]
+    mean = sum(held_out) / len(held_out)
+    deviations = [score - mean for score in held_out]
+    spread = sum(map(mul, deviations, deviations, strict=True))
+    return sqrt(size / len(files) * spread)
+
+
+def estimate_package(files: Sequence[File], value: Value = 'inputs') -> Estimate | None:
+    return score_package(measure_package(files), list_credits(files), ScoreOptions(value=value))
 
 
 class TestScorePackage:
@@ -198,6 +230,50 @@ class TestScorePackage:
     def test_unscored_package_gives_no_combined_average(self, files: Sequence[File]) -> None:
         estimates = [estimate_package(files), None]
         assert merge_packages(estimates) is None
+
+
+class TestScoreRange:
+    @given(files=MIXED)
+    def test_error_is_the_leave_one_file_out_spread(self, files: Sequence[File]) -> None:
+        estimate = estimate_package(files)
+        assert estimate is not None
+        assert abs(estimate.error - compute_error_oracle(files)) < RANGE_TOLERANCE
+
+    @given(first=MIXED, second=MIXED)
+    def test_merged_range_is_the_average_within_the_pooled_error(
+        self, first: Sequence[File], second: Sequence[File]
+    ) -> None:
+        estimates = [estimate_package(first), estimate_package(second)]
+        combined = merge_packages(estimates)
+        assert combined is not None
+        average = (compute_package_oracle(first) + compute_package_oracle(second)) / 2
+        errors = (compute_error_oracle(first), compute_error_oracle(second))
+        squares = sum(map(mul, errors, errors, strict=True))
+        margin = Z_95 * sqrt(squares) / 2
+        assert abs(combined.average - average) < RANGE_TOLERANCE
+        assert abs(combined.low - (average - margin)) < RANGE_TOLERANCE
+        assert abs(combined.high - (average + margin)) < RANGE_TOLERANCE
+
+
+class TestScoreValue:
+    @given(files=FIELDED)
+    def test_parameters_score_on_their_own(self, files: Sequence[File]) -> None:
+        estimate = estimate_package(files, 'parameters')
+        assert estimate is not None
+        assert abs(estimate.value - compute_package_oracle(files, 'parameters')) < TOLERANCE
+
+    @given(files=FIELDED)
+    def test_self_fields_score_on_their_own(self, files: Sequence[File]) -> None:
+        estimate = estimate_package(files, 'self_fields')
+        assert estimate is not None
+        assert abs(estimate.value - compute_package_oracle(files, 'self_fields')) < TOLERANCE
+
+    @given(files=MIXED, extra=ONE_SIDED)
+    def test_a_file_with_one_kind_of_function_changes_nothing(
+        self, files: Sequence[File], extra: File
+    ) -> None:
+        extended = [*files, extra]
+        assert estimate_package(extended) == estimate_package(files)
 
 
 class TestScorePlacebo:
