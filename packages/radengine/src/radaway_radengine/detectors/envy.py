@@ -16,7 +16,7 @@ from radaway_radengine.corpus.scope import map_parents, walk_statements
 from radaway_radengine.detectors.domain import Finding, keep_crowded
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Iterator, Mapping, Sequence
 
     from radaway_radengine.corpus.domain import Corpus, FunctionInfo, SourceFile
     from radaway_radengine.detectors.domain import Limits
@@ -133,12 +133,56 @@ class ConstantImport:
     source: SourceFile
 
 
-def list_constant_imports(source: SourceFile) -> Iterator[ConstantImport]:
+type ReexportKey = tuple[str, str]
+type Reexports = Mapping[ReexportKey, str]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Reexport:
+    module: str
+    constant: str
+    origin: str
+
+    @property
+    def key(self) -> ReexportKey:
+        return (self.module, self.constant)
+
+
+def check_from_import(node: ast.stmt) -> TypeIs[ast.ImportFrom]:
+    return isinstance(node, ast.ImportFrom)
+
+
+def list_reexports(source: SourceFile) -> Iterator[Reexport]:
+    for node in filter(check_from_import, source.tree.body):
+        origin = resolve_module(source, node)
+        yield from (
+            Reexport(module=source.module, constant=alias.name, origin=origin)
+            for alias in node.names
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HomeIndex:
+    reexports: Reexports
+
+    def find_home(self, home: str, constant: str) -> str:
+        seen: set[str] = set()
+        current: str = home
+        while current not in seen:
+            seen.add(current)
+            current = self.reexports.get((current, constant), current)
+        return current
+
+
+def list_constant_imports(source: SourceFile, index: HomeIndex) -> Iterator[ConstantImport]:
     imports = (node for node in source.tree.body if check_internal_import(node, source.package))
     for node in imports:
-        home = resolve_module(source, node)
+        module = resolve_module(source, node)
         names = (alias.name for alias in node.names if check_constant_name(alias.name))
-        yield from (ConstantImport(constant=name, home=home, source=source) for name in names)
+        yield from (
+            ConstantImport(constant=name, home=index.find_home(module, name), source=source)
+            for name in names
+        )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -149,7 +193,10 @@ class ConstantDependencies:
     principle: Principle = Principle.SINGLE_RESPONSIBILITY
 
     def find_problems(self, corpus: Corpus) -> Iterator[Finding]:
-        found = itertools.chain.from_iterable(map(list_constant_imports, corpus.code_files))
+        reexports = itertools.chain.from_iterable(map(list_reexports, corpus.files))
+        index = HomeIndex(reexports={item.key: item.origin for item in reexports})
+        listed = (list_constant_imports(source, index) for source in corpus.code_files)
+        found = itertools.chain.from_iterable(listed)
         imports = tuple(found)
         yield from self.report_shared(imports)
         yield from self.report_hungry(imports)
