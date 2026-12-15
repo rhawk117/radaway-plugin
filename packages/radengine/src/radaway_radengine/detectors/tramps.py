@@ -225,8 +225,11 @@ class RelayIndex:
     def check_binding(self, binding: Binding, module: str) -> bool:
         callee = binding.target.callee
         candidates = self.definitions.get(callee, ())
-        local = [item for item in candidates if item.source.module == module]
-        local = list(filter(binding.check_target, local))
+        local = tuple(
+            item
+            for item in candidates
+            if item.source.module == module and binding.check_target(item)
+        )
         scope = local if local and binding.target.receiver is None else candidates
         modules = {candidate.source.module for candidate in scope}
         pairs = itertools.product(modules, binding.list_bound_names(scope))

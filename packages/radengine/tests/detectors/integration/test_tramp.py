@@ -38,6 +38,15 @@ def build(report):
 """
 )
 
+RELAY_WITH_BUSY_BUILD = (
+    RELAY
+    + """
+
+def build(report):
+    return len(report)
+"""
+)
+
 RESERVED = frozenset(('report', 'publish', 'save', 'self', 'run', 'super', 'len'))
 CALLER = 'pkg.caller:'
 
@@ -118,6 +127,24 @@ class TestThreadedChains:
                     super().__init__({parameter})
             """
         assert find_threaded(tramp_detector, caller)
+
+    @given(parameter=NAMES)
+    def test_a_callee_defined_in_the_callers_module_that_relays_threads_it(
+        self, tramp_detector: Detector, parameter: str
+    ) -> None:
+        caller = f"""
+            from pkg.relay import save
+
+
+            def build({parameter}):
+                return save({parameter})
+
+
+            def run({parameter}):
+                return build({parameter})
+            """
+        found = find_threaded(tramp_detector, caller, RELAY_WITH_BUSY_BUILD)
+        assert f'{CALLER}run threads {parameter} to a callee that only forwards it too' in found
 
 
 class TestUnthreadedChains:
