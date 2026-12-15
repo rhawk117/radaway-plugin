@@ -17,7 +17,7 @@ from radaway_test_burden.scores import (
     score_package,
     score_placebo,
 )
-from radaway_test_burden.study import BESIDE, DECIDING
+from radaway_test_burden.study import BURDEN_STUDY
 from radaway_test_burden.verdict import VerdictPolicy
 
 if TYPE_CHECKING:
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from radaway_test_burden.credits import FixCredit
     from radaway_test_burden.functions import FunctionMeasure
     from radaway_test_burden.scores import Value
+    from radaway_test_burden.study import BurdenStudy
     from radaway_test_burden.verdict import Verdict
 
 FORMULAS: tuple[Value, ...] = ('inputs', 'parameters', 'self_fields', 'burden_bits', 'seams')
@@ -119,8 +120,7 @@ class Unpacked:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StudyReader:
     clones: Path
-    deciding: Sequence[StudyPackage] = DECIDING
-    beside: Sequence[StudyPackage] = BESIDE
+    study: BurdenStudy = BURDEN_STUDY
 
     def measure_package(self, package: StudyPackage) -> Sequence[FunctionMeasure]:
         with unpack_package(self.clones, package, package.measured) as folder:
@@ -135,8 +135,8 @@ class StudyReader:
         return PackageInputs(package=package, measures=measures, credits=fixes)
 
     def read_study(self) -> StudyInputs:
-        deciding = tuple(map(self.read, self.deciding))
-        beside = tuple(map(self.read, self.beside))
+        deciding = tuple(map(self.read, self.study.deciding))
+        beside = tuple(map(self.read, self.study.beside))
         return StudyInputs(deciding=deciding, beside=beside)
 
 

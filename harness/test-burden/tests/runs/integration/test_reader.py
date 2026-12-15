@@ -8,6 +8,7 @@ import pytest
 from radaway_study.packages import StudyPackage
 from radaway_test_burden import runs
 from radaway_test_burden.runs import StudyReader, count_study, run_study
+from radaway_test_burden.study import BurdenStudy
 from radaway_testkit.clones import ALPHA_FIXED, BASE, MODULE, create_demo_repository
 
 if TYPE_CHECKING:
@@ -32,7 +33,7 @@ def fixed_clone(tmp_path: Path) -> FixedClone:
         measured=measured,
         counted_until=repository.read_head(),
     )
-    reader = StudyReader(clones=tmp_path, deciding=(package,), beside=())
+    reader = StudyReader(clones=tmp_path, study=BurdenStudy(deciding=(package,)))
     return FixedClone(reader=reader, package=package)
 
 
