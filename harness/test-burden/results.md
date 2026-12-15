@@ -1,4 +1,4 @@
-The output of `uv run python -m radaway_test_burden clones` on the pinned commits of the hidden coupling study, at repository commit a6d2f4a, produced twice from separately made clones with identical output on 2026-12-15. Each run took about 47 minutes and exited 0.
+The output of `uv run python -m radaway_test_burden clones` on the pinned commits of the hidden coupling study, at repository commit a6d2f4a, produced twice from the same clones with identical output on 2026-12-15. Each run took about 47 minutes and exited 0.
 
 # Test burden study
 
