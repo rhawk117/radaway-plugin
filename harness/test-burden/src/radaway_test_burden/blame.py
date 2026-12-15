@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from pygit2 import Blob, Repository
 from pygit2.enums import SortMode
-from radaway_core.grouping import group_by
+from radaway_core.grouping import group_pairs
 from radaway_study.outcomes import check_fix_subject
 
 if TYPE_CHECKING:
@@ -75,7 +75,8 @@ class History:
         return self.repo.diff(fix.parent, fix.commit).patchid
 
     def drop_repeats(self, fixes: Iterable[Fix]) -> Sequence[Fix]:
-        by_patch = group_by(fixes, self.read_patch_id)
+        patched = ((self.read_patch_id(fix), fix) for fix in fixes)
+        by_patch = group_pairs(patched)
         oldest = map(pick_oldest, by_patch.values())
         return tuple(oldest)
 

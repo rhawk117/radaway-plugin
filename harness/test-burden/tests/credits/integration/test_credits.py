@@ -217,6 +217,15 @@ class TestRepeatedPatches:
         [credit] = list_fix_credits(demo_repository.root, package, measures)
         assert credit.commit == siblings.main
 
+    def test_the_smaller_hex_is_kept_when_both_commits_share_a_time(
+        self, demo_repository: ScratchRepository
+    ) -> None:
+        measures = read_measures(demo_repository)
+        siblings = self.commit_siblings(demo_repository, OLDER, OLDER)
+        package = build_package(siblings.measured, demo_repository.read_head())
+        [credit] = list_fix_credits(demo_repository.root, package, measures)
+        assert credit.commit == min(siblings.side, siblings.main)
+
 
 class TestCheckSourcePath:
     @given(parts=FOLDERS, name=TEST_NAMES)
