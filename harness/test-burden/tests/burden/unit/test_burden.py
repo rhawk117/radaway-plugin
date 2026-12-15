@@ -2,31 +2,29 @@
 
 import math
 from collections import ChainMap
-from itertools import batched, chain, repeat
+from itertools import batched, chain, repeat, starmap
+from textwrap import indent
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from radaway_testkit.burden import (
-    PLAIN,
-    SHAPES,
-    build_definition,
-    build_parameters,
-    build_target,
-    find_bit_misses,
-    measure_body,
-    measure_target,
-)
+from radaway_testkit.burden import LEVEL, PLAIN, build_target, measure_body, measure_target
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
 
     from radaway_test_burden.functions import FunctionMeasure
 
 
 WIDE = 3
+SHAPES = MappingProxyType({
+    'function': ('', ()),
+    'method': ('', ('self',)),
+    'static': ('@staticmethod\n', ()),
+    'classmethod': ('@classmethod\n', ('cls',)),
+})
 
 
 def split_words(text: str) -> Sequence[str]:
@@ -41,6 +39,17 @@ def index_groups[Key](groups: Mapping[Key, Sequence[str]]) -> Mapping[str, Key]:
     layers = (dict.fromkeys(words, key) for key, words in groups.items())
     merged = dict(ChainMap(*layers))
     return MappingProxyType(merged)
+
+
+def build_definition(kind: str, parameters: Sequence[str], body: str = 'return 1') -> str:
+    decorator, receivers = SHAPES[kind]
+    signature = ', '.join(chain(receivers, parameters))
+    definition = build_target(body, signature)
+    if kind == 'function':
+        return definition
+
+    decorated = f'{decorator}{definition}'
+    return f'class Box:\n{indent(decorated, LEVEL)}'
 
 
 ANNOTATION_GROUPS = MappingProxyType({
@@ -110,11 +119,18 @@ class TestDomain:
     kinds = st.sampled_from(tuple(SHAPES))
     annotations = st.lists(st.sampled_from(tuple(ANNOTATIONS)), max_size=4)
 
+    def render_parameter(self, index: int, annotation: str) -> str:
+        return f'p{index}: {annotation}'.removesuffix(': ')
+
+    def build_parameters(self, annotations: Sequence[str]) -> Sequence[str]:
+        numbered = enumerate(annotations)
+        return tuple(starmap(self.render_parameter, numbered))
+
     def measure_domain(self, kind: str, parameters: Sequence[str]) -> FunctionMeasure:
         return measure_target(build_definition(kind, parameters))
 
     def measure_annotation(self, annotation: str) -> FunctionMeasure:
-        return self.measure_domain('function', build_parameters((annotation,)))
+        return self.measure_domain('function', self.build_parameters((annotation,)))
 
     def test_every_annotation_has_its_partitions(self) -> None:
         failures = {
@@ -136,7 +152,7 @@ class TestDomain:
     ) -> None:
         stars = chain(repeat('*args', vararg), repeat('**kwargs', kwarg))
         variadic = tuple(stars)
-        built = build_parameters(annotations)
+        built = self.build_parameters(annotations)
         parameters = tuple(chain(built, variadic))
         partitions = math.prod(ANNOTATIONS[text] for text in annotations)
         measure = self.measure_domain(kind, parameters)
@@ -151,8 +167,12 @@ class TestDomain:
 class TestHidden:
     cases = st.lists(st.sampled_from(tuple(KIND_OF)), max_size=4)
 
+    def find_bit_misses(self, snippets: Iterable[str], expected: float) -> set[str]:
+        bits = {snippet: measure_body((snippet,)).burden_bits for snippet in snippets}
+        return {snippet for snippet, found in bits.items() if found != expected}
+
     def test_every_snippet_touches_its_kind(self) -> None:
-        assert not find_bit_misses(KIND_OF, 1.0)
+        assert not self.find_bit_misses(KIND_OF, 1.0)
 
     @given(snippets=cases)
     def test_each_distinct_kind_adds_one_bit(self, snippets: Sequence[str]) -> None:
@@ -160,7 +180,7 @@ class TestHidden:
         assert measure_body(snippets).burden_bits == len(kinds)
 
     def test_unrelated_calls_hide_nothing(self) -> None:
-        assert not find_bit_misses(NEUTRAL, 0.0)
+        assert not self.find_bit_misses(NEUTRAL, 0.0)
 
     @given(fields=st.sets(st.sampled_from(('alpha', 'beta', 'gamma'))))
     def test_reading_self_fields_adds_one_bit(self, fields: set[str]) -> None:
