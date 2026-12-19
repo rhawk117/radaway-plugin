@@ -157,3 +157,49 @@ class TestTypedReceivers:
         source = TYPED_CLASSES + typed + build_order_checks(self.untyped_count)
         [finding] = self.find_in(source)
         assert finding.measure == self.untyped_count
+
+
+LITERAL_CLASS = (
+    "from typing import Literal\n\n\nclass Invoice:\n    status: Literal['open', 'closed']\n\n\n"
+)
+ALIAS_CLASS = (
+    "from typing import Literal\n\ntype Status = Literal['open', 'closed']\n\n\n"
+    'class Invoice:\n    status: Status\n\n\n'
+)
+UNRESOLVED_CLASS = 'class Invoice:\n    status: Status\n\n\n'
+
+
+class TestLiteralFields:
+    detector = ScatteredDiscriminator(limits=Limits())
+
+    def find_in(self, source: str) -> list[Finding]:
+        corpus = build_indexed_corpus(source)
+        findings = self.detector.find_problems(corpus)
+        return list(findings)
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_literal_field_through_typed_receivers_is_not_reported(self, count: int) -> None:
+        source = LITERAL_CLASS + build_typed_checks(count, 'Invoice')
+        assert not self.find_in(source)
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_literal_alias_field_through_typed_receivers_is_not_reported(
+        self, count: int
+    ) -> None:
+        source = ALIAS_CLASS + build_typed_checks(count, 'Invoice')
+        assert not self.find_in(source)
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_literal_field_through_untyped_receivers_is_reported(self, count: int) -> None:
+        [finding] = self.find_in(LITERAL_CLASS + build_order_checks(count))
+        assert finding.measure == count
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_an_alias_not_bound_in_the_module_leaves_the_field_reported(self, count: int) -> None:
+        source = UNRESOLVED_CLASS + build_typed_checks(count, 'Invoice')
+        [finding] = self.find_in(source)
+        assert finding.measure == count

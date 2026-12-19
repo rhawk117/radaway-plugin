@@ -5,7 +5,7 @@ import itertools
 import operator
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeIs
 
 from radaway_core.graphs import AdjacencyEdges, walk_reachable
 from radaway_core.grouping import group_by
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from radaway_radengine.corpus.domain import ClassInfo, Corpus, FunctionInfo
 
 OPTIONAL_TYPE = 'Optional'
+LITERAL_TYPE = 'Literal'
 RECEIVER = 'self'
 SINGLE_BINDING = 1
 NAME_KEY = operator.attrgetter('name')
@@ -110,6 +111,34 @@ def map_member_annotations(info: ClassInfo) -> dict[str, ast.expr | None]:
     annotated = (node for node in info.node.body if isinstance(node, ast.AnnAssign))
     fields = {read_tail_name(node.target): node.annotation for node in annotated}
     return {**computed, **fields}
+
+
+def check_literal(annotation: ast.expr, aliases: frozenset[str]) -> bool:
+    written = read_quoted(annotation)
+    if isinstance(written, ast.Name):
+        return written.id in aliases
+
+    return isinstance(written, ast.Subscript) and read_tail_name(written) == LITERAL_TYPE
+
+
+def check_literal_alias(node: ast.stmt) -> TypeIs[ast.TypeAlias]:
+    return isinstance(node, ast.TypeAlias) and check_literal(node.value, frozenset())
+
+
+def read_literal_aliases(body: Sequence[ast.stmt]) -> frozenset[str]:
+    aliases = filter(check_literal_alias, body)
+    return frozenset(alias.name.id for alias in aliases)
+
+
+def list_literal_fields(info: ClassInfo) -> frozenset[str]:
+    aliases = read_literal_aliases(info.source.tree.body)
+    annotations = map_member_annotations(info)
+    literal = (
+        name
+        for name, annotation in annotations.items()
+        if annotation is not None and check_literal(annotation, aliases)
+    )
+    return frozenset(literal)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

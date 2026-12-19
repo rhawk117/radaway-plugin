@@ -3,13 +3,13 @@
 import ast
 import itertools
 import operator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, TypeIs
 
 from radaway_core.grouping import group_by
 from radaway_core.taxonomy import Principle
 
-from radaway_radengine.corpus.declared import build_type_index
+from radaway_radengine.corpus.declared import build_type_index, list_literal_fields
 from radaway_radengine.corpus.scope import check_named
 from radaway_radengine.detectors.domain import Finding, keep_crowded
 
@@ -173,6 +173,18 @@ def map_owners(corpus: Corpus) -> dict[ast.expr, str]:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class LiteralFields:
+    by_owner: Mapping[str, frozenset[str]] = field(default_factory=dict)
+
+    def declares(self, sighting: Sighting) -> bool:
+        return sighting.attribute in self.by_owner.get(sighting.owner, frozenset())
+
+
+def read_literal_fields(classes: Sequence[ClassInfo]) -> LiteralFields:
+    return LiteralFields(by_owner={info.name: list_literal_fields(info) for info in classes})
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ScatteredDiscriminator:
     limits: Limits
 
@@ -180,12 +192,17 @@ class ScatteredDiscriminator:
     principle: Principle = Principle.TELL_DONT_ASK
 
     def find_problems(self, corpus: Corpus) -> Iterator[Finding]:
-        owners = map_owners(corpus)
-        listed = map(list_sightings, corpus.code_files, itertools.repeat(owners))
-        sightings = itertools.chain.from_iterable(listed)
+        sightings = self.list_free_sightings(corpus)
         grouped = group_by(sightings, OWNED_ATTRIBUTE_KEY)
         scattered = keep_crowded(grouped, self.limits.scatter_sites)
         return map(self.describe_attribute, scattered.values())
+
+    def list_free_sightings(self, corpus: Corpus) -> Iterator[Sighting]:
+        owners = map_owners(corpus)
+        listed = map(list_sightings, corpus.code_files, itertools.repeat(owners))
+        sightings = itertools.chain.from_iterable(listed)
+        literal = read_literal_fields(corpus.code_classes)
+        return itertools.filterfalse(literal.declares, sightings)
 
     def describe_attribute(self, found: Sequence[Sighting]) -> Finding:
         first, *_ = found
