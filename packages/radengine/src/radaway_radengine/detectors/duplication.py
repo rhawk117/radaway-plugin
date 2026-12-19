@@ -47,6 +47,7 @@ SITE_PART = operator.attrgetter('site')
 class Translation:
     caught: str
     raised: str
+    arguments: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -63,11 +64,25 @@ def read_raised_name(node: ast.AST) -> str:
     return read_tail_name(raised.func) if isinstance(raised, ast.Call) else NOTHING_RAISED
 
 
+def read_raised_arguments(node: ast.AST) -> str:
+    if not isinstance(node, ast.Raise):
+        return NOTHING_RAISED
+
+    raised = node.exc
+    if not isinstance(raised, ast.Call):
+        return NOTHING_RAISED
+    arguments = itertools.chain(raised.args, raised.keywords)
+    return NAME_JOIN.join(map(ast.unparse, arguments))
+
+
 def read_translations(handler: ast.ExceptHandler) -> Iterator[Translation]:
     caught = ast.unparse(handler.type) if handler.type else EVERYTHING_CAUGHT
-    names = map(read_raised_name, walk_statements(handler.body))
-    translated = (name for name in names if name and not caught.endswith(name))
-    return (Translation(caught=caught, raised=name) for name in translated)
+    nodes = tuple(walk_statements(handler.body))
+    names = map(read_raised_name, nodes)
+    arguments = map(read_raised_arguments, nodes)
+    pairs = zip(names, arguments, strict=True)
+    translated = ((name, text) for name, text in pairs if name and not caught.endswith(name))
+    return (Translation(caught=caught, raised=name, arguments=text) for name, text in translated)
 
 
 def list_translation_sites(source: SourceFile) -> Iterator[TranslationSite]:

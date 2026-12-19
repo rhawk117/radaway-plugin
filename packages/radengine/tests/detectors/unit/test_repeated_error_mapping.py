@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 CAUGHT = st.from_regex(r'[A-Z][a-z]{2,8}', fullmatch=True)
 RAISED = st.from_regex(r'[A-Z][a-z]{2,8}Error', fullmatch=True)
+MESSAGE = st.from_regex(r'[a-z]{3,8}', fullmatch=True)
 PATH = 'src/pkg/mod.py'
 HANDLERS = 2
 
@@ -29,6 +30,21 @@ def second():
         fetch()
     except {caught}:
         raise {raised}()
+"""
+
+MESSAGING_TWICE = """
+def first():
+    try:
+        load()
+    except {caught}:
+        raise {raised}({first!r})
+
+
+def second():
+    try:
+        fetch()
+    except {caught}:
+        raise {raised}({second!r})
 """
 
 RERAISING_TWICE = """
@@ -67,6 +83,26 @@ class TestRepeatedErrorMapping:
         text = TRANSLATING_TWICE.format(caught=caught, raised=raised)
         [finding] = self.find_mappings(text)
         assert len(finding.sites) == HANDLERS
+
+    @given(caught=CAUGHT, raised=RAISED, message=MESSAGE)
+    def test_handlers_raising_the_same_message_are_reported_together(
+        self, caught: str, raised: str, message: str
+    ) -> None:
+        text = MESSAGING_TWICE.format(caught=caught, raised=raised, first=message, second=message)
+        [finding] = self.find_mappings(text)
+        assert finding.measure == HANDLERS
+
+    @given(
+        caught=CAUGHT,
+        raised=RAISED,
+        messages=st.lists(MESSAGE, min_size=2, max_size=2, unique=True),
+    )
+    def test_handlers_raising_different_messages_are_not_reported(
+        self, caught: str, raised: str, messages: list[str]
+    ) -> None:
+        first, second = messages
+        text = MESSAGING_TWICE.format(caught=caught, raised=raised, first=first, second=second)
+        assert not self.find_mappings(text)
 
     @given(caught=CAUGHT)
     def test_a_handler_that_re_raises_without_translating_is_not_reported(
