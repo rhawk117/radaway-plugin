@@ -9,12 +9,14 @@ from typing import TYPE_CHECKING, TypeIs
 from radaway_core.grouping import group_by
 from radaway_core.taxonomy import Principle
 
+from radaway_radengine.corpus.declared import build_type_index
 from radaway_radengine.corpus.scope import check_named
 from radaway_radengine.detectors.domain import Finding, keep_crowded
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Iterator, Mapping, Sequence
 
+    from radaway_radengine.corpus.declared import DeclaredType, TypeIndex
     from radaway_radengine.corpus.domain import ClassInfo, Corpus, FunctionInfo, Site, SourceFile
     from radaway_radengine.detectors.domain import Limits
 
@@ -22,13 +24,14 @@ if TYPE_CHECKING:
 TYPED_DICT_BASE = 'TypedDict'
 SINGLE_COMPARISON = 1
 SELF_NAME = 'self'
+NO_OWNER = ''
 GET_METHOD = 'get'
 VALUE_JOIN = ', '
 NAME_JOIN = ', '
 MODULE_JOIN = ', '
 
 COLLECTION_TYPES = ast.Tuple | ast.Set | ast.List
-ATTRIBUTE_KEY = operator.attrgetter('attribute')
+OWNED_ATTRIBUTE_KEY = operator.attrgetter('owner', 'attribute')
 CLUMP_KEY = operator.attrgetter('clump_key')
 CARRIERS_KEY = operator.attrgetter('carriers_key')
 NAMES_PART = operator.attrgetter('names')
@@ -36,6 +39,7 @@ FUNCTION_PART = operator.attrgetter('function')
 KEY_PART = operator.attrgetter('key')
 USERS_KEY = operator.attrgetter('users_key')
 USES_PART = operator.attrgetter('uses')
+RECEIVER_PART = operator.attrgetter('receiver')
 SITE_PART = operator.attrgetter('site')
 SITE_ORDER = operator.attrgetter('file', 'line')
 
@@ -54,6 +58,7 @@ class Discrimination:
     attribute: str
     values: str
     node: ast.AST
+    receiver: ast.expr
 
 
 def check_shared_attribute(side: ast.expr) -> TypeIs[ast.Attribute]:
@@ -69,16 +74,16 @@ def read_compared(node: ast.Compare) -> Discrimination | None:
 
     [right] = node.comparators
     sides = (node.left, right)
-    attribute = next((side.attr for side in sides if check_shared_attribute(side)), None)
+    shared = next((side for side in sides if check_shared_attribute(side)), None)
     literals = itertools.chain.from_iterable(map(read_literals, sides))
     values = VALUE_JOIN.join(literals)
-    if attribute is None:
+    if shared is None:
         return None
 
     if not values:
         return None
 
-    return Discrimination(attribute=attribute, values=values, node=node)
+    return Discrimination(attribute=shared.attr, values=values, node=node, receiver=shared.value)
 
 
 def read_matched(node: ast.Match) -> Discrimination | None:
@@ -91,7 +96,12 @@ def read_matched(node: ast.Match) -> Discrimination | None:
     if not values or not check_shared_attribute(node.subject):
         return None
 
-    return Discrimination(attribute=node.subject.attr, values=VALUE_JOIN.join(values), node=node)
+    return Discrimination(
+        attribute=node.subject.attr,
+        values=VALUE_JOIN.join(values),
+        node=node,
+        receiver=node.subject.value,
+    )
 
 
 def read_discrimination(node: ast.AST) -> Discrimination | None:
@@ -108,6 +118,7 @@ def read_discrimination(node: ast.AST) -> Discrimination | None:
 class Sighting:
     source: SourceFile
     found: Discrimination
+    owner: str = NO_OWNER
 
     @property
     def attribute(self) -> str:
@@ -118,10 +129,47 @@ class Sighting:
         return self.source.locate_node(self.found.node)
 
 
-def list_sightings(source: SourceFile) -> Iterator[Sighting]:
+def build_sighting(
+    source: SourceFile, owners: Mapping[ast.expr, str], found: Discrimination
+) -> Sighting:
+    owner = owners.get(found.receiver, NO_OWNER)
+    return Sighting(source=source, found=found, owner=owner)
+
+
+def list_sightings(source: SourceFile, owners: Mapping[ast.expr, str]) -> Iterator[Sighting]:
     nodes = ast.walk(source.tree)
     found = filter(None, map(read_discrimination, nodes))
-    return (Sighting(source=source, found=item) for item in found)
+    return map(build_sighting, itertools.repeat(source), itertools.repeat(owners), found)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TypedReceiver:
+    receiver: ast.expr
+    owner: str
+
+
+def read_typed_receiver(
+    index: TypeIndex, known: Mapping[str, DeclaredType], receiver: ast.expr
+) -> TypedReceiver | None:
+    declared = index.infer_type(receiver, known)
+    owner = index.lineage.pick_class(declared)
+    return TypedReceiver(receiver=receiver, owner=owner.name) if owner else None
+
+
+def list_typed_receivers(index: TypeIndex, function: FunctionInfo) -> Iterator[TypedReceiver]:
+    known = index.infer_locals(function)
+    nodes = ast.walk(function.node)
+    found = filter(None, map(read_discrimination, nodes))
+    receivers = map(RECEIVER_PART, found)
+    typed = map(read_typed_receiver, itertools.repeat(index), itertools.repeat(known), receivers)
+    return filter(None, typed)
+
+
+def map_owners(corpus: Corpus) -> dict[ast.expr, str]:
+    index = build_type_index(corpus)
+    listed = map(list_typed_receivers, itertools.repeat(index), corpus.code_functions)
+    typed = itertools.chain.from_iterable(listed)
+    return {item.receiver: item.owner for item in typed}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -132,17 +180,21 @@ class ScatteredDiscriminator:
     principle: Principle = Principle.TELL_DONT_ASK
 
     def find_problems(self, corpus: Corpus) -> Iterator[Finding]:
-        sightings = itertools.chain.from_iterable(map(list_sightings, corpus.code_files))
-        grouped = group_by(sightings, ATTRIBUTE_KEY)
+        owners = map_owners(corpus)
+        listed = map(list_sightings, corpus.code_files, itertools.repeat(owners))
+        sightings = itertools.chain.from_iterable(listed)
+        grouped = group_by(sightings, OWNED_ATTRIBUTE_KEY)
         scattered = keep_crowded(grouped, self.limits.scatter_sites)
-        return (self.describe_attribute(attribute, found) for attribute, found in scattered.items())
+        return map(self.describe_attribute, scattered.values())
 
-    def describe_attribute(self, attribute: str, found: Sequence[Sighting]) -> Finding:
+    def describe_attribute(self, found: Sequence[Sighting]) -> Finding:
+        first, *_ = found
+        attribute = f'{first.owner}.{first.attribute}'
         sites = tuple(map(SITE_PART, found))
         files = len({site.file for site in sites})
         values = sorted({sighting.found.values for sighting in found})
         summary = (
-            f'.{attribute} is switched on at {len(found)} sites in {files} files, values {values}'
+            f'{attribute} is switched on at {len(found)} sites in {files} files, values {values}'
         )
         return Finding(detector=self.name, summary=summary, measure=len(found), sites=sites)
 

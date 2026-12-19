@@ -1,9 +1,12 @@
 """A field compared at three or more sites is reported; comparisons on self never are."""
 
+import itertools
 from typing import TYPE_CHECKING
 
 from hypothesis import example, given
 from hypothesis import strategies as st
+from radaway_radengine.corpus.domain import Corpus
+from radaway_radengine.corpus.store import collect_classes, collect_functions
 from radaway_radengine.detectors.coupling import ScatteredDiscriminator
 from radaway_radengine.detectors.domain import Limits
 from radaway_testkit.corpora import build_corpus
@@ -55,6 +58,26 @@ def build_match_checks(count: int, literal: str) -> str:
     )
 
 
+TYPED_CHECK = "def check_{name}_{index}(item: {typename}):\n    return item.status == 'open'\n\n\n"
+
+
+def build_typed_checks(count: int, typename: str) -> str:
+    name = typename.lower()
+    return ''.join(
+        TYPED_CHECK.format(name=name, index=index, typename=typename) for index in range(count)
+    )
+
+
+def build_indexed_corpus(source: str) -> Corpus:
+    corpus = build_corpus({'pkg/checks.py': source})
+    functions = itertools.chain.from_iterable(map(collect_functions, corpus.files))
+    classes = itertools.chain.from_iterable(map(collect_classes, corpus.files))
+    return Corpus(files=corpus.files, functions=tuple(functions), classes=tuple(classes))
+
+
+TYPED_CLASSES = 'class Invoice:\n    status: str\n\n\nclass Ticket:\n    status: str\n\n\n'
+
+
 class TestScatteredDiscriminator:
     detector = ScatteredDiscriminator(limits=Limits())
 
@@ -102,3 +125,35 @@ class TestScatteredDiscriminator:
     def test_a_match_on_text_patterns_is_reported(self, count: int) -> None:
         [finding] = self.find_in(build_match_checks(count, "'open'"))
         assert finding.measure == count
+
+
+class TestTypedReceivers:
+    detector = ScatteredDiscriminator(limits=Limits())
+
+    def find_in(self, source: str) -> list[Finding]:
+        corpus = build_indexed_corpus(source)
+        findings = self.detector.find_problems(corpus)
+        return list(findings)
+
+    @given(count=SITES_QUIET)
+    @example(count=2)
+    def test_receivers_of_different_classes_are_counted_apart(self, count: int) -> None:
+        source = TYPED_CLASSES + build_typed_checks(count, 'Invoice')
+        source += build_typed_checks(count, 'Ticket')
+        assert not self.find_in(source)
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_receivers_of_one_class_are_reported(self, count: int) -> None:
+        source = TYPED_CLASSES + build_typed_checks(count, 'Invoice')
+        [finding] = self.find_in(source)
+        assert finding.measure == count
+
+    typed_count = 2
+    untyped_count = 4
+
+    def test_untyped_receivers_still_group_by_attribute_name(self) -> None:
+        typed = build_typed_checks(self.typed_count, 'Invoice')
+        source = TYPED_CLASSES + typed + build_order_checks(self.untyped_count)
+        [finding] = self.find_in(source)
+        assert finding.measure == self.untyped_count
