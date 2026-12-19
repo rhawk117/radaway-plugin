@@ -188,7 +188,7 @@ cat >physician-report.md <<'RADAWAY_FIXTURE'
 ## Findings
 | id | severity | blocking | where | window (evidence) | rot underneath | cost when requirements change | fix |
 |---|---|---|---|---|---|---|---|
-| F1 | High | yes | src/billing/orders.py:7 | scattered-discriminator: .status switched on at 5 sites in 3 files | status is an unnamed string set; paid/shipped/refunded bools duplicate it | a new status edits orders, invoices and refunds | `type OrderStatus = Literal['pending', 'paid', 'shipped', 'refunded']`; drop the three bools |
+| F1 | High | yes | src/billing/orders.py:7 | scattered-discriminator: Order.status switched on at 5 sites in 3 files | status is an unnamed string set; paid/shipped/refunded bools duplicate it | a new status edits orders, invoices and refunds | `type OrderStatus = Literal['pending', 'paid', 'shipped', 'refunded']`; drop the three bools |
 | F2 | High | yes | src/billing/refunds.py:9 | flow-failure-as-none | a refund failure becomes None, indistinguishable from "not refundable" | callers cannot tell why nothing was refunded | let it raise; return a typed refusal |
 | F3 | Medium | no | src/billing/invoices.py:6 | dead-flexibility: locale, compact never set | options nobody uses | every caller reads a signature with two dead options | delete locale and compact |
 | F4 | Medium | no | src/billing/invoices.py:13 | partition-twice, idiom-unpack-concat | orders filtered twice by status, then glued back | adding a status adds a third comprehension | group once by status |
