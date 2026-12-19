@@ -1,10 +1,10 @@
 # radaway: planned features brief for Claude Code
 
-As of 2026-12-14 · Ryan (rhawk117)
+As of 2026-12-15 · Ryan (rhawk117)
 
 ## Purpose and current state
 
-This brief tells Claude Code what is planned for radaway and how Ryan expects the work done. The first spike, placement drift, ran on 2026-12-13 and failed its gate. The second, hidden coupling, ran on 2026-12-14 and failed too. The third, connascence by distance, was skipped on 2026-12-14 before it was built. Test burden comes next, as an investigation first. Nothing else under "Planned" is built, and the rest is on hold until Ryan names what follows.
+This brief tells Claude Code what is planned for radaway and how Ryan expects the work done. The first spike, placement drift, ran on 2026-12-13 and failed its gate. The second, hidden coupling, ran on 2026-12-14 and failed too. The third, connascence by distance, was skipped on 2026-12-14 before it was built. Test burden ran on 2026-12-15, as an investigation, and could not be told. Nothing else under "Planned" is built, and the rest is on hold until Ryan names what follows.
 
 radaway is a Claude Code plugin, a Python uv workspace, that measures structural debt and reports it as a radiation dose in gray (Gy). It is ported from radaway 1.3.0, a Copilot CLI plugin.
 
@@ -77,7 +77,7 @@ Combined:
 
 Thresholds are relative to the code being read: the top decile of its package (`statistics.quantiles`) or more than three median absolute deviations above the median. A fixed limit stays only as a floor.
 
-**Gate before it weighs in the dosimeter.** On the corpora, rank-correlate it (`statistics.correlation(..., method='ranked')`) with the tests that actually reach each function (coverage contexts) and with functions touched by bug-fix commits. If it does not beat cyclomatic complexity alone, it does not ship.
+**Gate before it weighs in the dosimeter.** Within each file, take pairs of one function fixed later and one not, and score the share of pairs where the fixed one ranks higher on inputs (parameters plus the `self` attributes read) after code lines and cyclomatic complexity are removed from the ranks; a tie counts half and files weigh by their fixed functions. The verdict is the average over seven deciding packages with a 95% range from leaving out one file at a time. It passes when the average is at least 0.55 and the whole range is above 0.5, fails when the whole range is below 0.55, and otherwise cannot be told. Covering tests (coverage contexts) are no longer part of the gate. The rule is in `harness/test-burden/README.md`. It ran on 2026-12-15 and could not be told: the average was 0.536, with a range of 0.510 to 0.562 (`harness/test-burden/results.md`). Nothing ships on it.
 
 Known weak points: partition counts are heuristic and unannotated code is guessed at 2 per parameter; NPATH explodes, so only its logarithm is usable; hidden inputs are found by name, so a wrapper hides them.
 
@@ -159,10 +159,10 @@ Uses: review cost of a change (changed functions plus forced lookups outside the
 
 ## Sequencing and acceptance
 
-Ryan named test burden as the next item on 2026-12-14, ahead of the shared code map. That approves an investigation, not a build. Work in this order, and stop at each gate to report:
+Ryan named test burden as the next item on 2026-12-14, ahead of the shared code map. That approved an investigation, not a build, and it ran on 2026-12-15 and could not be told. Ryan names what comes next. Work in this order, and stop at each gate to report:
 
 1. **Spikes on existing data, no new dependency.** Placement drift, hidden coupling and connascence by distance reuse imports, co-change and current detectors. Gate: each one, on httpx, SuperAGI and radaway, ranks files against fix commits and churn better than the existing pack, by rank correlation. Placement drift and hidden coupling failed it; connascence by distance was skipped.
-2. **Test burden.** Gate: it predicts covering tests (coverage contexts) and fix-touched functions better than cyclomatic complexity alone.
+2. **Test burden.** Gate: within each file, the function fixed later ranks higher on inputs than one not fixed, after code lines and cyclomatic complexity are removed; seven deciding packages, a pass at an average of at least 0.55 with the whole range above 0.5, a fail when the whole range is below 0.55, otherwise it cannot be told. Ran on 2026-12-15 and could not be told (average 0.536, range 0.510 to 0.562).
 3. **The shared code map.** One model built per run that every later measure queries. Gate: existing detectors produce identical findings when moved onto it.
 4. **pygit2 in `history` and `report`.** Done 2026-12-12; outputs matched the subprocess versions.
 5. **History measures and the rest of the structure table** (blame, vocabulary, folder clusters). Same gate as step 1; overlapping measures compete, the best predictor stays.

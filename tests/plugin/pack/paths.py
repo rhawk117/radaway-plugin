@@ -34,6 +34,7 @@ class PackPaths:
             self.root.joinpath('harness', 'study', 'src', 'radaway_study'),
             self.root.joinpath('harness', 'placement', 'src', 'radaway_placement'),
             self.root.joinpath('harness', 'hidden-coupling', 'src', 'radaway_hidden_coupling'),
+            self.root.joinpath('harness', 'test-burden', 'src', 'radaway_test_burden'),
             self.root.joinpath('.claude', 'hooks'),
             self.root.joinpath('.github', 'actions', 'test-suite'),
         )

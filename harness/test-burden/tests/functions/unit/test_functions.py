@@ -1,0 +1,287 @@
+"""Every count of a measured function matches an oracle built with the generated source."""
+
+from dataclasses import dataclass, replace
+from itertools import chain
+from operator import attrgetter
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Literal
+
+from hypothesis import example, given
+from hypothesis import strategies as st
+from radaway_core.lines import check_code_line
+from radaway_test_burden.functions import measure_source
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+type Kind = Literal['function', 'method', 'static']
+
+FIELDS = ('alpha', 'beta', 'gamma')
+FIELD_MARKER = 'FIELD'
+INDENT = 4
+SAMPLE_PATH = 'sample.py'
+ATTRIBUTES = ('first', 'last', 'code_lines', 'cyclomatic', 'parameters', 'self_fields', 'inputs')
+
+SHAPES = MappingProxyType({
+    'plain': (0, 'value = 1'),
+    'branch': (1, 'if flag:\n    pass'),
+    'chain': (2, 'if flag:\n    pass\nelif other:\n    pass'),
+    'loop': (1, 'for item in items:\n    pass'),
+    'asyncloop': (1, 'async for item in items:\n    pass'),
+    'while': (1, 'while flag:\n    pass'),
+    'ternary': (1, 'value = 1 if flag else 2'),
+    'both': (1, 'value = a and b'),
+    'mixed': (2, 'value = a and b or c'),
+    'many': (3, 'value = a or b or c and d'),
+    'filtered': (1, 'value = [x for x in items if x]'),
+    'twice': (2, 'value = {x for x in items if x if flag}'),
+    'handler': (1, 'try:\n    pass\nexcept ValueError:\n    pass'),
+    'handlers': (2, 'try:\n    pass\nexcept ValueError:\n    pass\nexcept KeyError:\n    pass'),
+    'cases': (2, 'match flag:\n    case 1:\n        pass\n    case _:\n        pass'),
+    'bare': (0, 'value = [x for x in items]'),
+    'read': (0, 'value = self.FIELD'),
+    'format': (0, "value = f'{self.FIELD}'"),
+    'augment': (0, 'self.FIELD += 1'),
+    'store': (0, 'self.FIELD = 1'),
+    'call': (0, 'self.FIELD()'),
+    'chained': (0, 'value = self.FIELD.run()'),
+    'debug': (0, "value = f'{self.FIELD=}'"),
+    'lambda': (1, 'value = lambda: self.FIELD if flag else 0'),
+    'comment': (0, '# self.FIELD'),
+    'blank': (0, ''),
+})
+READING = frozenset({'read', 'format', 'augment', 'chained', 'debug', 'lambda'})
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Choice:
+    kind: str
+    field: str
+
+    @property
+    def lines(self) -> Sequence[str]:
+        text = SHAPES[self.kind][1].replace(FIELD_MARKER, self.field)
+        return tuple(text.split('\n'))
+
+    @property
+    def cyclomatic(self) -> int:
+        return SHAPES[self.kind][0]
+
+    @property
+    def reads(self) -> bool:
+        return self.kind in READING
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FuncSpec:
+    kind: Kind = 'function'
+    name: str = 'outer'
+    posonly: int = 0
+    positional: int = 0
+    kwonly: int = 0
+    vararg: bool = False
+    kwarg: bool = False
+    decorators: int = 0
+    pieces: tuple[Choice, ...] = ()
+    inner: tuple[FuncSpec, ...] = ()
+
+    @property
+    def parameters(self) -> int:
+        named = self.posonly + self.positional + self.kwonly
+        return named + int(self.vararg) + int(self.kwarg)
+
+    @property
+    def signature(self) -> str:
+        receiver = ('self',) if self.kind == 'method' else ()
+        posonly = tuple(f'a{index}' for index in range(self.posonly))
+        slash = ('/',) if posonly else ()
+        positional = tuple(f'b{index}' for index in range(self.positional))
+        star = self.star
+        kwonly = tuple(f'c{index}' for index in range(self.kwonly))
+        kwarg = ('**kwargs',) if self.kwarg else ()
+        return ', '.join(chain(receiver, posonly, slash, positional, star, kwonly, kwarg))
+
+    @property
+    def star(self) -> Sequence[str]:
+        if self.vararg:
+            return ('*args',)
+
+        if self.kwonly:
+            return ('*',)
+
+        return ()
+
+    @property
+    def body(self) -> Sequence[str]:
+        pieces = map(attrgetter('lines'), self.pieces)
+        piece_lines = chain.from_iterable(pieces)
+        return tuple(chain(('value = 0',), piece_lines))
+
+    @property
+    def heading(self) -> Sequence[str]:
+        static = ('@staticmethod',) if self.kind == 'static' else ()
+        decorators = tuple(f'@decorate{index}' for index in range(self.decorators))
+        definition = (f'def {self.name}({self.signature}):',)
+        return tuple(chain(static, decorators, definition))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Frame:
+    indent: int
+    start: int
+    prefix: str = ''
+    receiver: bool = False
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Expected:
+    name: str
+    first: int
+    last: int
+    code_lines: int
+    cyclomatic: int
+    parameters: int
+    self_fields: int
+
+    @property
+    def inputs(self) -> int:
+        return self.parameters + self.self_fields
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Layout:
+    lines: tuple[str, ...] = ()
+    expected: tuple[Expected, ...] = ()
+
+    @property
+    def source(self) -> str:
+        return '\n'.join(self.lines)
+
+
+def render_line(line: str, indent: int) -> str:
+    return f'{" " * indent}{line}' if line else ''
+
+
+def find_last_code(lines: Sequence[str]) -> int:
+    return max(index for index, line in enumerate(lines) if check_code_line(line))
+
+
+def list_own_lines(spec: FuncSpec, frame: Frame) -> Sequence[str]:
+    heading = (render_line(line, frame.indent) for line in spec.heading)
+    body = (render_line(line, frame.indent + INDENT) for line in spec.body)
+    return tuple(chain(heading, body))
+
+
+def build_expected(spec: FuncSpec, frame: Frame, lines: Sequence[str]) -> Expected:
+    receiver = spec.kind == 'method' or (frame.receiver and spec.kind == 'function')
+    weights = map(attrgetter('cyclomatic'), spec.pieces)
+    fields = {choice.field for choice in spec.pieces if choice.reads and receiver}
+    last_code = find_last_code(lines)
+    code_lines = sum(map(check_code_line, lines))
+    return Expected(
+        name=f'{frame.prefix}{spec.name}',
+        first=frame.start,
+        last=frame.start + last_code,
+        code_lines=code_lines,
+        cyclomatic=1 + sum(weights),
+        parameters=spec.parameters,
+        self_fields=len(fields),
+    )
+
+
+def build_layout(spec: FuncSpec, frame: Frame) -> Layout:
+    receiver = spec.kind == 'method' or (frame.receiver and spec.kind == 'function')
+    own_lines = list_own_lines(spec, frame)
+    own = build_expected(spec, frame, own_lines)
+    lines = list(own_lines)
+    nested: list[Expected] = []
+    for index, child in enumerate(spec.inner):
+        inner_frame = Frame(
+            indent=frame.indent + INDENT,
+            start=frame.start + len(lines),
+            prefix=f'{own.name}.',
+            receiver=receiver,
+        )
+        placed = build_layout(replace(child, name=f'inner{index}'), inner_frame)
+        lines.extend(placed.lines)
+        nested.extend(placed.expected)
+
+    whole = replace(own, last=frame.start + find_last_code(lines))
+    return Layout(lines=tuple(lines), expected=(whole, *nested))
+
+
+def write_sample(spec: FuncSpec) -> Layout:
+    if spec.kind == 'function':
+        return build_layout(spec, Frame(indent=0, start=1))
+
+    layout = build_layout(spec, Frame(indent=INDENT, start=2, prefix='Holder.'))
+    return replace(layout, lines=('class Holder:', *layout.lines))
+
+
+def find_mismatches(expected: Expected, measured: object) -> set[str]:
+    return {
+        f'{expected.name}.{attribute}'
+        for attribute in ATTRIBUTES
+        if getattr(measured, attribute, None) != getattr(expected, attribute)
+    }
+
+
+def find_wrong(spec: FuncSpec) -> set[str]:
+    sample = write_sample(spec)
+    measures = measure_source(sample.source, SAMPLE_PATH)
+    measured = {measure.name: measure for measure in measures}
+    wrong = set(measured) ^ {item.name for item in sample.expected}
+    for item in sample.expected:
+        wrong |= find_mismatches(item, measured.get(item.name))
+
+    return wrong
+
+
+ALPHA_READ = Choice(kind='read', field='alpha')
+BETA_READ = Choice(kind='read', field='beta')
+BRANCH = Choice(kind='branch', field='beta')
+LOOP = Choice(kind='loop', field='alpha')
+CALLED = Choice(kind='call', field='alpha')
+CHAINED = Choice(kind='chained', field='beta')
+DEBUG = Choice(kind='debug', field='alpha')
+SIBLING = FuncSpec(pieces=(LOOP,))
+DEEPER = FuncSpec(pieces=(BRANCH, BETA_READ), decorators=1)
+NESTED = FuncSpec(kind='method', positional=1, pieces=(ALPHA_READ,), inner=(DEEPER, SIBLING))
+VARIADIC = FuncSpec(posonly=1, positional=1, kwonly=1, vararg=True, kwarg=True)
+SELF_CALL = FuncSpec(kind='method', vararg=True, kwarg=True, pieces=(CALLED, CHAINED))
+DEBUG_FORM = FuncSpec(kind='method', pieces=(DEBUG, ALPHA_READ))
+STATIC = FuncSpec(kind='static', positional=1, pieces=(ALPHA_READ,))
+
+
+class TestMeasureSource:
+    choices = st.builds(Choice, kind=st.sampled_from(tuple(SHAPES)), field=st.sampled_from(FIELDS))
+    piece_lists = st.lists(choices, max_size=6).map(tuple)
+    counts = st.integers(0, 2)
+    shape = MappingProxyType({
+        'posonly': counts,
+        'positional': counts,
+        'kwonly': counts,
+        'vararg': st.booleans(),
+        'kwarg': st.booleans(),
+        'decorators': counts,
+        'pieces': piece_lists,
+    })
+    leaves = st.builds(FuncSpec, kind=st.just('function'), **shape)
+    kinds = st.sampled_from(('function', 'method', 'static'))
+    inners = st.lists(leaves, max_size=2).map(tuple)
+    specs = st.builds(FuncSpec, kind=kinds, inner=inners, **shape)
+
+    @given(spec=specs)
+    @example(spec=NESTED)
+    @example(spec=VARIADIC)
+    @example(spec=SELF_CALL)
+    @example(spec=DEBUG_FORM)
+    @example(spec=STATIC)
+    def test_every_count_matches_the_oracle(self, spec: FuncSpec) -> None:
+        assert not find_wrong(spec)
+
+    @given(spec=specs)
+    def test_every_measure_carries_the_path(self, spec: FuncSpec) -> None:
+        measures = measure_source(write_sample(spec).source, SAMPLE_PATH)
+        paths = {measure.path for measure in measures}
+        assert paths == {SAMPLE_PATH}

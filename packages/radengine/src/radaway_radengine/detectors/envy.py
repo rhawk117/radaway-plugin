@@ -11,11 +11,12 @@ from radaway_core.grouping import group_by
 from radaway_core.taxonomy import Principle
 
 from radaway_radengine.corpus.domain import Site
+from radaway_radengine.corpus.imports import resolve_module
 from radaway_radengine.corpus.scope import map_parents, walk_statements
 from radaway_radengine.detectors.domain import Finding, keep_crowded
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Iterator, Mapping, Sequence
 
     from radaway_radengine.corpus.domain import Corpus, FunctionInfo, SourceFile
     from radaway_radengine.detectors.domain import Limits
@@ -25,7 +26,8 @@ SINGLE_CHARACTER = 1
 SELF_NAME = 'self'
 NO_USES = 0
 COUNT_PART = operator.itemgetter(1)
-CONSTANT_KEY = operator.attrgetter('constant')
+NAME_PART = operator.attrgetter('name')
+CONSTANT_KEY = operator.attrgetter('home', 'constant')
 
 
 def read_receiver_name(node: ast.AST) -> str | None:
@@ -125,21 +127,87 @@ def check_constant_name(name: str) -> bool:
     return name.isupper() and len(name) > SINGLE_CHARACTER
 
 
-def read_constant_imports(body: Sequence[ast.stmt], internal: str) -> Iterator[str]:
-    imports = (node for node in body if check_internal_import(node, internal))
-    aliases = itertools.chain.from_iterable(node.names for node in imports)
-    return (alias.name for alias in aliases if check_constant_name(alias.name))
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ConstantImport:
     constant: str
+    home: str
     source: SourceFile
 
 
-def list_constant_imports(source: SourceFile) -> Iterator[ConstantImport]:
-    constants = read_constant_imports(source.tree.body, source.package)
-    return (ConstantImport(constant=constant, source=source) for constant in constants)
+type ReexportKey = tuple[str, str]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Origin:
+    module: str
+    constant: str
+
+
+type Reexports = Mapping[ReexportKey, Origin]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Reexport:
+    module: str
+    bound: str
+    origin: Origin
+
+    @property
+    def key(self) -> ReexportKey:
+        return (self.module, self.bound)
+
+
+def check_from_import(node: ast.stmt) -> TypeIs[ast.ImportFrom]:
+    return isinstance(node, ast.ImportFrom)
+
+
+def read_assigned_names(node: ast.stmt) -> Iterator[str]:
+    if isinstance(node, ast.Assign):
+        yield from (target.id for target in node.targets if isinstance(target, ast.Name))
+
+    if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+        yield node.target.id
+
+
+def list_reexports(source: SourceFile) -> Iterator[Reexport]:
+    names = map(read_assigned_names, source.tree.body)
+    assigned = set(itertools.chain.from_iterable(names))
+    for node in filter(check_from_import, source.tree.body):
+        module = resolve_module(source, node)
+        yield from (
+            Reexport(
+                module=source.module,
+                bound=alias.asname or alias.name,
+                origin=Origin(module=module, constant=alias.name),
+            )
+            for alias in node.names
+            if (alias.asname or alias.name) not in assigned
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HomeIndex:
+    reexports: Reexports
+
+    def find_home(self, home: str, constant: str) -> Origin:
+        seen: set[ReexportKey] = set()
+        current: Origin = Origin(module=home, constant=constant)
+        while (current.module, current.constant) not in seen:
+            seen.add((current.module, current.constant))
+            current = self.reexports.get((current.module, current.constant), current)
+        return current
+
+    def create_import(self, source: SourceFile, module: str, name: str) -> ConstantImport:
+        home = self.find_home(module, name)
+        return ConstantImport(constant=home.constant, home=home.module, source=source)
+
+
+def list_constant_imports(source: SourceFile, index: HomeIndex) -> Iterator[ConstantImport]:
+    imports = (node for node in source.tree.body if check_internal_import(node, source.package))
+    for node in imports:
+        module = resolve_module(source, node)
+        names = filter(check_constant_name, map(NAME_PART, node.names))
+        yield from (index.create_import(source, module, name) for name in names)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -150,7 +218,10 @@ class ConstantDependencies:
     principle: Principle = Principle.SINGLE_RESPONSIBILITY
 
     def find_problems(self, corpus: Corpus) -> Iterator[Finding]:
-        found = itertools.chain.from_iterable(map(list_constant_imports, corpus.code_files))
+        reexports = itertools.chain.from_iterable(map(list_reexports, corpus.files))
+        index = HomeIndex(reexports={item.key: item.origin for item in reexports})
+        listed = (list_constant_imports(source, index) for source in corpus.code_files)
+        found = itertools.chain.from_iterable(listed)
         imports = tuple(found)
         yield from self.report_shared(imports)
         yield from self.report_hungry(imports)
@@ -160,7 +231,8 @@ class ConstantDependencies:
         shared = keep_crowded(grouped, self.limits.constant_importers)
         return itertools.starmap(self.describe_shared, shared.items())
 
-    def describe_shared(self, constant: str, found: Sequence[ConstantImport]) -> Finding:
+    def describe_shared(self, key: tuple[str, str], found: Sequence[ConstantImport]) -> Finding:
+        _, constant = key
         sites = tuple(Site(file=item.source.path) for item in found)
         summary = f'{constant} is imported by {len(found)} modules'
         return Finding(detector=self.name, summary=summary, measure=len(found), sites=sites)

@@ -1,0 +1,25 @@
+[project]
+name = "radaway-test-burden"
+version = "0.1.0"
+description = "Development-only experiment: do functions with more inputs get more bug fixes later"
+readme = "README.md"
+authors = [
+    { name = "rhawk117", email = "noplaceLike127dot0dot0dot1@proton.me" },
+]
+requires-python = ">=3.14"
+dependencies = [
+    "cyclopts==5.5.3",
+    "pygit2>=1.21.0",
+    "radaway-core",
+    "radaway-history",
+    "radaway-study",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+radaway-core = { workspace = true }
+radaway-history = { workspace = true }
+radaway-study = { workspace = true }
