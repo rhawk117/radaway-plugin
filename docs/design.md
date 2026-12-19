@@ -367,7 +367,7 @@ What it does not show:
 
 The rulings of 2026-12-14 are built, and `idiom-object-storage` is new. The 2026-12-14 entry stays as written; this one says what the code does now. Counts are findings across modules in the seven packages that decided hidden coupling, at their measured commits.
 
-- **`scattered-discriminator` counts text comparisons only.** A text key with `in` still counts. Text-only gives 89 findings, 71 of them with sites in two or more files, where the 2026-12-14 entry said 70.- **It groups by the receiver's class when the declared-type index resolves it, and by attribute name when it does not.** Class-aware gives 88 findings, 65 across modules. The receiver resolved to a class for 109 of 943 sightings at HEAD, 12%, so most groups still fall back to the name.
+- **`scattered-discriminator` counts text comparisons only.** A text key with `in` still counts. Text-only gives 89 findings, 71 of them with sites in two or more files, where the 2026-12-14 entry said 70.
 - **It groups by the receiver's class when the declared-type index resolves it, and by attribute name when it does not.** Class-aware gives 88 findings, 65 across modules. The receiver resolved to a class for 109 of 943 sightings at HEAD, 12%, so most groups still fall back to the name.
 - **It skips a field declared `Literal`, directly or through a same-module `type X = Literal[...]` alias.** Literal-skip gives 88 and 65, the same as class-aware: no finding in these seven packages is on such a field. The skip is pinned by the fixtures, not by this corpus.
 - **`repeated-error-mapping` groups handlers by the exception pair and the raise's argument text, and leaves the `from` cause out.** It gives 38 findings, 14 across modules, where the exception pair alone gave 70 and 46.
