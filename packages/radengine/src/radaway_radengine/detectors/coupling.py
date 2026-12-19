@@ -40,9 +40,13 @@ SITE_PART = operator.attrgetter('site')
 SITE_ORDER = operator.attrgetter('file', 'line')
 
 
+def is_text_constant(node: ast.AST) -> TypeIs[ast.Constant]:
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
 def read_literals(expression: ast.expr) -> Sequence[str]:
     elements = expression.elts if isinstance(expression, COLLECTION_TYPES) else (expression,)
-    return tuple(repr(element.value) for element in elements if isinstance(element, ast.Constant))
+    return tuple(repr(element.value) for element in elements if is_text_constant(element))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -80,7 +84,9 @@ def read_compared(node: ast.Compare) -> Discrimination | None:
 def read_matched(node: ast.Match) -> Discrimination | None:
     patterns = (case.pattern for case in node.cases)
     values = tuple(
-        ast.unparse(pattern.value) for pattern in patterns if isinstance(pattern, ast.MatchValue)
+        ast.unparse(pattern.value)
+        for pattern in patterns
+        if isinstance(pattern, ast.MatchValue) and is_text_constant(pattern.value)
     )
     if not values or not check_shared_attribute(node.subject):
         return None
