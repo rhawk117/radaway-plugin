@@ -363,6 +363,25 @@ What it does not show:
 - **The larger formulas are not tested.** SPEC.md's burden in bits, with paths, conditions and a hidden-input domain, ran beside the headline and carries no verdict; its range reaches 0.554 and its average is 0.527.
 - **What follows is the owner's to name.** Nothing here chooses between a bigger corpus, another truth, or leaving test burden.
 
+### 2026-12-19 (two noisy detectors): built as ruled, with the recount
+
+The rulings of 2026-12-14 are built, and `idiom-object-storage` is new. The 2026-12-14 entry stays as written; this one says what the code does now. Counts are findings across modules in the seven packages that decided hidden coupling, at their measured commits.
+
+- **`scattered-discriminator` counts text comparisons only.** A text key with `in` still counts. Text-only gives 89 findings, 71 of them with sites in two or more files, where the 2026-12-14 entry said 70.- **It groups by the receiver's class when the declared-type index resolves it, and by attribute name when it does not.** Class-aware gives 88 findings, 65 across modules. The receiver resolved to a class for 109 of 943 sightings at HEAD, 12%, so most groups still fall back to the name.
+- **It groups by the receiver's class when the declared-type index resolves it, and by attribute name when it does not.** Class-aware gives 88 findings, 65 across modules. The receiver resolved to a class for 109 of 943 sightings at HEAD, 12%, so most groups still fall back to the name.
+- **It skips a field declared `Literal`, directly or through a same-module `type X = Literal[...]` alias.** Literal-skip gives 88 and 65, the same as class-aware: no finding in these seven packages is on such a field. The skip is pinned by the fixtures, not by this corpus.
+- **`repeated-error-mapping` groups handlers by the exception pair and the raise's argument text, and leaves the `from` cause out.** It gives 38 findings, 14 across modules, where the exception pair alone gave 70 and 46.
+- **`idiom-object-storage` is a rule of its own.** It flags `obj.__dict__` and `vars(obj)`, and not a bare `vars()`. It hits 370 times in the seven packages at HEAD.
+- **Where the fixtures live is the owner's ruling.** Packcheck runs detectors only on `smells`, `relational/shop` and `relational/tests`, so the quiet detector cases live in `smells/round_seven.py`, which both detectors and rules scan. `clean/clean_round_seven.py` keeps only the rule-side clean cases.
+- **How the recount was made.** A throwaway script ran each detector state on blobless clones of the seven packages at their pinned commits, with each state's source extracted by `git archive`. The states are main, same-message, text-only, class-aware and literal-skip.
+
+| Detector | main | same-message | text-only | class-aware | literal-skip |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `scattered-discriminator` | 174 (136) | 174 (136) | 89 (71) | 88 (65) | 88 (65) |
+| `repeated-error-mapping` | 70 (46) | 38 (14) | 38 (14) | 38 (14) | 38 (14) |
+
+Each cell is findings, with the findings that have sites in two or more files in brackets.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -489,5 +508,5 @@ Checks before it ships: on held-out snippets it must rank comprehension time bet
 
 ## Status
 
-- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 490 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.2% line coverage, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
+- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 773 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.3% line coverage, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
 - Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow's patch, minor and major paths, which have not run on GitHub; the workflow runs only from `main`.
