@@ -3,14 +3,14 @@
 import ast
 import itertools
 import operator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, TypeIs
 
 from radaway_core.grouping import group_by
 from radaway_core.taxonomy import Principle
 
 from radaway_radengine.corpus.declared import build_type_index, list_literal_fields
-from radaway_radengine.corpus.scope import check_named
+from radaway_radengine.corpus.scope import check_named, walk_statements
 from radaway_radengine.detectors.domain import Finding, keep_crowded
 
 if TYPE_CHECKING:
@@ -31,6 +31,9 @@ NAME_JOIN = ', '
 MODULE_JOIN = ', '
 
 COLLECTION_TYPES = ast.Tuple | ast.Set | ast.List
+SINGLE_OWNER = 1
+OWNER_PART = operator.attrgetter('owner')
+ATTRIBUTE_KEY = operator.attrgetter('attribute')
 OWNED_ATTRIBUTE_KEY = operator.attrgetter('owner', 'attribute')
 CLUMP_KEY = operator.attrgetter('clump_key')
 CARRIERS_KEY = operator.attrgetter('carriers_key')
@@ -158,7 +161,7 @@ def read_typed_receiver(
 
 def list_typed_receivers(index: TypeIndex, function: FunctionInfo) -> Iterator[TypedReceiver]:
     known = index.infer_locals(function)
-    nodes = ast.walk(function.node)
+    nodes = walk_statements(function.statements)
     found = filter(None, map(read_discrimination, nodes))
     receivers = map(RECEIVER_PART, found)
     typed = map(read_typed_receiver, itertools.repeat(index), itertools.repeat(known), receivers)
@@ -170,6 +173,22 @@ def map_owners(corpus: Corpus) -> dict[ast.expr, str]:
     listed = map(list_typed_receivers, itertools.repeat(index), corpus.code_functions)
     typed = itertools.chain.from_iterable(listed)
     return {item.receiver: item.owner for item in typed}
+
+
+def map_sole_owners(sightings: Sequence[Sighting]) -> dict[str, str]:
+    typed = filter(OWNER_PART, sightings)
+    by_attribute = group_by(typed, ATTRIBUTE_KEY)
+    owners = {name: set(map(OWNER_PART, found)) for name, found in by_attribute.items()}
+    sole = {name: names for name, names in owners.items() if len(names) == SINGLE_OWNER}
+    return {name: next(iter(names)) for name, names in sole.items()}
+
+
+def join_sole_owner(sighting: Sighting, sole_owners: Mapping[str, str]) -> Sighting:
+    if sighting.owner:
+        return sighting
+
+    owner = sole_owners.get(sighting.attribute, NO_OWNER)
+    return replace(sighting, owner=owner)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -200,9 +219,11 @@ class ScatteredDiscriminator:
     def list_free_sightings(self, corpus: Corpus) -> Iterator[Sighting]:
         owners = map_owners(corpus)
         listed = map(list_sightings, corpus.code_files, itertools.repeat(owners))
-        sightings = itertools.chain.from_iterable(listed)
+        sightings = tuple(itertools.chain.from_iterable(listed))
+        sole_owners = map_sole_owners(sightings)
+        joined = map(join_sole_owner, sightings, itertools.repeat(sole_owners))
         literal = read_literal_fields(corpus.code_classes)
-        return itertools.filterfalse(literal.declares, sightings)
+        return itertools.filterfalse(literal.declares, joined)
 
     def describe_attribute(self, found: Sequence[Sighting]) -> Finding:
         first, *_ = found
