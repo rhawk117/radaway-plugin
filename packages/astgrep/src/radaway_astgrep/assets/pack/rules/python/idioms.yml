@@ -486,3 +486,15 @@ rule:
         kind: keyword_argument
         has: {field: value, matches: empty-value}
         precedes: {stopBy: end, kind: keyword_argument, has: {field: value, matches: empty-value}}
+---
+id: idiom-object-storage
+language: Python
+severity: warning
+message: Reaching into an object's storage through __dict__ or vars(obj).
+metadata:
+  principle: law-of-demeter
+note: __dict__ and vars(obj) hand the caller the object's internal layout, so every reader depends on attribute names nobody promised. The law of Demeter says talk only to direct collaborators. Read the named attribute, or give the class a method that returns what is needed. A bare vars() with no argument reads the caller's own locals and is not reported.
+rule:
+  any:
+    - pattern: $OBJ.__dict__
+    - pattern: vars($ARG)

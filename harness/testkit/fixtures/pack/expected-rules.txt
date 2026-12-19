@@ -99,6 +99,8 @@ idiom-needless-copy smells/round_three.py:50
 idiom-nested-comprehension smells/round_five.py:28
 idiom-nested-comprehension smells/round_three.py:30
 idiom-nested-comprehension smells/round_three.py:65
+idiom-object-storage smells/catalog_bad.py:143
+idiom-object-storage smells/catalog_bad.py:144
 idiom-print-in-loop smells/round_four.py:46
 idiom-single-use-instance smells/ryan_examples.py:164
 idiom-sort-misuse smells/catalog_bad.py:102
