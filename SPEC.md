@@ -15,7 +15,7 @@ radaway is a Claude Code plugin, a Python uv workspace, that measures structural
 | Detectors | 28 dynamically evaluated detectors in `radengine` (data clumps, tramp parameters, import cycles, `enum-spelled-values`, `defensive-none` and more) |
 | Tests | 798, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.3% coverage of statements and branches |
 | Self-check | every rule and detector runs over the packages, the hooks, the source of every package under `harness/`, the CI scripts and all tests, with no hits |
-| Doses | package alone: httpx 13.07 Gy, SuperAGI 18.81 Gy, radaway 0.0 Gy; with tests: 7.01, 14.13 and 0.0 Gy |
+| Doses | package alone: httpx 13.08 Gy, SuperAGI 18.83 Gy, radaway 0.0 Gy; with tests: 7.02, 14.15 and 0.0 Gy |
 | Git | committed on `feat/` branches, which reach `main` through pull requests |
 
 The source of truth for every decision is `docs/design.md`. Read its Decisions and "Planned, not built" sections before changing anything, and add a dated entry for every decision you make.
