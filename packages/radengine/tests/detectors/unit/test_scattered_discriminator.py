@@ -3,6 +3,7 @@
 import itertools
 from typing import TYPE_CHECKING
 
+import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from radaway_radengine.corpus.domain import Corpus
@@ -292,8 +293,18 @@ class TestLiteralFields:
         [finding] = self.find_in(source)
         assert finding.measure == count
 
+
+class TestLiteralDiamonds:
+    detector = ScatteredDiscriminator(limits=Limits())
+
+    def find_in(self, source: str) -> list[Finding]:
+        corpus = build_indexed_corpus(source)
+        findings = self.detector.find_problems(corpus)
+        return list(findings)
+
+    @pytest.mark.regression
     @given(count=SITES_REPORTED)
-    @example(count=3)
+    @example(count=3).via('the union of inherited Literal fields hid a redeclaration as str')
     def test_a_first_base_redeclaring_the_literal_as_text_is_reported_in_a_diamond(
         self, count: int
     ) -> None:

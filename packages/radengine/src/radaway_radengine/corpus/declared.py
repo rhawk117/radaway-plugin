@@ -3,7 +3,7 @@
 import ast
 import itertools
 import operator
-from collections import Counter
+from collections import ChainMap, Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, TypeIs
 
@@ -21,6 +21,8 @@ OPTIONAL_TYPE = 'Optional'
 LITERAL_TYPE = 'Literal'
 RECEIVER = 'self'
 SINGLE_BINDING = 1
+HEAD = 0
+TAIL = slice(1, None)
 NAME_KEY = operator.attrgetter('name')
 NODE_NAME_KEY = operator.attrgetter('node.name')
 LINE_KEY = operator.attrgetter('line')
@@ -168,72 +170,72 @@ class ClassLineage:
         candidates = self.list_classes(declared.members)
         return candidates[0] if len(candidates) == 1 else None
 
+    def list_resolved_bases(self, info: ClassInfo) -> Sequence[ClassInfo]:
+        declared = (DeclaredType(members=frozenset((base,))) for base in info.base_names)
+        resolved = filter(None, map(self.pick_class, declared))
+        return tuple(resolved)
+
     def list_sole_classes(self) -> Iterator[ClassInfo]:
         declared = (DeclaredType(members=frozenset((name,))) for name in self.classes)
         return filter(None, map(self.pick_class, declared))
 
 
-def list_resolved_bases(info: ClassInfo, lineage: ClassLineage) -> list[ClassInfo]:
-    found = (lineage.list_classes((name,)) for name in info.base_names)
-    return [classes[0] for classes in found if len(classes) == 1]
+def map_literal_flags(info: ClassInfo) -> dict[str, bool]:
+    literal = list_literal_fields(info)
+    return {name: name in literal for name in map_member_annotations(info)}
 
 
-def drop_head(order: Sequence[ClassInfo], chosen: ClassInfo) -> list[ClassInfo]:
-    if order[0].name != chosen.name:
-        return list(order)
-
-    return list(order[1:])
+def drop_name(order: Sequence[str], chosen: str) -> Sequence[str]:
+    return tuple(name for name in order if name != chosen)
 
 
-def pick_next_class(orders: Sequence[Sequence[ClassInfo]]) -> ClassInfo | None:
-    tails = {info.name for order in orders for info in order[1:]}
-    return next((order[0] for order in orders if order[0].name not in tails), None)
+def pick_next_name(orders: Sequence[Sequence[str]]) -> str | None:
+    tails = (order[TAIL] for order in orders)
+    blocked = set(itertools.chain.from_iterable(tails))
+    heads = (order[HEAD] for order in orders)
+    return next((head for head in heads if head not in blocked), None)
 
 
-def merge_orders(orders: Sequence[Sequence[ClassInfo]]) -> list[ClassInfo] | None:
-    pending = [list(order) for order in orders if order]
-    merged: list[ClassInfo] = []
-    while (chosen := pick_next_class(pending)) is not None:
-        merged.append(chosen)
-        advanced = (drop_head(order, chosen) for order in pending)
-        pending = [order for order in advanced if order]
-    if pending:
+def merge_orders(orders: Sequence[Sequence[str]]) -> Sequence[str] | None:
+    pending = tuple(filter(None, orders))
+    if not pending:
+        return ()
+
+    chosen = pick_next_name(pending)
+    if chosen is None:
         return None
 
-    return merged
+    advanced = tuple(drop_name(order, chosen) for order in pending)
+    rest = merge_orders(advanced)
+    return None if rest is None else (chosen, *rest)
 
 
-def linearise_classes(
+def resolve_order(
     info: ClassInfo, lineage: ClassLineage, path: frozenset[str]
-) -> list[ClassInfo] | None:
+) -> Sequence[str] | None:
     if info.name in path:
         return None
 
-    parents = list_resolved_bases(info, lineage)
+    bases = lineage.list_resolved_bases(info)
     walked = path.union((info.name,))
-    orders = [linearise_classes(parent, lineage, walked) for parent in parents]
-    resolved = [order for order in orders if order is not None]
-    if len(resolved) != len(parents):
+    orders = tuple(resolve_order(base, lineage, walked) for base in bases)
+    resolved = tuple(filter(None, orders))
+    if len(resolved) != len(orders):
         return None
 
-    merged = merge_orders([*resolved, parents])
-    if merged is None:
-        return None
-
-    return [info, *merged]
+    names = tuple(map(NAME_KEY, bases))
+    merged = merge_orders((*resolved, names))
+    return None if merged is None else (info.name, *merged)
 
 
 def read_literal_lineage(info: ClassInfo, lineage: ClassLineage) -> frozenset[str]:
-    order = linearise_classes(info, lineage, frozenset())
+    order = resolve_order(info, lineage, frozenset())
     if order is None:
         return frozenset()
 
-    literal: dict[str, bool] = {}
-    for cls in order:
-        own_literal = list_literal_fields(cls)
-        for name in map_member_annotations(cls):
-            literal.setdefault(name, name in own_literal)
-    return frozenset(name for name, kept in literal.items() if kept)
+    classes = lineage.list_classes(order)
+    flags = ChainMap(*map(map_literal_flags, classes))
+    return frozenset(name for name, literal in flags.items() if literal)
 
 
 def build_class_lineage(classes: Sequence[ClassInfo]) -> ClassLineage:
