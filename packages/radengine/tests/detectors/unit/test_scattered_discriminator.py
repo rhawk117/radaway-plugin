@@ -166,17 +166,20 @@ class TestTypedReceivers:
 
     typed_count = 2
     untyped_count = 4
-    nested_count = 3
 
     def test_untyped_receivers_group_by_attribute_name_when_no_class_owns_it(self) -> None:
         [finding] = self.find_in(build_order_checks(self.untyped_count))
         assert finding.measure == self.untyped_count
 
-    def test_untyped_receivers_join_the_only_class_that_owns_the_attribute(self) -> None:
-        typed = build_typed_checks(self.typed_count, 'Invoice')
-        source = TYPED_CLASSES + typed + build_order_checks(self.untyped_count)
+    @given(typed_count=SITES_QUIET, untyped_count=SITES_REPORTED)
+    @example(typed_count=2, untyped_count=4)
+    def test_untyped_receivers_join_the_only_class_that_owns_the_attribute(
+        self, typed_count: int, untyped_count: int
+    ) -> None:
+        typed = build_typed_checks(typed_count, 'Invoice')
+        source = TYPED_CLASSES + typed + build_order_checks(untyped_count)
         [finding] = self.find_in(source)
-        assert finding.measure == self.typed_count + self.untyped_count
+        assert finding.measure == typed_count + untyped_count
 
     def test_untyped_receivers_stay_apart_when_two_classes_own_the_attribute(self) -> None:
         typed = build_typed_checks(self.typed_count, 'Invoice')
@@ -185,12 +188,14 @@ class TestTypedReceivers:
         [finding] = self.find_in(source)
         assert finding.measure == self.untyped_count
 
-    def test_an_untyped_inner_parameter_does_not_take_an_outer_local_type(self) -> None:
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_an_untyped_inner_parameter_does_not_take_an_outer_local_type(self, count: int) -> None:
         typed = build_typed_checks(self.typed_count, 'Invoice')
         typed += build_typed_checks(self.typed_count, 'Ticket')
-        nested = ''.join(NESTED_CHECK.format(index=index) for index in range(self.nested_count))
+        nested = ''.join(NESTED_CHECK.format(index=index) for index in range(count))
         [finding] = self.find_in(TYPED_CLASSES + typed + nested)
-        assert finding.measure == self.nested_count
+        assert finding.measure == count
 
 
 LITERAL_CLASS = (
