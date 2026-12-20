@@ -13,7 +13,7 @@ from radaway_core.grouping import group_by
 from radaway_radengine.corpus.scope import read_tail_name, walk_statements
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
 
     from radaway_radengine.corpus.domain import ClassInfo, Corpus, FunctionInfo
 
@@ -53,6 +53,10 @@ class DeclaredType:
 
 
 UNDECLARED = DeclaredType()
+
+
+def build_class_type(name: str) -> DeclaredType:
+    return DeclaredType(members=frozenset((name,)))
 
 
 def check_none(node: ast.expr) -> bool:
@@ -95,7 +99,7 @@ def read_signature_types(function: FunctionInfo) -> dict[str, DeclaredType]:
     named = itertools.chain(arguments.posonlyargs, arguments.args, arguments.kwonlyargs)
     declared = {arg.arg: read_declared_type(arg.annotation) for arg in named}
     if function.owner:
-        declared[RECEIVER] = DeclaredType(members=frozenset((function.owner.name,)))
+        declared[RECEIVER] = build_class_type(function.owner.name)
     return declared
 
 
@@ -138,6 +142,15 @@ class ClassLineage:
     def pick_class(self, declared: DeclaredType) -> ClassInfo | None:
         candidates = self.list_classes(declared.members)
         return candidates[0] if len(candidates) == 1 else None
+
+    def list_resolved_bases(self, info: ClassInfo) -> Sequence[ClassInfo]:
+        declared = map(build_class_type, info.base_names)
+        resolved = filter(None, map(self.pick_class, declared))
+        return tuple(resolved)
+
+    def list_sole_classes(self) -> Iterator[ClassInfo]:
+        declared = map(build_class_type, self.classes)
+        return filter(None, map(self.pick_class, declared))
 
 
 def build_class_lineage(classes: Sequence[ClassInfo]) -> ClassLineage:
@@ -196,7 +209,7 @@ class TypeIndex:
 
         name = read_tail_name(call.func)
         if name in self.lineage.classes:
-            return DeclaredType(members=frozenset((name,)))
+            return build_class_type(name)
 
         candidates = self.functions.get(name, ())
         returned = candidates[0].node.returns if len(candidates) == 1 else None

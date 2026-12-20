@@ -4,12 +4,11 @@ import ast
 import itertools
 import operator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, TypeIs
+from typing import TYPE_CHECKING
 
 from radaway_core.grouping import group_by
 from radaway_core.taxonomy import Principle
 
-from radaway_radengine.corpus.scope import check_named
 from radaway_radengine.detectors.domain import Finding, keep_crowded
 
 if TYPE_CHECKING:
@@ -20,15 +19,10 @@ if TYPE_CHECKING:
 
 
 TYPED_DICT_BASE = 'TypedDict'
-SINGLE_COMPARISON = 1
-SELF_NAME = 'self'
 GET_METHOD = 'get'
-VALUE_JOIN = ', '
 NAME_JOIN = ', '
 MODULE_JOIN = ', '
 
-COLLECTION_TYPES = ast.Tuple | ast.Set | ast.List
-ATTRIBUTE_KEY = operator.attrgetter('attribute')
 CLUMP_KEY = operator.attrgetter('clump_key')
 CARRIERS_KEY = operator.attrgetter('carriers_key')
 NAMES_PART = operator.attrgetter('names')
@@ -38,107 +32,6 @@ USERS_KEY = operator.attrgetter('users_key')
 USES_PART = operator.attrgetter('uses')
 SITE_PART = operator.attrgetter('site')
 SITE_ORDER = operator.attrgetter('file', 'line')
-
-
-def read_literals(expression: ast.expr) -> Sequence[str]:
-    elements = expression.elts if isinstance(expression, COLLECTION_TYPES) else (expression,)
-    return tuple(repr(element.value) for element in elements if isinstance(element, ast.Constant))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Discrimination:
-    attribute: str
-    values: str
-    node: ast.AST
-
-
-def check_shared_attribute(side: ast.expr) -> TypeIs[ast.Attribute]:
-    if not isinstance(side, ast.Attribute):
-        return False
-
-    return not check_named(side.value, SELF_NAME)
-
-
-def read_compared(node: ast.Compare) -> Discrimination | None:
-    if len(node.ops) != SINGLE_COMPARISON:
-        return None
-
-    [right] = node.comparators
-    sides = (node.left, right)
-    attribute = next((side.attr for side in sides if check_shared_attribute(side)), None)
-    literals = itertools.chain.from_iterable(map(read_literals, sides))
-    values = VALUE_JOIN.join(literals)
-    if attribute is None:
-        return None
-
-    if not values:
-        return None
-
-    return Discrimination(attribute=attribute, values=values, node=node)
-
-
-def read_matched(node: ast.Match) -> Discrimination | None:
-    patterns = (case.pattern for case in node.cases)
-    values = tuple(
-        ast.unparse(pattern.value) for pattern in patterns if isinstance(pattern, ast.MatchValue)
-    )
-    if not values or not check_shared_attribute(node.subject):
-        return None
-
-    return Discrimination(attribute=node.subject.attr, values=VALUE_JOIN.join(values), node=node)
-
-
-def read_discrimination(node: ast.AST) -> Discrimination | None:
-    if isinstance(node, ast.Compare):
-        return read_compared(node)
-
-    if isinstance(node, ast.Match):
-        return read_matched(node)
-
-    return None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Sighting:
-    source: SourceFile
-    found: Discrimination
-
-    @property
-    def attribute(self) -> str:
-        return self.found.attribute
-
-    @property
-    def site(self) -> Site:
-        return self.source.locate_node(self.found.node)
-
-
-def list_sightings(source: SourceFile) -> Iterator[Sighting]:
-    nodes = ast.walk(source.tree)
-    found = filter(None, map(read_discrimination, nodes))
-    return (Sighting(source=source, found=item) for item in found)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ScatteredDiscriminator:
-    limits: Limits
-
-    name: str = 'scattered-discriminator'
-    principle: Principle = Principle.TELL_DONT_ASK
-
-    def find_problems(self, corpus: Corpus) -> Iterator[Finding]:
-        sightings = itertools.chain.from_iterable(map(list_sightings, corpus.code_files))
-        grouped = group_by(sightings, ATTRIBUTE_KEY)
-        scattered = keep_crowded(grouped, self.limits.scatter_sites)
-        return (self.describe_attribute(attribute, found) for attribute, found in scattered.items())
-
-    def describe_attribute(self, attribute: str, found: Sequence[Sighting]) -> Finding:
-        sites = tuple(map(SITE_PART, found))
-        files = len({site.file for site in sites})
-        values = sorted({sighting.found.values for sighting in found})
-        summary = (
-            f'.{attribute} is switched on at {len(found)} sites in {files} files, values {values}'
-        )
-        return Finding(detector=self.name, summary=summary, measure=len(found), sites=sites)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

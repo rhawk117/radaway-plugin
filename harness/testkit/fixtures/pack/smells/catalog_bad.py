@@ -137,3 +137,12 @@ class Session:
 
 def pick_key(names: list[str]) -> str:
     return max(names, key=lambda name: len(name))
+
+
+def read_session(session: Session) -> dict[str, str]:
+    fields = vars(session)
+    return {'user': session.__dict__['user'], **fields}
+
+
+def read_locals() -> dict[str, object]:
+    return vars()

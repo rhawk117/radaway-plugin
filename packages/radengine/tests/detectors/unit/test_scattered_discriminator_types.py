@@ -1,0 +1,142 @@
+"""Typed receivers group by declaring class; a diamond of Literal fields is never reported."""
+
+import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
+from radaway_testkit.corpora import (
+    SITES_QUIET,
+    SITES_REPORTED,
+    SUBCLASS,
+    build_order_checks,
+    build_typed_checks,
+    find_in,
+)
+
+NESTED_CHECK = (
+    'def outer_{index}(item: Invoice):\n    def inner(item):\n'
+    "        return item.status == 'open'\n    return inner\n\n\n"
+)
+
+TYPED_CLASSES = 'class Invoice:\n    status: str\n\n\nclass Ticket:\n    status: str\n\n\n'
+
+UNANNOTATED_CLASS = "class Invoice:\n    def __init__(self):\n        self.status = 'open'\n\n\n"
+DIAMOND_ROOT = (
+    "from typing import Literal\n\n\nclass Base:\n    status: Literal['open', 'closed']\n\n\n"
+)
+DIAMOND_TEXT_FIRST = 'class First(Base):\n    status: str\n\n\n'
+DIAMOND_LITERAL_FIRST = 'class First(Base):\n    pass\n\n\n'
+DIAMOND_LITERAL_SECOND = 'class Second(Base):\n    pass\n\n\n'
+DIAMOND_TAIL = 'class Special(First, Second):\n    pass\n\n\n'
+INCONSISTENT_ORDER = (
+    'class Other:\n    pass\n\n\n'
+    'class First(Base, Other):\n    pass\n\n\n'
+    'class Second(Other, Base):\n    pass\n\n\n'
+    'class Special(First, Second):\n    pass\n\n\n'
+)
+
+
+class TestTypedReceivers:
+    typed_count = 2
+
+    @given(count=SITES_QUIET)
+    @example(count=2)
+    def test_receivers_of_different_classes_are_counted_apart(self, count: int) -> None:
+        source = TYPED_CLASSES + build_typed_checks(count, 'Invoice')
+        source += build_typed_checks(count, 'Ticket')
+        assert not find_in(source)
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_receivers_of_one_class_are_reported(self, count: int) -> None:
+        source = TYPED_CLASSES + build_typed_checks(count, 'Invoice')
+        [finding] = find_in(source)
+        assert finding.measure == count
+        assert finding.summary.startswith('Invoice.status ')
+
+    @given(count=SITES_REPORTED)
+    @example(count=4)
+    def test_untyped_receivers_group_by_attribute_name_when_no_class_owns_it(
+        self, count: int
+    ) -> None:
+        [finding] = find_in(build_order_checks(count))
+        assert finding.measure == count
+
+    @given(typed_count=SITES_QUIET, untyped_count=SITES_REPORTED)
+    @example(typed_count=2, untyped_count=4)
+    def test_untyped_receivers_join_the_only_class_that_owns_the_attribute(
+        self, typed_count: int, untyped_count: int
+    ) -> None:
+        typed = build_typed_checks(typed_count, 'Invoice')
+        source = TYPED_CLASSES + typed + build_order_checks(untyped_count)
+        [finding] = find_in(source)
+        assert finding.measure == typed_count + untyped_count
+
+    @given(typed_count=SITES_QUIET, untyped_count=SITES_REPORTED)
+    @example(typed_count=2, untyped_count=4)
+    def test_untyped_receivers_stay_apart_when_two_classes_own_the_attribute(
+        self, typed_count: int, untyped_count: int
+    ) -> None:
+        typed = build_typed_checks(typed_count, 'Invoice')
+        typed += build_typed_checks(typed_count, 'Ticket')
+        source = TYPED_CLASSES + typed + build_order_checks(untyped_count)
+        [finding] = find_in(source)
+        assert finding.measure == untyped_count
+
+    @given(base_count=st.just(2), subclass_count=SITES_QUIET)
+    @example(base_count=2, subclass_count=1)
+    def test_receivers_across_a_class_hierarchy_group_under_the_declaring_class(
+        self, base_count: int, subclass_count: int
+    ) -> None:
+        source = TYPED_CLASSES + SUBCLASS + build_typed_checks(base_count, 'Invoice')
+        source += build_typed_checks(subclass_count, 'Special')
+        [finding] = find_in(source)
+        assert finding.measure == base_count + subclass_count
+        assert finding.summary.startswith('Invoice.status ')
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_an_attribute_no_class_annotates_groups_under_the_receivers_class(
+        self, count: int
+    ) -> None:
+        source = UNANNOTATED_CLASS + SUBCLASS + build_typed_checks(count, 'Special')
+        [finding] = find_in(source)
+        assert finding.measure == count
+        assert finding.summary.startswith('Special.status ')
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_an_untyped_inner_parameter_does_not_take_an_outer_local_type(self, count: int) -> None:
+        typed = build_typed_checks(self.typed_count, 'Invoice')
+        typed += build_typed_checks(self.typed_count, 'Ticket')
+        nested = ''.join(NESTED_CHECK.format(index=index) for index in range(count))
+        [finding] = find_in(TYPED_CLASSES + typed + nested)
+        assert finding.measure == count
+
+
+class TestLiteralDiamonds:
+    @pytest.mark.regression
+    @given(count=SITES_REPORTED)
+    @example(count=3).via('the union of inherited Literal fields hid a redeclaration as str')
+    def test_a_first_base_redeclaring_the_literal_as_text_is_reported_in_a_diamond(
+        self, count: int
+    ) -> None:
+        source = DIAMOND_ROOT + DIAMOND_TEXT_FIRST + DIAMOND_LITERAL_SECOND + DIAMOND_TAIL
+        source += build_typed_checks(count, 'Special')
+        [finding] = find_in(source)
+        assert finding.measure == count
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_diamond_where_every_base_keeps_the_literal_is_not_reported(self, count: int) -> None:
+        source = DIAMOND_ROOT + DIAMOND_LITERAL_FIRST + DIAMOND_LITERAL_SECOND + DIAMOND_TAIL
+        source += build_typed_checks(count, 'Special')
+        assert not find_in(source)
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_class_with_an_unbuildable_resolution_order_has_no_literal_fields(
+        self, count: int
+    ) -> None:
+        source = DIAMOND_ROOT + INCONSISTENT_ORDER + build_typed_checks(count, 'Special')
+        [finding] = find_in(source)
+        assert finding.measure == count
