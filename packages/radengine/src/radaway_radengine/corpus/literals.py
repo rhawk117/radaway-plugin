@@ -3,9 +3,9 @@
 import ast
 import itertools
 from collections import ChainMap
-from typing import TYPE_CHECKING, TypeIs
+from typing import TYPE_CHECKING
 
-from radaway_radengine.corpus.declared import NAME_KEY, map_member_annotations, read_quoted
+from radaway_radengine.corpus.declared import NAME_KEY, list_union_members, map_member_annotations
 from radaway_radengine.corpus.scope import read_tail_name
 
 if TYPE_CHECKING:
@@ -17,21 +17,46 @@ if TYPE_CHECKING:
 LITERAL_TYPE = 'Literal'
 
 
-def check_literal(annotation: ast.expr, aliases: frozenset[str]) -> bool:
-    written = read_quoted(annotation)
-    if isinstance(written, ast.Name):
-        return written.id in aliases
+def check_literal_member(member: ast.expr, aliases: frozenset[str]) -> bool:
+    if isinstance(member, ast.Name):
+        return member.id in aliases
 
-    return isinstance(written, ast.Subscript) and read_tail_name(written) == LITERAL_TYPE
+    return isinstance(member, ast.Subscript) and read_tail_name(member) == LITERAL_TYPE
 
 
-def check_literal_alias(node: ast.stmt) -> TypeIs[ast.TypeAlias]:
-    return isinstance(node, ast.TypeAlias) and check_literal(node.value, frozenset())
+def check_literal(members: Sequence[ast.expr], aliases: frozenset[str]) -> bool:
+    checked = (check_literal_member(member, aliases) for member in members)
+    return bool(members) and all(checked)
+
+
+def read_alias_target(node: ast.stmt) -> ast.expr | None:
+    if isinstance(node, ast.TypeAlias):
+        return node.name
+
+    if isinstance(node, ast.AnnAssign):
+        return node.target
+
+    if isinstance(node, ast.Assign) and len(node.targets) == 1:
+        return node.targets[0]
+
+    return None
+
+
+def check_literal_alias(node: ast.stmt) -> bool:
+    if not isinstance(node, ast.TypeAlias | ast.AnnAssign | ast.Assign):
+        return False
+
+    if node.value is None:
+        return False
+
+    members = list_union_members(node.value)
+    return check_literal(members, frozenset())
 
 
 def read_literal_aliases(body: Sequence[ast.stmt]) -> frozenset[str]:
     aliases = filter(check_literal_alias, body)
-    return frozenset(alias.name.id for alias in aliases)
+    targets = map(read_alias_target, aliases)
+    return frozenset(target.id for target in targets if isinstance(target, ast.Name))
 
 
 def list_literal_fields(info: ClassInfo) -> frozenset[str]:
@@ -40,7 +65,7 @@ def list_literal_fields(info: ClassInfo) -> frozenset[str]:
     literal = (
         name
         for name, annotation in annotations.items()
-        if annotation is not None and check_literal(annotation, aliases)
+        if annotation is not None and check_literal(list_union_members(annotation), aliases)
     )
     return frozenset(literal)
 

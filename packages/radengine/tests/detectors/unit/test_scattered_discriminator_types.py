@@ -37,6 +37,13 @@ ALIAS_CLASS = (
     "from typing import Literal\n\ntype Status = Literal['open', 'closed']\n\n\n"
     'class Invoice:\n    status: Status\n\n\n'
 )
+OPTIONAL_FIELD_CLASS = (
+    'from typing import Literal, Optional\n\n\nclass Invoice:\n    status: {form}\n\n\n'
+)
+OLD_ALIAS_CLASS = (
+    'from typing import Literal, Optional, TypeAlias\n\n{alias}\n\n\n'
+    'class Invoice:\n    status: Status\n\n\n'
+)
 UNANNOTATED_CLASS = "class Invoice:\n    def __init__(self):\n        self.status = 'open'\n\n\n"
 SUBCLASS = 'class Special(Invoice):\n    pass\n\n\n'
 REDECLARING_SUBCLASS = 'class Special(Invoice):\n    status: str\n\n\n'
@@ -150,6 +157,61 @@ class TestLiteralFields:
         source = ALIAS_CLASS + build_typed_checks(count, 'Invoice')
         assert not find_in(source)
 
+    @given(
+        count=SITES_REPORTED,
+        form=st.sampled_from((
+            "Literal['open', 'closed'] | None",
+            "None | Literal['open', 'closed']",
+            "Optional[Literal['open', 'closed']]",
+        )),
+    )
+    @example(count=3, form="Literal['open'] | None")
+    def test_a_literal_joined_with_none_through_typed_receivers_is_not_reported(
+        self, count: int, form: str
+    ) -> None:
+        source = OPTIONAL_FIELD_CLASS.format(form=form) + build_typed_checks(count, 'Invoice')
+        assert not find_in(source)
+
+    @given(
+        count=SITES_REPORTED,
+        alias=st.sampled_from((
+            "Status = Literal['open', 'closed']",
+            "Status: TypeAlias = Literal['open', 'closed']",
+            "Status = Literal['open'] | None",
+            "Status: TypeAlias = Optional[Literal['open']]",
+        )),
+    )
+    @example(count=3, alias="Status = Literal['open']")
+    def test_an_old_style_literal_alias_through_typed_receivers_is_not_reported(
+        self, count: int, alias: str
+    ) -> None:
+        source = OLD_ALIAS_CLASS.format(alias=alias) + build_typed_checks(count, 'Invoice')
+        assert not find_in(source)
+
+    @given(
+        count=SITES_REPORTED,
+        form=st.sampled_from(('str | None', 'Optional[str]', "Literal['open'] | str", 'None')),
+    )
+    @example(count=3, form='str | None')
+    def test_a_field_with_an_open_value_set_through_typed_receivers_is_reported(
+        self, count: int, form: str
+    ) -> None:
+        source = OPTIONAL_FIELD_CLASS.format(form=form) + build_typed_checks(count, 'Invoice')
+        [finding] = find_in(source)
+        assert finding.measure == count
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_an_alias_joining_a_literal_with_text_leaves_the_field_reported(
+        self, count: int
+    ) -> None:
+        alias = "Status = Literal['open'] | str"
+        source = OLD_ALIAS_CLASS.format(alias=alias) + build_typed_checks(count, 'Invoice')
+        [finding] = find_in(source)
+        assert finding.measure == count
+
+
+class TestLiteralFieldScopes:
     @given(count=SITES_REPORTED)
     @example(count=3)
     def test_a_literal_field_through_untyped_receivers_is_reported(self, count: int) -> None:
