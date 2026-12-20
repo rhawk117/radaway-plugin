@@ -9,11 +9,8 @@ from typing import TYPE_CHECKING, TypeIs
 from radaway_core.grouping import group_by
 from radaway_core.taxonomy import Principle
 
-from radaway_radengine.corpus.declared import (
-    build_class_lineage,
-    build_type_index,
-    read_literal_lineage,
-)
+from radaway_radengine.corpus.declared import build_class_lineage, build_type_index
+from radaway_radengine.corpus.literals import read_literal_lineage
 from radaway_radengine.corpus.scope import check_named, walk_statements
 from radaway_radengine.detectors.domain import Finding, keep_crowded
 

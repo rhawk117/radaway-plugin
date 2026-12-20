@@ -1,0 +1,103 @@
+"""Which fields of a class are declared Literal, read through its resolved lineage."""
+
+import ast
+import itertools
+from collections import ChainMap
+from typing import TYPE_CHECKING, TypeIs
+
+from radaway_radengine.corpus.declared import NAME_KEY, map_member_annotations, read_quoted
+from radaway_radengine.corpus.scope import read_tail_name
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from radaway_radengine.corpus.declared import ClassLineage
+    from radaway_radengine.corpus.domain import ClassInfo
+
+LITERAL_TYPE = 'Literal'
+
+
+def check_literal(annotation: ast.expr, aliases: frozenset[str]) -> bool:
+    written = read_quoted(annotation)
+    if isinstance(written, ast.Name):
+        return written.id in aliases
+
+    return isinstance(written, ast.Subscript) and read_tail_name(written) == LITERAL_TYPE
+
+
+def check_literal_alias(node: ast.stmt) -> TypeIs[ast.TypeAlias]:
+    return isinstance(node, ast.TypeAlias) and check_literal(node.value, frozenset())
+
+
+def read_literal_aliases(body: Sequence[ast.stmt]) -> frozenset[str]:
+    aliases = filter(check_literal_alias, body)
+    return frozenset(alias.name.id for alias in aliases)
+
+
+def list_literal_fields(info: ClassInfo) -> frozenset[str]:
+    aliases = read_literal_aliases(info.source.tree.body)
+    annotations = map_member_annotations(info)
+    literal = (
+        name
+        for name, annotation in annotations.items()
+        if annotation is not None and check_literal(annotation, aliases)
+    )
+    return frozenset(literal)
+
+
+def map_literal_flags(info: ClassInfo) -> dict[str, bool]:
+    literal = list_literal_fields(info)
+    return {name: name in literal for name in map_member_annotations(info)}
+
+
+def drop_name(order: Sequence[str], chosen: str) -> Sequence[str]:
+    return tuple(name for name in order if name != chosen)
+
+
+def pick_next_name(orders: Sequence[Sequence[str]]) -> str | None:
+    tails = (tail for _, *tail in orders)
+    blocked = set(itertools.chain.from_iterable(tails))
+    heads = (head for head, *_ in orders)
+    return next((head for head in heads if head not in blocked), None)
+
+
+def merge_orders(orders: Sequence[Sequence[str]]) -> Sequence[str] | None:
+    pending = tuple(filter(None, orders))
+    if not pending:
+        return ()
+
+    chosen = pick_next_name(pending)
+    if chosen is None:
+        return None
+
+    advanced = tuple(drop_name(order, chosen) for order in pending)
+    rest = merge_orders(advanced)
+    return None if rest is None else (chosen, *rest)
+
+
+def resolve_order(
+    info: ClassInfo, lineage: ClassLineage, path: frozenset[str]
+) -> Sequence[str] | None:
+    if info.name in path:
+        return None
+
+    bases = lineage.list_resolved_bases(info)
+    walked = path.union((info.name,))
+    orders = tuple(resolve_order(base, lineage, walked) for base in bases)
+    resolved = tuple(filter(None, orders))
+    if len(resolved) != len(orders):
+        return None
+
+    names = tuple(map(NAME_KEY, bases))
+    merged = merge_orders((*resolved, names))
+    return None if merged is None else (info.name, *merged)
+
+
+def read_literal_lineage(info: ClassInfo, lineage: ClassLineage) -> frozenset[str]:
+    order = resolve_order(info, lineage, frozenset())
+    if order is None:
+        return frozenset()
+
+    classes = lineage.list_classes(order)
+    flags = ChainMap(*map(map_literal_flags, classes))
+    return frozenset(name for name, literal in flags.items() if literal)
