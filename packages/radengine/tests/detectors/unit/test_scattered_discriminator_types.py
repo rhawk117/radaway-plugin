@@ -2,6 +2,7 @@
 
 import pytest
 from hypothesis import example, given
+from hypothesis import strategies as st
 from radaway_testkit.corpora import (
     SITES_QUIET,
     SITES_REPORTED,
@@ -101,6 +102,17 @@ class TestTypedReceivers:
         source = TYPED_CLASSES + typed + build_order_checks(untyped_count)
         [finding] = find_in(source)
         assert finding.measure == untyped_count
+
+    @given(base_count=st.just(2), subclass_count=SITES_QUIET)
+    @example(base_count=2, subclass_count=1)
+    def test_receivers_across_a_class_hierarchy_group_under_the_declaring_class(
+        self, base_count: int, subclass_count: int
+    ) -> None:
+        source = TYPED_CLASSES + SUBCLASS + build_typed_checks(base_count, 'Invoice')
+        source += build_typed_checks(subclass_count, 'Special')
+        [finding] = find_in(source)
+        assert finding.measure == base_count + subclass_count
+        assert finding.summary.startswith('Invoice.status ')
 
     @given(count=SITES_REPORTED)
     @example(count=3)

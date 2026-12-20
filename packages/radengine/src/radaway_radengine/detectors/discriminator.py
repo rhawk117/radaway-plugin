@@ -10,7 +10,7 @@ from radaway_core.grouping import group_by
 from radaway_core.taxonomy import Principle
 
 from radaway_radengine.corpus.declared import build_class_lineage, build_type_index
-from radaway_radengine.corpus.literals import read_literal_lineage
+from radaway_radengine.corpus.literals import find_declaring_name, read_literal_lineage
 from radaway_radengine.corpus.scope import check_named, walk_statements
 from radaway_radengine.detectors.domain import Finding, keep_crowded
 
@@ -129,8 +129,9 @@ class TypedScope:
 
     def build_sighting(self, found: Discrimination) -> Sighting:
         declared = self.index.infer_type(found.receiver, self.known)
-        owner = self.index.lineage.pick_class(declared)
-        name = owner.name if owner else NO_OWNER
+        lineage = self.index.lineage
+        receiver = lineage.pick_class(declared)
+        name = find_declaring_name(receiver, found.attribute, lineage) if receiver else NO_OWNER
         return Sighting(source=self.source, found=found, owner=name)
 
 

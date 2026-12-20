@@ -93,6 +93,16 @@ def resolve_order(
     return None if merged is None else (info.name, *merged)
 
 
+def find_declaring_name(info: ClassInfo, attribute: str, lineage: ClassLineage) -> str:
+    order = resolve_order(info, lineage, frozenset())
+    if order is None:
+        return info.name
+
+    classes = lineage.list_classes(order)
+    declaring = next((item for item in classes if attribute in map_member_annotations(item)), None)
+    return declaring.name if declaring else info.name
+
+
 def read_literal_lineage(info: ClassInfo, lineage: ClassLineage) -> frozenset[str]:
     order = resolve_order(info, lineage, frozenset())
     if order is None:
