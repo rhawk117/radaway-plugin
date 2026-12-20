@@ -65,6 +65,28 @@ def second():
         raise {raised}(message={second!r})
 """
 
+KEYWORDS_TWICE_AMONG_OTHERS = """
+def first():
+    try:
+        load()
+    except {caught}:
+        raise {raised}(message={shared!r})
+
+
+def second():
+    try:
+        fetch()
+    except {caught}:
+        raise {raised}(message={shared!r})
+
+
+def third():
+    try:
+        store()
+    except {caught}:
+        raise {raised}(message={other!r})
+"""
+
 CAUSING_TWICE = """
 def first():
     try:
@@ -148,7 +170,9 @@ class TestRepeatedErrorMapping:
     def test_handlers_raising_the_same_keyword_arguments_are_reported_together(
         self, caught: str, raised: str, message: str
     ) -> None:
-        text = KEYWORDS_TWICE.format(caught=caught, raised=raised, first=message, second=message)
+        text = KEYWORDS_TWICE_AMONG_OTHERS.format(
+            caught=caught, raised=raised, shared=message, other=message + message
+        )
         [finding] = self.find_mappings(text)
         assert finding.measure == HANDLERS
 
