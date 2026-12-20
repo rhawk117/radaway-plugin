@@ -50,12 +50,14 @@ def build_membership_checks(count: int) -> str:
     )
 
 
+MATCH_CHECK = (
+    'def check_{index}(order):\n    match order.status:\n'
+    '        case {literal}:\n            return {index}\n\n\n'
+)
+
+
 def build_match_checks(count: int, literal: str) -> str:
-    return ''.join(
-        f'def check_{index}(order):\n    match order.status:\n'
-        f'        case {literal}:\n            return {index}\n\n\n'
-        for index in range(count)
-    )
+    return ''.join(MATCH_CHECK.format(index=index, literal=literal) for index in range(count))
 
 
 TYPED_CHECK = "def check_{name}_{index}(item: {typename}):\n    return item.status == 'open'\n\n\n"
@@ -132,6 +134,11 @@ class TestScatteredDiscriminator:
         [finding] = self.find_in(build_match_checks(count, "'open'"))
         assert finding.measure == count
 
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_match_on_enum_members_is_not_reported(self, count: int) -> None:
+        assert not self.find_in(build_match_checks(count, 'Color.RED'))
+
 
 class TestTypedReceivers:
     detector = ScatteredDiscriminator(limits=Limits())
@@ -154,6 +161,7 @@ class TestTypedReceivers:
         source = TYPED_CLASSES + build_typed_checks(count, 'Invoice')
         [finding] = self.find_in(source)
         assert finding.measure == count
+        assert finding.summary.startswith('Invoice.status ')
 
     typed_count = 2
     untyped_count = 4
