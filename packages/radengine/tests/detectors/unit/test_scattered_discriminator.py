@@ -206,6 +206,13 @@ SUBCLASS = 'class Special(Invoice):\n    pass\n\n\n'
 REDECLARING_SUBCLASS = 'class Special(Invoice):\n    status: str\n\n\n'
 DUPLICATE_BASE = 'class Invoice:\n    status: str\n\n\n'
 UNRESOLVED_CLASS = 'class Invoice:\n    status: Status\n\n\n'
+DIAMOND_ROOT = (
+    "from typing import Literal\n\n\nclass Base:\n    status: Literal['open', 'closed']\n\n\n"
+)
+DIAMOND_TEXT_FIRST = 'class First(Base):\n    status: str\n\n\n'
+DIAMOND_LITERAL_FIRST = 'class First(Base):\n    pass\n\n\n'
+DIAMOND_LITERAL_SECOND = 'class Second(Base):\n    pass\n\n\n'
+DIAMOND_TAIL = 'class Special(First, Second):\n    pass\n\n\n'
 
 
 class TestLiteralFields:
@@ -284,3 +291,20 @@ class TestLiteralFields:
         source = LITERAL_CLASS + DUPLICATE_BASE + build_typed_checks(count, 'Invoice')
         [finding] = self.find_in(source)
         assert finding.measure == count
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_first_base_redeclaring_the_literal_as_text_is_reported_in_a_diamond(
+        self, count: int
+    ) -> None:
+        source = DIAMOND_ROOT + DIAMOND_TEXT_FIRST + DIAMOND_LITERAL_SECOND + DIAMOND_TAIL
+        source += build_typed_checks(count, 'Special')
+        [finding] = self.find_in(source)
+        assert finding.measure == count
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_diamond_where_every_base_keeps_the_literal_is_not_reported(self, count: int) -> None:
+        source = DIAMOND_ROOT + DIAMOND_LITERAL_FIRST + DIAMOND_LITERAL_SECOND + DIAMOND_TAIL
+        source += build_typed_checks(count, 'Special')
+        assert not self.find_in(source)
