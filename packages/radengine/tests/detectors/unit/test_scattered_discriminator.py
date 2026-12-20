@@ -8,7 +8,7 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from radaway_radengine.corpus.domain import Corpus
 from radaway_radengine.corpus.store import collect_classes, collect_functions
-from radaway_radengine.detectors.coupling import ScatteredDiscriminator
+from radaway_radengine.detectors.discriminator import ScatteredDiscriminator
 from radaway_radengine.detectors.domain import Limits
 from radaway_testkit.corpora import build_corpus
 

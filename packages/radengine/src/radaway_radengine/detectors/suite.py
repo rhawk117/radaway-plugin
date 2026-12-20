@@ -21,12 +21,9 @@ from radaway_radengine.detectors.collections_use import (
     CollectionOperators,
     UnmutatedLists,
 )
-from radaway_radengine.detectors.coupling import (
-    DataClumps,
-    ImplicitSchema,
-    ScatteredDiscriminator,
-)
+from radaway_radengine.detectors.coupling import DataClumps, ImplicitSchema
 from radaway_radengine.detectors.density import CommentLoad, CostlyGuardFirst, DenseLines
+from radaway_radengine.detectors.discriminator import ScatteredDiscriminator
 from radaway_radengine.detectors.domain import Finding
 from radaway_radengine.detectors.duplication import (
     PartitionTwice,
