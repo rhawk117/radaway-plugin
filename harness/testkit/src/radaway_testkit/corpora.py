@@ -1,12 +1,19 @@
 """Builds a corpus in memory from path and text pairs, so a test reads no disk."""
 
 import ast
+import itertools
 import textwrap
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from hypothesis import strategies as st
 from radaway_radengine.corpus.domain import Corpus, SourceFile
-from radaway_radengine.corpus.store import detect_test, name_module
+from radaway_radengine.corpus.store import (
+    collect_classes,
+    collect_functions,
+    detect_test,
+    name_module,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -27,3 +34,21 @@ def build_source(path: str, text: str) -> SourceFile:
 def build_corpus(files: Mapping[str, str]) -> Corpus:
     sources = (build_source(path, text) for path, text in files.items())
     return Corpus(files=tuple(sources))
+
+
+def build_indexed_corpus(source: str) -> Corpus:
+    corpus = build_corpus({'pkg/checks.py': source})
+    functions = itertools.chain.from_iterable(map(collect_functions, corpus.files))
+    classes = itertools.chain.from_iterable(map(collect_classes, corpus.files))
+    return Corpus(files=corpus.files, functions=tuple(functions), classes=tuple(classes))
+
+
+SITES_REPORTED = st.integers(min_value=3, max_value=8)
+SITES_QUIET = st.integers(min_value=1, max_value=2)
+
+
+def build_order_checks(count: int) -> str:
+    return ''.join(
+        f"def check_{index}(order):\n    return order.status == 'open'\n\n\n"
+        for index in range(count)
+    )
