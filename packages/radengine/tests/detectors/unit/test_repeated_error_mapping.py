@@ -171,7 +171,7 @@ class TestRepeatedErrorMapping:
         self, caught: str, raised: str, message: str
     ) -> None:
         text = KEYWORDS_TWICE_AMONG_OTHERS.format(
-            caught=caught, raised=raised, shared=message, other=message + message
+            caught=caught, raised=raised, shared=message, other=f'{message} again'
         )
         [finding] = self.find_mappings(text)
         assert finding.measure == HANDLERS

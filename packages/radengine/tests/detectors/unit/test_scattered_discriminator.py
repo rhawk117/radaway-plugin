@@ -165,11 +165,14 @@ class TestTypedReceivers:
         assert finding.summary.startswith('Invoice.status ')
 
     typed_count = 2
-    untyped_count = 4
 
-    def test_untyped_receivers_group_by_attribute_name_when_no_class_owns_it(self) -> None:
-        [finding] = self.find_in(build_order_checks(self.untyped_count))
-        assert finding.measure == self.untyped_count
+    @given(count=SITES_REPORTED)
+    @example(count=4)
+    def test_untyped_receivers_group_by_attribute_name_when_no_class_owns_it(
+        self, count: int
+    ) -> None:
+        [finding] = self.find_in(build_order_checks(count))
+        assert finding.measure == count
 
     @given(typed_count=SITES_QUIET, untyped_count=SITES_REPORTED)
     @example(typed_count=2, untyped_count=4)
@@ -181,12 +184,16 @@ class TestTypedReceivers:
         [finding] = self.find_in(source)
         assert finding.measure == typed_count + untyped_count
 
-    def test_untyped_receivers_stay_apart_when_two_classes_own_the_attribute(self) -> None:
-        typed = build_typed_checks(self.typed_count, 'Invoice')
-        typed += build_typed_checks(self.typed_count, 'Ticket')
-        source = TYPED_CLASSES + typed + build_order_checks(self.untyped_count)
+    @given(typed_count=SITES_QUIET, untyped_count=SITES_REPORTED)
+    @example(typed_count=2, untyped_count=4)
+    def test_untyped_receivers_stay_apart_when_two_classes_own_the_attribute(
+        self, typed_count: int, untyped_count: int
+    ) -> None:
+        typed = build_typed_checks(typed_count, 'Invoice')
+        typed += build_typed_checks(typed_count, 'Ticket')
+        source = TYPED_CLASSES + typed + build_order_checks(untyped_count)
         [finding] = self.find_in(source)
-        assert finding.measure == self.untyped_count
+        assert finding.measure == untyped_count
 
     @given(count=SITES_REPORTED)
     @example(count=3)
