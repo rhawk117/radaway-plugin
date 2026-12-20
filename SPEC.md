@@ -13,7 +13,7 @@ radaway is a Claude Code plugin, a Python uv workspace, that measures structural
 | Packages | `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck`, plus four that are not shipped: `harness/testkit`, `harness/placement` (the placement drift experiment), `harness/hidden-coupling` (the hidden coupling experiment) and `harness/study` (what the two experiments share) |
 | Rule pack | 66 ast-grep rules, 5 of them for test files only (`tests.yml`); every rule carries one principle |
 | Detectors | 28 dynamically evaluated detectors in `radengine` (data clumps, tramp parameters, import cycles, `enum-spelled-values`, `defensive-none` and more) |
-| Tests | 789, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.3% coverage of statements and branches |
+| Tests | 796, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.3% coverage of statements and branches |
 | Self-check | every rule and detector runs over the packages, the hooks, the source of every package under `harness/`, the CI scripts and all tests, with no hits |
 | Doses | package alone: httpx 13.07 Gy, SuperAGI 18.81 Gy, radaway 0.0 Gy; with tests: 7.01, 14.13 and 0.0 Gy |
 | Git | committed on `feat/` branches, which reach `main` through pull requests |
