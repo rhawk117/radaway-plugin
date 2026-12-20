@@ -229,9 +229,9 @@ class ScatteredDiscriminator:
         listed = map(list_sightings, corpus.code_files, itertools.repeat(owners))
         sightings = tuple(itertools.chain.from_iterable(listed))
         sole_owners = map_sole_owners(sightings)
-        joined = map(join_sole_owner, sightings, itertools.repeat(sole_owners))
         literal = read_literal_fields(corpus.code_classes)
-        return itertools.filterfalse(literal.declares, joined)
+        typed_kept = itertools.filterfalse(literal.declares, sightings)
+        return map(join_sole_owner, typed_kept, itertools.repeat(sole_owners))
 
     def describe_attribute(self, found: Sequence[Sighting]) -> Finding:
         first, *_ = found

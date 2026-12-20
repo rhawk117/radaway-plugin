@@ -187,6 +187,9 @@ class TestTypedReceivers:
 LITERAL_CLASS = (
     "from typing import Literal\n\n\nclass Invoice:\n    status: Literal['open', 'closed']\n\n\n"
 )
+ORDER_LITERAL_CLASS = (
+    "from typing import Literal\n\n\nclass Order:\n    status: Literal['open', 'closed']\n\n\n"
+)
 ALIAS_CLASS = (
     "from typing import Literal\n\ntype Status = Literal['open', 'closed']\n\n\n"
     'class Invoice:\n    status: Status\n\n\n'
@@ -223,6 +226,15 @@ class TestLiteralFields:
     @example(count=3)
     def test_a_literal_field_through_untyped_receivers_is_reported(self, count: int) -> None:
         [finding] = self.find_in(LITERAL_CLASS + build_order_checks(count))
+        assert finding.measure == count
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_untyped_reads_merged_into_a_literal_field_are_reported_without_the_typed_read(
+        self, count: int
+    ) -> None:
+        source = ORDER_LITERAL_CLASS + build_typed_checks(1, 'Order') + build_order_checks(count)
+        [finding] = self.find_in(source)
         assert finding.measure == count
 
     @given(count=SITES_REPORTED)
