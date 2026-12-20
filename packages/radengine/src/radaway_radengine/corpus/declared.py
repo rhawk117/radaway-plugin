@@ -21,8 +21,6 @@ OPTIONAL_TYPE = 'Optional'
 LITERAL_TYPE = 'Literal'
 RECEIVER = 'self'
 SINGLE_BINDING = 1
-HEAD = 0
-TAIL = slice(1, None)
 NAME_KEY = operator.attrgetter('name')
 NODE_NAME_KEY = operator.attrgetter('node.name')
 LINE_KEY = operator.attrgetter('line')
@@ -190,9 +188,9 @@ def drop_name(order: Sequence[str], chosen: str) -> Sequence[str]:
 
 
 def pick_next_name(orders: Sequence[Sequence[str]]) -> str | None:
-    tails = (order[TAIL] for order in orders)
+    tails = (tail for _, *tail in orders)
     blocked = set(itertools.chain.from_iterable(tails))
-    heads = (order[HEAD] for order in orders)
+    heads = (head for head, *_ in orders)
     return next((head for head in heads if head not in blocked), None)
 
 

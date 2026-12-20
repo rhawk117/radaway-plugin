@@ -214,6 +214,12 @@ DIAMOND_TEXT_FIRST = 'class First(Base):\n    status: str\n\n\n'
 DIAMOND_LITERAL_FIRST = 'class First(Base):\n    pass\n\n\n'
 DIAMOND_LITERAL_SECOND = 'class Second(Base):\n    pass\n\n\n'
 DIAMOND_TAIL = 'class Special(First, Second):\n    pass\n\n\n'
+INCONSISTENT_ORDER = (
+    'class Other:\n    pass\n\n\n'
+    'class First(Base, Other):\n    pass\n\n\n'
+    'class Second(Other, Base):\n    pass\n\n\n'
+    'class Special(First, Second):\n    pass\n\n\n'
+)
 
 
 class TestLiteralFields:
@@ -319,3 +325,12 @@ class TestLiteralDiamonds:
         source = DIAMOND_ROOT + DIAMOND_LITERAL_FIRST + DIAMOND_LITERAL_SECOND + DIAMOND_TAIL
         source += build_typed_checks(count, 'Special')
         assert not self.find_in(source)
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_class_with_an_unbuildable_resolution_order_has_no_literal_fields(
+        self, count: int
+    ) -> None:
+        source = DIAMOND_ROOT + INCONSISTENT_ORDER + build_typed_checks(count, 'Special')
+        [finding] = self.find_in(source)
+        assert finding.measure == count
