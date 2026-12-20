@@ -57,6 +57,17 @@ SITES_REPORTED = st.integers(min_value=3, max_value=8)
 SITES_QUIET = st.integers(min_value=1, max_value=2)
 
 
+SUBCLASS = 'class Special(Invoice):\n    pass\n\n\n'
+TYPED_CHECK = "def check_{name}_{index}(item: {typename}):\n    return item.status == 'open'\n\n\n"
+
+
+def build_typed_checks(count: int, typename: str) -> str:
+    name = typename.lower()
+    return ''.join(
+        TYPED_CHECK.format(name=name, index=index, typename=typename) for index in range(count)
+    )
+
+
 def build_order_checks(count: int) -> str:
     return ''.join(
         f"def check_{index}(order):\n    return order.status == 'open'\n\n\n"

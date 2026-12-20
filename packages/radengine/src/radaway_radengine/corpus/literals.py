@@ -29,17 +29,14 @@ def check_literal(members: Sequence[ast.expr], aliases: frozenset[str]) -> bool:
     return bool(members) and all(checked)
 
 
-def read_alias_target(node: ast.stmt) -> ast.expr | None:
+def list_alias_targets(node: ast.stmt) -> Sequence[ast.expr]:
     if isinstance(node, ast.TypeAlias):
-        return node.name
+        return (node.name,)
 
     if isinstance(node, ast.AnnAssign):
-        return node.target
+        return (node.target,)
 
-    if isinstance(node, ast.Assign) and len(node.targets) == 1:
-        return node.targets[0]
-
-    return None
+    return tuple(node.targets) if isinstance(node, ast.Assign) else ()
 
 
 def check_literal_alias(node: ast.stmt) -> bool:
@@ -55,7 +52,7 @@ def check_literal_alias(node: ast.stmt) -> bool:
 
 def read_literal_aliases(body: Sequence[ast.stmt]) -> frozenset[str]:
     aliases = filter(check_literal_alias, body)
-    targets = map(read_alias_target, aliases)
+    targets = itertools.chain.from_iterable(map(list_alias_targets, aliases))
     return frozenset(target.id for target in targets if isinstance(target, ast.Name))
 
 
