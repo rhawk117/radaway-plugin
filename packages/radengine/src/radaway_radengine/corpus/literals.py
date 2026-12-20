@@ -93,21 +93,19 @@ def resolve_order(
     return None if merged is None else (info.name, *merged)
 
 
+def list_ordered_classes(order: Sequence[str] | None, lineage: ClassLineage) -> Sequence[ClassInfo]:
+    return () if order is None else lineage.list_classes(order)
+
+
 def find_declaring_name(info: ClassInfo, attribute: str, lineage: ClassLineage) -> str:
     order = resolve_order(info, lineage, frozenset())
-    if order is None:
-        return info.name
-
-    classes = lineage.list_classes(order)
+    classes = list_ordered_classes(order, lineage)
     declaring = next((item for item in classes if attribute in map_member_annotations(item)), None)
     return declaring.name if declaring else info.name
 
 
 def read_literal_lineage(info: ClassInfo, lineage: ClassLineage) -> frozenset[str]:
     order = resolve_order(info, lineage, frozenset())
-    if order is None:
-        return frozenset()
-
-    classes = lineage.list_classes(order)
+    classes = list_ordered_classes(order, lineage)
     flags = ChainMap(*map(map_literal_flags, classes))
     return frozenset(name for name, literal in flags.items() if literal)

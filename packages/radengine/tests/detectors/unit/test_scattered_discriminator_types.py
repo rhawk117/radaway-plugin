@@ -37,6 +37,7 @@ ALIAS_CLASS = (
     "from typing import Literal\n\ntype Status = Literal['open', 'closed']\n\n\n"
     'class Invoice:\n    status: Status\n\n\n'
 )
+UNANNOTATED_CLASS = "class Invoice:\n    def __init__(self):\n        self.status = 'open'\n\n\n"
 SUBCLASS = 'class Special(Invoice):\n    pass\n\n\n'
 REDECLARING_SUBCLASS = 'class Special(Invoice):\n    status: str\n\n\n'
 DUPLICATE_BASE = 'class Invoice:\n    status: str\n\n\n'
@@ -113,6 +114,16 @@ class TestTypedReceivers:
         [finding] = find_in(source)
         assert finding.measure == base_count + subclass_count
         assert finding.summary.startswith('Invoice.status ')
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_an_attribute_no_class_annotates_groups_under_the_receivers_class(
+        self, count: int
+    ) -> None:
+        source = UNANNOTATED_CLASS + SUBCLASS + build_typed_checks(count, 'Special')
+        [finding] = find_in(source)
+        assert finding.measure == count
+        assert finding.summary.startswith('Special.status ')
 
     @given(count=SITES_REPORTED)
     @example(count=3)
