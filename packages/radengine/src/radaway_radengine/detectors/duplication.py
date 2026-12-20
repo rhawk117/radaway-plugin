@@ -35,7 +35,6 @@ SHARED = 2
 QUOTES = '\'"'
 ATTRIBUTE_JOIN = '.'
 NAME_JOIN = ', '
-NOTHING_RAISED = ''
 EVERYTHING_CAUGHT = 'everything'
 TRANSLATION_KEY = operator.attrgetter('translation')
 TARGET_KEY = operator.attrgetter('target')
@@ -49,6 +48,11 @@ class Translation:
     raised: str
     arguments: str
 
+    @property
+    def target(self) -> str:
+        called = f'{self.raised}({self.arguments})'
+        return called if self.arguments else self.raised
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TranslationSite:
@@ -56,33 +60,27 @@ class TranslationSite:
     site: Site
 
 
-def read_raised_name(node: ast.AST) -> str:
+def read_raised_call(node: ast.AST) -> ast.Call | None:
     if not isinstance(node, ast.Raise):
-        return NOTHING_RAISED
+        return None
 
-    raised = node.exc
-    return read_tail_name(raised.func) if isinstance(raised, ast.Call) else NOTHING_RAISED
+    return node.exc if isinstance(node.exc, ast.Call) else None
 
 
-def read_raised_arguments(node: ast.AST) -> str:
-    if not isinstance(node, ast.Raise):
-        return NOTHING_RAISED
-
-    raised = node.exc
-    if not isinstance(raised, ast.Call):
-        return NOTHING_RAISED
-    arguments = itertools.chain(raised.args, raised.keywords)
-    return NAME_JOIN.join(map(ast.unparse, arguments))
+def read_translation(caught: str, call: ast.Call) -> Translation:
+    arguments = itertools.chain(call.args, call.keywords)
+    written = map(ast.unparse, arguments)
+    text = NAME_JOIN.join(written)
+    return Translation(caught=caught, raised=read_tail_name(call.func), arguments=text)
 
 
 def read_translations(handler: ast.ExceptHandler) -> Iterator[Translation]:
     caught = ast.unparse(handler.type) if handler.type else EVERYTHING_CAUGHT
-    nodes = tuple(walk_statements(handler.body))
-    names = map(read_raised_name, nodes)
-    arguments = map(read_raised_arguments, nodes)
-    pairs = zip(names, arguments, strict=True)
-    translated = ((name, text) for name, text in pairs if name and not caught.endswith(name))
-    return (Translation(caught=caught, raised=name, arguments=text) for name, text in translated)
+    statements = walk_statements(handler.body)
+    raised = map(read_raised_call, statements)
+    calls = filter(None, raised)
+    translations = (read_translation(caught, call) for call in calls)
+    return (item for item in translations if item.raised and not caught.endswith(item.raised))
 
 
 def list_translation_sites(source: SourceFile) -> Iterator[TranslationSite]:
@@ -110,7 +108,7 @@ class RepeatedErrorMapping:
         self, translation: Translation, found: Sequence[TranslationSite]
     ) -> Finding:
         summary = (
-            f'{translation.caught} is translated into {translation.raised} at '
+            f'{translation.caught} is translated into {translation.target} at '
             f'{len(found)} sites instead of one layer'
         )
         sites = tuple(map(SITE_PART, found))

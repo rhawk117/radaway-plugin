@@ -19,6 +19,7 @@ PATH = 'src/pkg/mod.py'
 HANDLERS = 2
 FIRST_HANDLER = 5
 SECOND_HANDLER = 12
+SUMMARY = '{caught} is translated into {raised}({message!r}) at 2 sites instead of one layer'
 
 TRANSLATING_TWICE = """
 def first():
@@ -102,6 +103,35 @@ def second():
         raise {raised}() from {second}
 """
 
+MESSAGING_TWICE_EACH = """
+def first():
+    try:
+        load()
+    except {caught}:
+        raise {raised}({first!r})
+
+
+def second():
+    try:
+        fetch()
+    except {caught}:
+        raise {raised}({first!r})
+
+
+def third():
+    try:
+        store()
+    except {caught}:
+        raise {raised}({second!r})
+
+
+def fourth():
+    try:
+        drop()
+    except {caught}:
+        raise {raised}({second!r})
+"""
+
 RERAISING_TWICE = """
 def first():
     try:
@@ -118,31 +148,33 @@ def second():
 """
 
 
+DETECTOR = RepeatedErrorMapping(limits=Limits())
+
+
+def find_mappings(text: str) -> list[Finding]:
+    corpus = build_corpus({PATH: text})
+    return list(DETECTOR.find_problems(corpus))
+
+
 class TestRepeatedErrorMapping:
-    detector = RepeatedErrorMapping(limits=Limits())
-
-    def find_mappings(self, text: str) -> list[Finding]:
-        corpus = build_corpus({PATH: text})
-        return list(self.detector.find_problems(corpus))
-
     @given(caught=CAUGHT, raised=RAISED)
     def test_two_handlers_translating_the_same_pair_are_reported_together(
         self, caught: str, raised: str
     ) -> None:
         text = TRANSLATING_TWICE.format(caught=caught, raised=raised)
-        [finding] = self.find_mappings(text)
+        [finding] = find_mappings(text)
         assert finding.measure == HANDLERS
 
     @given(caught=CAUGHT, raised=RAISED)
     def test_the_report_names_every_site_of_the_pair(self, caught: str, raised: str) -> None:
         text = TRANSLATING_TWICE.format(caught=caught, raised=raised)
-        [finding] = self.find_mappings(text)
+        [finding] = find_mappings(text)
         assert len(finding.sites) == HANDLERS
 
     @given(caught=CAUGHT, raised=RAISED)
     def test_the_report_names_the_line_of_each_handler(self, caught: str, raised: str) -> None:
         text = TRANSLATING_TWICE.format(caught=caught, raised=raised)
-        [finding] = self.find_mappings(text)
+        [finding] = find_mappings(text)
         lines = {site.line for site in finding.sites}
         assert lines == {FIRST_HANDLER, SECOND_HANDLER}
 
@@ -151,7 +183,7 @@ class TestRepeatedErrorMapping:
         self, caught: str, raised: str, message: str
     ) -> None:
         text = MESSAGING_TWICE.format(caught=caught, raised=raised, first=message, second=message)
-        [finding] = self.find_mappings(text)
+        [finding] = find_mappings(text)
         assert finding.measure == HANDLERS
 
     @given(
@@ -164,7 +196,7 @@ class TestRepeatedErrorMapping:
     ) -> None:
         first, second = messages
         text = MESSAGING_TWICE.format(caught=caught, raised=raised, first=first, second=second)
-        assert not self.find_mappings(text)
+        assert not find_mappings(text)
 
     @given(caught=CAUGHT, raised=RAISED, message=MESSAGE)
     def test_handlers_raising_the_same_keyword_arguments_are_reported_together(
@@ -173,7 +205,7 @@ class TestRepeatedErrorMapping:
         text = KEYWORDS_TWICE_AMONG_OTHERS.format(
             caught=caught, raised=raised, shared=message, other=f'{message} again'
         )
-        [finding] = self.find_mappings(text)
+        [finding] = find_mappings(text)
         assert finding.measure == HANDLERS
 
     @given(
@@ -186,7 +218,7 @@ class TestRepeatedErrorMapping:
     ) -> None:
         first, second = messages
         text = KEYWORDS_TWICE.format(caught=caught, raised=raised, first=first, second=second)
-        assert not self.find_mappings(text)
+        assert not find_mappings(text)
 
     @given(
         caught=CAUGHT,
@@ -198,11 +230,28 @@ class TestRepeatedErrorMapping:
     ) -> None:
         first, second = causes
         text = CAUSING_TWICE.format(caught=caught, raised=raised, first=first, second=second)
-        [finding] = self.find_mappings(text)
+        [finding] = find_mappings(text)
         assert finding.measure == HANDLERS
 
     @given(caught=CAUGHT)
     def test_a_handler_that_re_raises_without_translating_is_not_reported(
         self, caught: str
     ) -> None:
-        assert not self.find_mappings(RERAISING_TWICE.format(caught=caught))
+        assert not find_mappings(RERAISING_TWICE.format(caught=caught))
+
+
+class TestRepeatedErrorMappingSummary:
+    @given(
+        caught=CAUGHT,
+        raised=RAISED,
+        messages=st.lists(MESSAGE, min_size=2, max_size=2, unique=True),
+    )
+    def test_the_summary_names_the_message_each_group_raises(
+        self, caught: str, raised: str, messages: list[str]
+    ) -> None:
+        first, second = messages
+        text = MESSAGING_TWICE_EACH.format(caught=caught, raised=raised, first=first, second=second)
+        summaries = {finding.summary for finding in find_mappings(text)}
+        first_summary = SUMMARY.format(caught=caught, raised=raised, message=first)
+        second_summary = SUMMARY.format(caught=caught, raised=raised, message=second)
+        assert summaries == {first_summary, second_summary}
