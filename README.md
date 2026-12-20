@@ -20,13 +20,13 @@ radaway is a Claude Code plugin that measures AI slop and structural rot in Pyth
 Here is httpx 0.29 with its tests, read by the dosimeter:
 
 ```text
-Dosimeter: 7.01 Gy, grade 4 (very severe): Intensive care: nothing changes without a fight.
-weight 1936 from 658 findings over 13800 code lines
+Dosimeter: 7.02 Gy, grade 4 (very severe): Intensive care: nothing changes without a fight.
+weight 1937 from 659 findings over 13800 code lines
 heaviest: flow-literal-in-loop 567, tramp-parameters 148, name-too-short 117, type-wide-union 117, structural-clone 116
-principles broken: intention-revealing-names 989, kiss 329, dry 171, law-of-demeter 151, tell-dont-ask 147
+principles broken: intention-revealing-names 989, kiss 329, dry 166, law-of-demeter 157, tell-dont-ask 147
 ```
 
-One of those findings: `.scheme is switched on at 8 sites in 4 files`, a scattered discriminator that breaks tell-dont-ask with gamma reach.
+One of those findings: `URL.scheme is switched on at 8 sites in 4 files`, a scattered discriminator that breaks tell-dont-ask with gamma reach.
 
 ### The dose and its grade
 
@@ -41,7 +41,7 @@ Each finding weighs what its severity or detector is worth in `weights.toml`. Th
 | 4 | very severe | up to 8 Gy | Intensive care: nothing changes without a fight. |
 | 5 | lethal | over 8 Gy | Survival unlikely without cutting out the worst of it. |
 
-The scale is fixed: one gray is always 20 weight per thousand code lines, and the ceilings are those of the medical table. No project sets the standard for healthy code, so a dose says most beside another reading of the same code, before a change and after it. Compare doses only over the same scope, because tests carry fewer findings per line than the package they test: httpx reads 7.01 Gy with its tests and 13.07 Gy without them.
+The scale is fixed: one gray is always 20 weight per thousand code lines, and the ceilings are those of the medical table. No project sets the standard for healthy code, so a dose says most beside another reading of the same code, before a change and after it. Compare doses only over the same scope, because tests carry fewer findings per line than the package they test: httpx reads 7.02 Gy with its tests and 13.08 Gy without them.
 
 ### Principles
 
