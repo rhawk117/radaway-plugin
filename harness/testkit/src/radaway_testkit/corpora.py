@@ -14,9 +14,13 @@ from radaway_radengine.corpus.store import (
     detect_test,
     name_module,
 )
+from radaway_radengine.detectors.discriminator import ScatteredDiscriminator
+from radaway_radengine.detectors.domain import Limits
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from radaway_radengine.detectors.domain import Finding
 
 
 def build_source(path: str, text: str) -> SourceFile:
@@ -41,6 +45,12 @@ def build_indexed_corpus(source: str) -> Corpus:
     functions = itertools.chain.from_iterable(map(collect_functions, corpus.files))
     classes = itertools.chain.from_iterable(map(collect_classes, corpus.files))
     return Corpus(files=corpus.files, functions=tuple(functions), classes=tuple(classes))
+
+
+def find_in(source: str) -> list[Finding]:
+    detector = ScatteredDiscriminator(limits=Limits())
+    corpus = build_indexed_corpus(source)
+    return list(detector.find_problems(corpus))
 
 
 SITES_REPORTED = st.integers(min_value=3, max_value=8)

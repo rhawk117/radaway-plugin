@@ -1,26 +1,13 @@
 """A field compared at three or more sites is reported; comparisons on self never are."""
 
-from typing import TYPE_CHECKING
-
 from hypothesis import example, given
 from hypothesis import strategies as st
-from radaway_radengine.detectors.discriminator import ScatteredDiscriminator
-from radaway_radengine.detectors.domain import Limits
 from radaway_testkit.corpora import (
     SITES_QUIET,
     SITES_REPORTED,
-    build_corpus,
     build_order_checks,
+    find_in,
 )
-
-if TYPE_CHECKING:
-    from radaway_radengine.detectors.domain import Finding
-
-
-def find_in(source: str) -> list[Finding]:
-    detector = ScatteredDiscriminator(limits=Limits())
-    corpus = build_corpus({'pkg/checks.py': source})
-    return list(detector.find_problems(corpus))
 
 
 def build_self_checks(count: int) -> str:

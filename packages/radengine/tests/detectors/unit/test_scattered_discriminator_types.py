@@ -2,21 +2,12 @@
 
 import pytest
 from hypothesis import example, given
-from radaway_radengine.detectors.discriminator import ScatteredDiscriminator
-from radaway_radengine.detectors.domain import Finding, Limits
 from radaway_testkit.corpora import (
     SITES_QUIET,
     SITES_REPORTED,
-    build_indexed_corpus,
     build_order_checks,
+    find_in,
 )
-
-
-def find_in(source: str) -> list[Finding]:
-    detector = ScatteredDiscriminator(limits=Limits())
-    corpus = build_indexed_corpus(source)
-    return list(detector.find_problems(corpus))
-
 
 TYPED_CHECK = "def check_{name}_{index}(item: {typename}):\n    return item.status == 'open'\n\n\n"
 
