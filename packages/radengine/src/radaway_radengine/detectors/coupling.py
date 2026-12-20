@@ -9,7 +9,11 @@ from typing import TYPE_CHECKING, TypeIs
 from radaway_core.grouping import group_by
 from radaway_core.taxonomy import Principle
 
-from radaway_radengine.corpus.declared import build_type_index, list_literal_fields
+from radaway_radengine.corpus.declared import (
+    build_class_lineage,
+    build_type_index,
+    read_literal_lineage,
+)
 from radaway_radengine.corpus.scope import check_named, walk_statements
 from radaway_radengine.detectors.domain import Finding, keep_crowded
 
@@ -200,7 +204,11 @@ class LiteralFields:
 
 
 def read_literal_fields(classes: Sequence[ClassInfo]) -> LiteralFields:
-    return LiteralFields(by_owner={info.name: list_literal_fields(info) for info in classes})
+    lineage = build_class_lineage(classes)
+    by_owner = {
+        info.name: read_literal_lineage(info, lineage) for info in lineage.list_sole_classes()
+    }
+    return LiteralFields(by_owner=by_owner)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

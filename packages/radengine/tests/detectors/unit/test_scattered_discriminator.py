@@ -191,6 +191,9 @@ ALIAS_CLASS = (
     "from typing import Literal\n\ntype Status = Literal['open', 'closed']\n\n\n"
     'class Invoice:\n    status: Status\n\n\n'
 )
+SUBCLASS = 'class Special(Invoice):\n    pass\n\n\n'
+REDECLARING_SUBCLASS = 'class Special(Invoice):\n    status: str\n\n\n'
+DUPLICATE_BASE = 'class Invoice:\n    status: str\n\n\n'
 UNRESOLVED_CLASS = 'class Invoice:\n    status: Status\n\n\n'
 
 
@@ -226,5 +229,38 @@ class TestLiteralFields:
     @example(count=3)
     def test_an_alias_not_bound_in_the_module_leaves_the_field_reported(self, count: int) -> None:
         source = UNRESOLVED_CLASS + build_typed_checks(count, 'Invoice')
+        [finding] = self.find_in(source)
+        assert finding.measure == count
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_literal_field_of_a_base_class_through_typed_subclass_receivers_is_not_reported(
+        self, count: int
+    ) -> None:
+        source = LITERAL_CLASS + SUBCLASS + build_typed_checks(count, 'Special')
+        assert not self.find_in(source)
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_subclass_redeclaring_the_field_as_text_is_reported(self, count: int) -> None:
+        source = LITERAL_CLASS + REDECLARING_SUBCLASS + build_typed_checks(count, 'Special')
+        [finding] = self.find_in(source)
+        assert finding.measure == count
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_a_base_name_shared_by_two_classes_contributes_no_literal_field(
+        self, count: int
+    ) -> None:
+        source = LITERAL_CLASS + DUPLICATE_BASE + SUBCLASS + build_typed_checks(count, 'Special')
+        [finding] = self.find_in(source)
+        assert finding.measure == count
+
+    @given(count=SITES_REPORTED)
+    @example(count=3)
+    def test_two_classes_of_one_name_never_lend_literal_fields_to_each_other(
+        self, count: int
+    ) -> None:
+        source = LITERAL_CLASS + DUPLICATE_BASE + build_typed_checks(count, 'Invoice')
         [finding] = self.find_in(source)
         assert finding.measure == count

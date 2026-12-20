@@ -13,7 +13,7 @@ from radaway_core.grouping import group_by
 from radaway_radengine.corpus.scope import read_tail_name, walk_statements
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
 
     from radaway_radengine.corpus.domain import ClassInfo, Corpus, FunctionInfo
 
@@ -167,6 +167,30 @@ class ClassLineage:
     def pick_class(self, declared: DeclaredType) -> ClassInfo | None:
         candidates = self.list_classes(declared.members)
         return candidates[0] if len(candidates) == 1 else None
+
+    def list_sole_classes(self) -> Iterator[ClassInfo]:
+        declared = (DeclaredType(members=frozenset((name,))) for name in self.classes)
+        return filter(None, map(self.pick_class, declared))
+
+
+def list_base_literal_fields(
+    name: str, lineage: ClassLineage, seen: frozenset[str]
+) -> frozenset[str]:
+    found = lineage.list_classes((name,))
+    if len(found) != 1 or name in seen:
+        return frozenset()
+
+    return read_literal_lineage(found[0], lineage, seen.union((name,)))
+
+
+def read_literal_lineage(
+    info: ClassInfo, lineage: ClassLineage, seen: frozenset[str] = frozenset()
+) -> frozenset[str]:
+    walked = seen.union((info.name,))
+    bases = (list_base_literal_fields(base, lineage, walked) for base in info.base_names)
+    inherited = frozenset(itertools.chain.from_iterable(bases))
+    redeclared = frozenset(map_member_annotations(info))
+    return list_literal_fields(info).union(inherited.difference(redeclared))
 
 
 def build_class_lineage(classes: Sequence[ClassInfo]) -> ClassLineage:
