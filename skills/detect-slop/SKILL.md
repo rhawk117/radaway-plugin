@@ -3,12 +3,10 @@ name: detect-slop
 argument-hint: '[the smell, in words or as a code example]'
 disable-model-invocation: true
 allowed-tools:
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-report *)
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-instructions *)
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-packcheck *)
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-astgrep *)
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-detect *)
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-dosimeter *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway report *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway instructions *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway query *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway check *)
 description: >-
   Turns a code smell the user describes into a proven ast-grep rule saved in the user's own radaway
   settings (this repository, this repository just for them, or every repository), with a record in
@@ -43,7 +41,7 @@ In this file, BIN means:
 ${CLAUDE_PLUGIN_ROOT}/bin
 ```
 
-The report tool is `BIN/radaway-report`, called REPORT_TOOL below. The first run on a machine installs each launcher's dependencies through uv, so it can take a minute. If a launcher exits non-zero, show the last line of its error output and stop: everything after it rests on evidence that does not exist.
+The report tool is `BIN/radaway report`, called REPORT_TOOL below. The first run on a machine installs the launcher's dependencies through uv, so it can take a minute. If it exits non-zero, show the last line of its error output and stop: everything after it rests on evidence that does not exist.
 
 ## Before starting
 
@@ -60,8 +58,8 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below. The first run
    Derive it from the user's code when they pasted some. Show it and ask with AskUserQuestion: "this is the smell", "not quite" (free text), or "stop". Everything after is built on the answer, so repeat until it is "this is the smell". Record `smell`.
 
 2. **Check for an existing rule, from evidence, not memory.**
-   - Search the installed ruff with `BIN/radaway-instructions catalog ruff-rules REPO TERM...`. Use two or three phrasings, then `--deep`.
-   - Search radaway's rules and the user's: `rg -i TERM ${CLAUDE_PLUGIN_ROOT}/packages/astgrep/src/radaway_astgrep/assets/pack/rules` and every rules folder listed in the reference, plus `BIN/radaway-detect --list-detectors`.
+   - Search the installed ruff with `BIN/radaway instructions REPO --find TERM ...`. Use two or three phrasings, then add `--deep`.
+   - Search radaway's rules and the user's: `rg -i TERM ${CLAUDE_PLUGIN_ROOT}/packages/core/src/radaway_core/checks/pack/assets/rules` and every rules folder listed in the reference, plus `BIN/radaway check --list`, which names every rule and detector.
    - Then dispatch `radaway:ham-radio` with the Agent tool, one numbered question per candidate linter, with TOOLS set to the installed versions: does ruff, pylint, or a flake8 plugin have a rule for this smell in a newer release? It answers from primary docs with URL and version. Open any URL a decision rests on yourself.
    - If something already covers the smell, show it, and ask whether to stop, write a stricter version, or write it anyway with the reason. Record `overlap` with every search and its result, so "nothing exists" is shown rather than claimed.
 
@@ -83,16 +81,16 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below. The first run
 6. **Write it.** Write `SCOPE/rules/ID.yml` with `metadata: {principle: PRINCIPLE}`, then iterate until it fires on `bad` and not on `clean`:
 
    ```text
-   BIN/radaway-astgrep query scan --inline-rules "$(cat SCOPE/rules/ID.yml)" --json=stream SCOPE/fixtures/ID
+   BIN/radaway query scan --inline-rules "$(cat SCOPE/rules/ID.yml)" --json=stream SCOPE/fixtures/ID
    ```
 
-   - Check node shapes with `BIN/radaway-astgrep query run -l python -p 'SNIPPET' --debug-query=cst` when a kind or field is in doubt; guessing node shapes is where rules go wrong.
+   - Check node shapes with `BIN/radaway query run -l python -p 'SNIPPET' --debug-query=cst` when a kind or field is in doubt; guessing node shapes is where rules go wrong.
    - Write the `note` as the rot and the fix, because reports show it as "why it rots".
-   - Then prove radaway itself loads it: `BIN/radaway-astgrep scan --rule-filter '^ID$' SCOPE/fixtures/ID` must print the hit on `bad`. If it does not, the rule is in the wrong folder or fails to load; the error names the file.
+   - Then prove radaway itself loads it: `BIN/radaway check SCOPE/fixtures/ID --only ID`, run from REPO, must print the hit on `bad`. When it says that no rule is called ID, the rule is in the wrong folder; when the rule fails to load, the error names the file.
 
 7. **Measure the noise, and judge the samples.**
-   - Run `BIN/radaway-packcheck noise CORPUS... --rule ID` from REPO. CORPUS is the code the user works on, plus any code they name.
-   - Then read at least five real hits: `BIN/radaway-astgrep scan --rule-filter '^ID$' CORPUS`.
+   - Run `BIN/radaway check CORPUS ... --only ID --noise 5 --top 0` from REPO. CORPUS is the code the user works on, plus any code they name. It lists every hit and ends with the density per thousand code lines, and it exits 1 when that is over 5.
+   - Read at least five of the hits in the code.
    - Write each hit into `SCRATCH/samples.md` as `| path:line | the line | true or false positive | why |`.
    - If the density is over 5 per thousand code lines, or any sample is a false positive, narrow it and measure again. Show the numbers before and after, and say what the narrowing gave up.
 

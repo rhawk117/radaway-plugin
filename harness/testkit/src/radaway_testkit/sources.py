@@ -4,7 +4,7 @@ import textwrap
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from radaway_radengine.corpus import load_corpus
+from radaway_core.source import load_corpus
 
 from radaway_testkit.files import write_file
 
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
 
-    from radaway_radengine.corpus import Corpus
+    from radaway_core.source import Corpus
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

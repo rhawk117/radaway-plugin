@@ -22,14 +22,14 @@ These rules add to the Python rules, which still apply in full.
 
 ## Tiers
 
-- Tests live in `<package>/tests/<concept>/{unit,integration,smoke,e2e}/` for every package under `packages/` and `harness/`, and in `tests/plugin/<concept>/<tier>/` for the plugin as a whole. The directory sets the tier. The root `conftest.py` marks each test from its directory, and a test module under a `tests/` folder outside a tier directory fails collection. Never write a tier mark by hand.
-- `unit` tests use fakes and memory. `integration` tests touch real git, a child process (ast-grep included) or the filesystem. `smoke` tests run a package's command line through `main(argv)` over real resources (a fixture package, a scratch git repository). `e2e` tests run the plugin from outside, through `bin/radaway-*` in a child process.
+- Tests live in `<package>/tests/<concept>/{unit,integration,smoke,e2e}/` for every package under `packages/` and `harness/`; a concept of `packages/core` is named by its path in the source, such as `tests/measures/fallout/`. They live in `tests/plugin/<concept>/<tier>/` for the plugin as a whole. The directory sets the tier. The root `conftest.py` marks each test from its directory, and a test module under a `tests/` folder outside a tier directory fails collection. Never write a tier mark by hand.
+- `unit` tests use fakes and memory. `integration` tests touch real git, a child process (ast-grep included) or the filesystem. `smoke` tests run a package's command line through `main(argv)` over real resources (a fixture package, a scratch git repository). `e2e` tests run the plugin from outside, through `bin/radaway` in a child process.
 - A test that needs a child process runs it through `ChildRunner` in `radaway_testkit.children`.
-- Code a test reads as input (a package with planted smells, a ledger weighed by hand) lives under `harness/testkit/fixtures/`, which pytest, ruff and ty all leave alone. Its expected outputs sit beside it and are rewritten only by `bin/radaway-packcheck expect`.
+- Code a test reads as input (a package with planted smells, a ledger weighed by hand) lives under `harness/testkit/fixtures/`, which pytest, ruff and ty all leave alone. Its expected outputs sit beside it and are rewritten only by `make pack.expected`.
 
 ## Assertions
 
-The `test-*` rules of the pack enforce this section (`tests.yml`); `radaway-astgrep scan` reports them on any test file.
+The `test-*` rules of the pack enforce this section (`tests.yml`); `radaway check` reports them on any test file.
 
 - One claim per `assert`. Never pack facts into a tuple and compare it with a tuple of expected values (`test-packed-assertion`): the failure shows two tuples and leaves the reader to find which fact broke.
 - Never compare an ordered collection for equality (`test-sequence-equality`): a list, a tuple, a comprehension, or a `sorted`/`list`/`tuple` call on either side of `==`. Comparing lists forces the code under test to produce a fixed order it does not otherwise need, which is how sorting creeps into code that has no reason to sort. Compare sets or dicts, which have no order, or unpack: `[item] = items` for exactly one, `first, second = pair` for exactly two.

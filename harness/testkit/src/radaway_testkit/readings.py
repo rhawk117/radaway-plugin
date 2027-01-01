@@ -2,8 +2,8 @@
 
 from typing import TYPE_CHECKING
 
-from radaway_core.taxonomy import Principle, Reach
-from radaway_dosimeter.domain import Reading, Source
+from radaway_core.checks.taxonomy import Principle, Reach
+from radaway_core.measures.dosimeter.domain import Reading, Source
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

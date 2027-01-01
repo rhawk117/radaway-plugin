@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 UV ?= uv
 .DEFAULT_GOAL := help
 
-.PHONY: help setup sync format format.markdown format.python typecheck lint quality pre-commit test test.end-to-end check
+.PHONY: help setup sync format format.markdown format.python typecheck lint quality pre-commit test test.end-to-end pack.expected check
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target>\n\nTargets:\n"} /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
@@ -33,6 +33,9 @@ test: ## Run the unit, agents and smoke tests
 
 test.end-to-end: ## Run the end-to-end tests
 	$(UV) run pytest -q -m e2e
+
+pack.expected: ## Rewrite the pack's expected outputs after an intended change
+	$(UV) run python -m radaway_testkit.expected
 
 quality: ## Run every prek hook on all files, then the tests CI runs
 	$(UV) run prek run --all-files

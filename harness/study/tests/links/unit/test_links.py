@@ -9,7 +9,7 @@ from radaway_testkit.corpora import build_corpus
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from radaway_radengine.corpus.domain import Corpus
+    from radaway_core.source.domain import Corpus
 
 USER = 'pkg.user'
 USER_PATH = 'pkg/user.py'

@@ -6,12 +6,13 @@ from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from radaway_astgrep import RuleScanner
-from radaway_core.lines import count_code_lines
-from radaway_dosimeter.scope import Scope, map_sites, resolve_paths
-from radaway_dosimeter.services import create_dosimeter
-from radaway_history.domain import CommitRange
-from radaway_radengine.corpus import load_corpus
+from radaway_core.checks.rules.scan import RuleScanner
+from radaway_core.checks.selection import open_checks
+from radaway_core.measures.dosimeter.scope import build_reading_scope
+from radaway_core.measures.dosimeter.services import create_dosimeter
+from radaway_core.measures.history.domain import CommitRange
+from radaway_core.source import load_corpus
+from radaway_core.source.lines import count_code_lines
 
 from radaway_study.outcomes import count_outcomes
 from radaway_study.store import list_repository_files, read_commits, unpack_package
@@ -20,7 +21,8 @@ if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
     from pathlib import PurePosixPath
 
-    from radaway_radengine.corpus.domain import Corpus, SourceFile
+    from radaway_core.measures.dosimeter.services import Dosimeter
+    from radaway_core.source.domain import Corpus, SourceFile
 
     from radaway_study.outcomes import FileOutcome
     from radaway_study.packages import StudyPackage
@@ -88,13 +90,17 @@ class UnpackedPackage:
         return tuple(sorted(located))
 
 
+def open_folder_dosimeter(folder: Path) -> Dosimeter:
+    checks = open_checks(RuleScanner())
+    scope = build_reading_scope((folder,))
+    return create_dosimeter(checks, scope)
+
+
 def read_pack_weights(folder: Path) -> Counter[str]:
-    roots = resolve_paths((folder,))
-    scope = Scope(roots=roots, sites=map_sites(roots))
-    dosimeter = create_dosimeter(scanner=RuleScanner(), scope=scope)
+    reading = open_folder_dosimeter(folder).take_reading()
     base = folder.resolve().parent
     weights: Counter[str] = Counter()
-    for item in dosimeter.take_reading().items:
+    for item in reading.items:
         weights[Path(item.file).relative_to(base).as_posix()] += item.weight
     return weights
 

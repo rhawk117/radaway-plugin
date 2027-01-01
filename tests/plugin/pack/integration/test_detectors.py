@@ -3,13 +3,13 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from radaway_astgrep import open_rule_pack
-from radaway_radengine.corpus import load_corpus
-from radaway_radengine.detectors import Limits, build_suite
+from radaway_core.checks.detectors import Limits, build_suite
+from radaway_core.checks.pack.store import open_rule_pack
+from radaway_core.source import load_corpus
 
 if TYPE_CHECKING:
-    from radaway_astgrep import Weights
-    from radaway_radengine.detectors import DetectionReport, DetectorSuite
+    from radaway_core.checks.detectors import DetectionReport, DetectorSuite
+    from radaway_core.checks.pack.domain import Weights
 
     from tests.plugin.pack.paths import PackPaths
 

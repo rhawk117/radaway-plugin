@@ -4,20 +4,10 @@ requires-python = ">=3.14"
 
 [manifest]
 members = [
-    "radaway-astgrep",
+    "radaway-cli",
     "radaway-core",
-    "radaway-dosimeter",
-    "radaway-fallout",
-    "radaway-hidden-coupling",
-    "radaway-history",
-    "radaway-instructions",
-    "radaway-packcheck",
-    "radaway-placement",
     "radaway-plugin",
-    "radaway-radengine",
-    "radaway-report",
     "radaway-study",
-    "radaway-test-burden",
     "radaway-testkit",
 ]
 
@@ -643,23 +633,19 @@ wheels = [
 ]
 
 [[package]]
-name = "radaway-astgrep"
+name = "radaway-cli"
 version = "0.1.0"
-source = { editable = "packages/astgrep" }
+source = { editable = "packages/cli" }
 dependencies = [
-    { name = "ast-grep-cli" },
     { name = "cyclopts" },
     { name = "msgspec" },
-    { name = "pyyaml" },
     { name = "radaway-core" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "ast-grep-cli", specifier = "==0.51.3" },
     { name = "cyclopts", specifier = "==5.5.3" },
     { name = "msgspec", specifier = ">=0.22.0" },
-    { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "radaway-core", editable = "packages/core" },
 ]
 
@@ -668,151 +654,18 @@ name = "radaway-core"
 version = "0.1.0"
 source = { editable = "packages/core" }
 dependencies = [
-    { name = "cyclopts" },
-    { name = "msgspec" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cyclopts", specifier = "==5.5.3" },
-    { name = "msgspec", specifier = ">=0.22.0" },
-]
-
-[[package]]
-name = "radaway-dosimeter"
-version = "0.1.0"
-source = { editable = "packages/dosimeter" }
-dependencies = [
-    { name = "cyclopts" },
-    { name = "msgspec" },
-    { name = "radaway-astgrep" },
-    { name = "radaway-core" },
-    { name = "radaway-radengine" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cyclopts", specifier = "==5.5.3" },
-    { name = "msgspec", specifier = ">=0.22.0" },
-    { name = "radaway-astgrep", editable = "packages/astgrep" },
-    { name = "radaway-core", editable = "packages/core" },
-    { name = "radaway-radengine", editable = "packages/radengine" },
-]
-
-[[package]]
-name = "radaway-fallout"
-version = "0.1.0"
-source = { editable = "packages/fallout" }
-dependencies = [
-    { name = "cyclopts" },
-    { name = "msgspec" },
-    { name = "radaway-core" },
-    { name = "radaway-radengine" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cyclopts", specifier = "==5.5.3" },
-    { name = "msgspec", specifier = ">=0.22.0" },
-    { name = "radaway-core", editable = "packages/core" },
-    { name = "radaway-radengine", editable = "packages/radengine" },
-]
-
-[[package]]
-name = "radaway-hidden-coupling"
-version = "0.1.0"
-source = { editable = "harness/hidden-coupling" }
-dependencies = [
-    { name = "cyclopts" },
-    { name = "radaway-core" },
-    { name = "radaway-history" },
-    { name = "radaway-study" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cyclopts", specifier = "==5.5.3" },
-    { name = "radaway-core", editable = "packages/core" },
-    { name = "radaway-history", editable = "packages/history" },
-    { name = "radaway-study", editable = "harness/study" },
-]
-
-[[package]]
-name = "radaway-history"
-version = "0.1.0"
-source = { editable = "packages/history" }
-dependencies = [
-    { name = "cyclopts" },
+    { name = "ast-grep-cli" },
     { name = "msgspec" },
     { name = "pygit2" },
-    { name = "radaway-core" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "cyclopts", specifier = "==5.5.3" },
+    { name = "ast-grep-cli", specifier = "==0.51.3" },
     { name = "msgspec", specifier = ">=0.22.0" },
     { name = "pygit2", specifier = ">=1.21.0" },
-    { name = "radaway-core", editable = "packages/core" },
-]
-
-[[package]]
-name = "radaway-instructions"
-version = "0.1.0"
-source = { editable = "packages/instructions" }
-dependencies = [
-    { name = "cyclopts" },
-    { name = "msgspec" },
-    { name = "radaway-core" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cyclopts", specifier = "==5.5.3" },
-    { name = "msgspec", specifier = ">=0.22.0" },
-    { name = "radaway-core", editable = "packages/core" },
-]
-
-[[package]]
-name = "radaway-packcheck"
-version = "0.1.0"
-source = { editable = "packages/packcheck" }
-dependencies = [
-    { name = "cyclopts" },
-    { name = "msgspec" },
-    { name = "radaway-astgrep" },
-    { name = "radaway-core" },
-    { name = "radaway-fallout" },
-    { name = "radaway-radengine" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cyclopts", specifier = "==5.5.3" },
-    { name = "msgspec", specifier = ">=0.22.0" },
-    { name = "radaway-astgrep", editable = "packages/astgrep" },
-    { name = "radaway-core", editable = "packages/core" },
-    { name = "radaway-fallout", editable = "packages/fallout" },
-    { name = "radaway-radengine", editable = "packages/radengine" },
-]
-
-[[package]]
-name = "radaway-placement"
-version = "0.1.0"
-source = { editable = "harness/placement" }
-dependencies = [
-    { name = "cyclopts" },
-    { name = "radaway-core" },
-    { name = "radaway-radengine" },
-    { name = "radaway-study" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cyclopts", specifier = "==5.5.3" },
-    { name = "radaway-core", editable = "packages/core" },
-    { name = "radaway-radengine", editable = "packages/radengine" },
-    { name = "radaway-study", editable = "harness/study" },
+    { name = "pyyaml", specifier = ">=6.0.2" },
 ]
 
 [[package]]
@@ -899,91 +752,22 @@ test = [
 ]
 
 [[package]]
-name = "radaway-radengine"
-version = "0.1.0"
-source = { editable = "packages/radengine" }
-dependencies = [
-    { name = "cyclopts" },
-    { name = "msgspec" },
-    { name = "radaway-core" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cyclopts", specifier = "==5.5.3" },
-    { name = "msgspec", specifier = ">=0.22.0" },
-    { name = "radaway-core", editable = "packages/core" },
-]
-
-[[package]]
-name = "radaway-report"
-version = "0.1.0"
-source = { editable = "packages/report" }
-dependencies = [
-    { name = "cyclopts" },
-    { name = "msgspec" },
-    { name = "pygit2" },
-    { name = "radaway-astgrep" },
-    { name = "radaway-core" },
-    { name = "radaway-dosimeter" },
-    { name = "radaway-fallout" },
-    { name = "radaway-radengine" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cyclopts", specifier = "==5.5.3" },
-    { name = "msgspec", specifier = ">=0.22.0" },
-    { name = "pygit2", specifier = ">=1.21.0" },
-    { name = "radaway-astgrep", editable = "packages/astgrep" },
-    { name = "radaway-core", editable = "packages/core" },
-    { name = "radaway-dosimeter", editable = "packages/dosimeter" },
-    { name = "radaway-fallout", editable = "packages/fallout" },
-    { name = "radaway-radengine", editable = "packages/radengine" },
-]
-
-[[package]]
 name = "radaway-study"
 version = "0.1.0"
 source = { editable = "harness/study" }
 dependencies = [
-    { name = "pygit2" },
-    { name = "radaway-astgrep" },
-    { name = "radaway-core" },
-    { name = "radaway-dosimeter" },
-    { name = "radaway-history" },
-    { name = "radaway-radengine" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "pygit2", specifier = ">=1.21.0" },
-    { name = "radaway-astgrep", editable = "packages/astgrep" },
-    { name = "radaway-core", editable = "packages/core" },
-    { name = "radaway-dosimeter", editable = "packages/dosimeter" },
-    { name = "radaway-history", editable = "packages/history" },
-    { name = "radaway-radengine", editable = "packages/radengine" },
-]
-
-[[package]]
-name = "radaway-test-burden"
-version = "0.1.0"
-source = { editable = "harness/test-burden" }
-dependencies = [
     { name = "cyclopts" },
     { name = "pygit2" },
+    { name = "radaway-cli" },
     { name = "radaway-core" },
-    { name = "radaway-history" },
-    { name = "radaway-study" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "cyclopts", specifier = "==5.5.3" },
     { name = "pygit2", specifier = ">=1.21.0" },
+    { name = "radaway-cli", editable = "packages/cli" },
     { name = "radaway-core", editable = "packages/core" },
-    { name = "radaway-history", editable = "packages/history" },
-    { name = "radaway-study", editable = "harness/study" },
 ]
 
 [[package]]
@@ -994,10 +778,7 @@ dependencies = [
     { name = "msgspec" },
     { name = "pytest" },
     { name = "radaway-core" },
-    { name = "radaway-dosimeter" },
-    { name = "radaway-radengine" },
-    { name = "radaway-report" },
-    { name = "radaway-test-burden" },
+    { name = "radaway-study" },
 ]
 
 [package.metadata]
@@ -1005,10 +786,7 @@ requires-dist = [
     { name = "msgspec", specifier = ">=0.22.0" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "radaway-core", editable = "packages/core" },
-    { name = "radaway-dosimeter", editable = "packages/dosimeter" },
-    { name = "radaway-radengine", editable = "packages/radengine" },
-    { name = "radaway-report", editable = "packages/report" },
-    { name = "radaway-test-burden", editable = "harness/test-burden" },
+    { name = "radaway-study", editable = "harness/study" },
 ]
 
 [[package]]

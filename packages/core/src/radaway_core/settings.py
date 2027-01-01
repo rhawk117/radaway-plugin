@@ -71,11 +71,13 @@ type AccumulatorLocals = Annotated[
 ]
 type CopiedFields = Annotated[int, describe_threshold('field-by-field-copy: fields copied')]
 type SchemaReference = Annotated[str, msgspec.Meta(description='the schema this file follows')]
-type ExcludedPatterns = Annotated[list[str], msgspec.Meta(description='globs never measured')]
-type DisabledNames = Annotated[list[str], msgspec.Meta(description='rules and detectors to skip')]
+type ExcludedPatterns = Annotated[tuple[str, ...], msgspec.Meta(description='globs never measured')]
+type DisabledNames = Annotated[
+    tuple[str, ...], msgspec.Meta(description='rules and detectors to skip')
+]
 type Verb = Annotated[str, msgspec.Meta(pattern='^[a-z]+$')]
 type KnownVerbs = Annotated[
-    list[Verb], msgspec.Meta(description='verbs name-missing-verb accepts besides its own')
+    tuple[Verb, ...], msgspec.Meta(description='verbs name-missing-verb accepts besides its own')
 ]
 
 
@@ -119,9 +121,9 @@ class WeightOverrides(msgspec.Struct, frozen=True, kw_only=True, forbid_unknown_
 
 class Settings(msgspec.Struct, frozen=True, kw_only=True, forbid_unknown_fields=True):
     schema: SchemaReference = msgspec.field(name='$schema', default='')
-    exclude: ExcludedPatterns = msgspec.field(default_factory=list)
-    disable: DisabledNames = msgspec.field(default_factory=list)
-    verbs: KnownVerbs = msgspec.field(default_factory=list)
+    exclude: ExcludedPatterns = ()
+    disable: DisabledNames = ()
+    verbs: KnownVerbs = ()
     limits: Limits = msgspec.field(default_factory=Limits)
     weights: WeightOverrides = msgspec.field(default_factory=WeightOverrides)
 
@@ -161,9 +163,9 @@ class LayeredSettings:
         weights = WeightOverrides(severity=self.severity, detector=self.detector)
         limits = msgspec.convert(self.limits, Limits)
         return Settings(
-            exclude=list(self.exclude),
-            disable=list(self.disable),
-            verbs=list(self.verbs),
+            exclude=tuple(self.exclude),
+            disable=tuple(self.disable),
+            verbs=tuple(self.verbs),
             limits=limits,
             weights=weights,
         )

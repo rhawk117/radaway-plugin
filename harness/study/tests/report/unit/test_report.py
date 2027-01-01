@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import mdformat
 import pytest
-from radaway_radengine.corpus.domain import Corpus
+from radaway_core.source.domain import Corpus
 from radaway_study.decision import DecisionOptions
 from radaway_study.files import PackageFacts
 from radaway_study.packages import StudyPackage

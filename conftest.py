@@ -5,6 +5,7 @@ from pathlib import Path
 import mdformat
 import pytest
 from hypothesis import settings
+from radaway_testkit.repositories import ScratchRepository
 
 
 def resolve_hypothesis_profile() -> str:
@@ -70,6 +71,26 @@ def isolated_workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture(scope='session')
 def repository_root() -> Path:
     return Path(__file__).parent.resolve()
+
+
+@pytest.fixture(scope='session')
+def pack_fixtures(repository_root: Path) -> Path:
+    return repository_root.joinpath('harness', 'testkit', 'fixtures', 'pack')
+
+
+@pytest.fixture(scope='session')
+def shop_package(pack_fixtures: Path) -> Path:
+    return pack_fixtures.joinpath('relational', 'shop')
+
+
+@pytest.fixture(scope='session')
+def shop_tests(pack_fixtures: Path) -> Path:
+    return pack_fixtures.joinpath('relational', 'tests')
+
+
+@pytest.fixture
+def scratch_repository(tmp_path: Path) -> ScratchRepository:
+    return ScratchRepository(root=tmp_path)
 
 
 @pytest.fixture(scope='session')

@@ -3,8 +3,8 @@ name: rules-to-linter
 argument-hint: '[repository path]'
 disable-model-invocation: true
 allowed-tools:
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-report *)
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-instructions *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway report *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway instructions *)
 description: >-
   Converts a repository's agent instruction files (CLAUDE.md, .claude/rules, AGENTS.md, Copilot,
   Cursor and Windsurf rules) into lint rules and radaway custom rules, using only the installed
@@ -36,7 +36,7 @@ In this file, BIN means:
 ${CLAUDE_PLUGIN_ROOT}/bin
 ```
 
-The report tool is `BIN/radaway-report`, called REPORT_TOOL below, and the instruction tools are `BIN/radaway-instructions`, called INSTRUCTIONS below. The custom rule procedure is the `radaway:detect-slop` skill. The first run on a machine installs each launcher's dependencies through uv, so it can take a minute. If a launcher exits non-zero, show the last line of its error output and stop: everything after it rests on evidence that does not exist.
+The report tool is `BIN/radaway report`, called REPORT_TOOL below, and the instruction tools are `BIN/radaway instructions`, called INSTRUCTIONS below. The custom rule procedure is the `radaway:detect-slop` skill. The first run on a machine installs the launcher's dependencies through uv, so it can take a minute. If it exits non-zero, show the last line of its error output and stop: everything after it rests on evidence that does not exist.
 
 ## Before starting
 
@@ -51,7 +51,7 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below, and the instr
 ## Procedure
 
 1. **Inventory, into the report.**
-   - Run `INSTRUCTIONS extract REPO > SCRATCH/items.json`. It finds every known instruction file and splits each into numbered items (`I1`, `I2`, ...) with file, line, heading and `applyTo`, `globs` or `paths` scope.
+   - Run `INSTRUCTIONS REPO > SCRATCH/items.json`. It finds every known instruction file and splits each into numbered items (`I1`, `I2`, ...) with file, line, heading and `applyTo`, `globs` or `paths` scope.
    - Then run `REPORT_TOOL open REPO --kind linter --title instructions --require linters plan applied --items SCRATCH/items.json`. Every item starts `pending`. Call the printed `report` path REPORT.
    - Record `linters` with each linter, its version and config file. Note which instruction files Claude Code loads (`CLAUDE.md` files and `.claude/rules/`) and which only other tools read (`AGENTS.md`, Copilot, Cursor and Windsurf files), because a line nobody loads constrains nobody.
 
@@ -62,11 +62,11 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below, and the instr
    - **another language:** a claim about code that is not Python. radaway cannot check it, so it stays.
 
 3. **Ask the installed linter first.** For each code-checkable item:
-   - **Rules:** `INSTRUCTIONS catalog ruff-rules REPO TERM...`. Try two or three phrasings, then add `--deep` to search rule explanations.
-   - **Options:** `INSTRUCTIONS catalog ruff-settings REPO TERM...` finds the option and its current value, for example `linter.flake8_quotes.inline_quotes` or `linter.pylint.max_args`.
+   - **Rules:** `INSTRUCTIONS REPO --find TERM ...`. Try two or three phrasings, then add `--deep` to search rule explanations.
+   - **Options:** `INSTRUCTIONS REPO --settings --find TERM ...` finds the option and its current value, for example `linter.flake8_quotes.inline_quotes` or `linter.pylint.max_args`.
    - **A candidate in full:** `ruff rule CODE`, run with the repository's own ruff.
 
-   Every result says whether the rule is already enabled and whether it is preview. When `catalog` exits 1, it says why ruff could not answer (not installed, or a config that does not load). Record the item's evidence as that error, never as "no rule exists": an empty answer from a linter that did not run is not evidence. For repository-specific conventions, look for the configurable rules before giving up: banned APIs, banned module-level imports and import aliases all take a list.
+   Every result says whether the rule is already enabled and whether it is preview. When a search exits 1, it says why ruff could not answer (not installed, or a config that does not load). Record the item's evidence as that error, never as "no rule exists": an empty answer from a linter that did not run is not evidence. For repository-specific conventions, look for the configurable rules before giving up: banned APIs, banned module-level imports and import aliases all take a list.
 
 4. **Ask ham-radio what the installed linter cannot answer.**
    - Send `radaway:ham-radio` (the Agent tool) one batch of numbered questions, with TOOLS set to the installed versions:

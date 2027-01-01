@@ -15,7 +15,8 @@ class PackPaths:
 
     @property
     def pack(self) -> Path:
-        return self.root.joinpath('packages', 'astgrep', 'src', 'radaway_astgrep', 'assets', 'pack')
+        package = self.root.joinpath('packages', 'core', 'src', 'radaway_core')
+        return package.joinpath('checks', 'pack', 'assets')
 
     @property
     def config(self) -> Path:
@@ -32,9 +33,6 @@ class PackPaths:
             self.root.joinpath('hooks'),
             self.root.joinpath('harness', 'testkit', 'src', 'radaway_testkit'),
             self.root.joinpath('harness', 'study', 'src', 'radaway_study'),
-            self.root.joinpath('harness', 'placement', 'src', 'radaway_placement'),
-            self.root.joinpath('harness', 'hidden-coupling', 'src', 'radaway_hidden_coupling'),
-            self.root.joinpath('harness', 'test-burden', 'src', 'radaway_test_burden'),
             self.root.joinpath('.claude', 'hooks'),
             self.root.joinpath('.github', 'actions', 'test-suite'),
         )

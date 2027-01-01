@@ -1,0 +1,54 @@
+"""Asks the repository's own ruff what rules and settings it has."""
+
+import shutil
+import subprocess
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import msgspec
+
+from radaway_core.instructions.catalog.domain import RuffRule
+from radaway_core.instructions.errors import LinterFailedError, LinterMissingError
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
+
+RUFF_RULES_DECODER = msgspec.json.Decoder(list[RuffRule])
+DETAIL_LIMIT = 400
+
+
+def run_tool(command: Sequence[str], root: Path) -> str:
+    program, *arguments = command
+    if (executable := shutil.which(program)) is None:
+        raise LinterMissingError(tool=program)
+
+    resolved = (executable, *arguments)
+    finished = subprocess.run(resolved, cwd=root, capture_output=True, text=True, check=False)  # noqa: S603  the repository's own ruff, resolved on PATH, with fixed arguments
+    if code := finished.returncode:
+        detail = finished.stderr.strip()
+        raise LinterFailedError(arguments=command, code=code, detail=detail[-DETAIL_LIMIT:])
+
+    return finished.stdout
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LintRepository:
+    root: Path
+
+    def find_ruff(self) -> list[str]:
+        locked = self.root.joinpath('uv.lock').exists()
+        pinned = locked and shutil.which('uv') is not None
+        return ['uv', 'run', '--frozen', 'ruff'] if pinned else ['ruff']
+
+    def describe_ruff(self) -> str:
+        return run_tool((*self.find_ruff(), '--version'), self.root).strip()
+
+    def load_ruff_rules(self) -> list[RuffRule]:
+        command = (*self.find_ruff(), 'rule', '--all', '--output-format', 'json')
+        return RUFF_RULES_DECODER.decode(run_tool(command, self.root))
+
+    def read_ruff_settings(self) -> list[str]:
+        probe = next(self.root.rglob('*.py'), self.root.joinpath('probe.py'))
+        command = (*self.find_ruff(), 'check', '--show-settings', str(probe))
+        return run_tool(command, self.root).splitlines()

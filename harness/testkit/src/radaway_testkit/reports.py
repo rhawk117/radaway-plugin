@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from radaway_report.domain import (
+from radaway_core.report.domain import (
     Decision,
     Enclosure,
     Finding,

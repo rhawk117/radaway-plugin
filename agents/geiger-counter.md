@@ -33,31 +33,30 @@ Use ast-grep before text search. It matches syntax, so comments, strings and sim
 <workflow>
 1. Read the questions. For each, pick the recipe below. When a name is ambiguous (two definitions, the same method name on several classes), answer for every candidate and say which is which; do not pick one.
 2. Run the recipes. Each one is tested:
-   - **definition of NAME:** `BIN/radaway-astgrep query scan --inline-rules "id: d
+   - **definition of NAME:** `BIN/radaway query scan --inline-rules "id: d
 language: python
 rule: {kind: function_definition, has: {field: name, regex: '^NAME$'}}" REPO` (use `class_definition` for a class). A `def NAME($$$)` pattern misses functions with return annotations, so do not use it.
-   - **callers of NAME:** `BIN/radaway-astgrep query run -l python -p 'NAME($$$)' REPO` and `BIN/radaway-astgrep query run -l python -p '$X.NAME($$$)' REPO`.
-   - **subclasses of BASE:** `BIN/radaway-astgrep query scan --inline-rules "id: s
+   - **callers of NAME:** `BIN/radaway query run -l python -p 'NAME($$$)' REPO` and `BIN/radaway query run -l python -p '$X.NAME($$$)' REPO`.
+   - **subclasses of BASE:** `BIN/radaway query scan --inline-rules "id: s
 language: python
 rule: {kind: class_definition, has: {field: superclasses, has: {any: [{kind: identifier, regex: '^BASE$'}, {kind: attribute, regex: '\\.BASE$'}]}}}" REPO`. This catches multiple bases and `module.BASE`.
    - **implementers of a Protocol:** find the definitions of each member the Protocol declares (definition recipe, plus `rg -n '^\s+MEMBER:' REPO` for members a dataclass declares as fields), read upwards to the enclosing class, and list the classes that have all of them.
-   - **who imports MODULE:** `BIN/radaway-astgrep query run -l python -p 'from $M import $$$' --json=stream REPO`, keeping hits whose `M` ends with the module's last segment, plus `rg -n "^import .*MODULE" REPO`.
-   - **what FILE imports:** `BIN/radaway-astgrep query run -l python -p 'from $M import $$$' FILE` and `BIN/radaway-astgrep query run -l python -p 'import $M' FILE`.
-   - **writers of ATTR:** `BIN/radaway-astgrep query run -l python -p '$X.ATTR = $V' REPO`. For readers, use `-p '$X.ATTR'`.
+   - **who imports MODULE:** `BIN/radaway query run -l python -p 'from $M import $$$' --json=stream REPO`, keeping hits whose `M` ends with the module's last segment, plus `rg -n "^import .*MODULE" REPO`.
+   - **what FILE imports:** `BIN/radaway query run -l python -p 'from $M import $$$' FILE` and `BIN/radaway query run -l python -p 'import $M' FILE`.
+   - **writers of ATTR:** `BIN/radaway query run -l python -p '$X.ATTR = $V' REPO`. For readers, use `-p '$X.ATTR'`.
    - **tests that reach MODULE:** `rg -l 'MODULE' TESTS_DIR`.
-   - **tests, fixtures and helpers that reach a function:** `BIN/radaway-fallout PACKAGE_DIR TESTS_DIR --files FILE --top 0`, then read `weights[].tests` for the function.
+   - **tests, fixtures and helpers that reach a function:** `BIN/radaway check PACKAGE_DIR TESTS_DIR --files FILE --fallout --top 0 --json | jq '.fallout.weights[] | select(.function | endswith("NAME"))'`, then read `tests`.
    - **age and churn of a span:** `git -C REPO log -L START,END:FILE --format='%h %as %s' -s | head -20` and `git -C REPO blame -L START,END --date=short FILE`.
-   - **hotspots:** `BIN/radaway-hotspots REPO --suffix .py --top 10`.
+   - **hotspots:** `BIN/radaway check PACKAGE_DIR --history 500 --top 10 --json | jq .history`.
 3. When a question has more than 50 hits, report the count, the first 20, and that the list is truncated, because a wall of lines helps nobody.
 4. Spot-check three facts with `sed -n 'LINEp' FILE`, so nothing reported is misread.
 </workflow>
 
 <constraints>
 - Read-only. Run only:
-  - `BIN/radaway-astgrep scan` and `BIN/radaway-astgrep query`, which refuses `-U`, `--update-all`, `-r` and `--rewrite`;
+  - `BIN/radaway check`, and `BIN/radaway query`, which refuses `-U`, `--update-all`, `-r` and `--rewrite`;
   - `rg`, `jq`, `sed -n`, `head`, `wc`, `sort`, `uniq`;
-  - `git log`, `git blame`, `git show` and `git ls-files`;
-  - `BIN/radaway-hotspots` and `BIN/radaway-fallout`.
+  - `git log`, `git blame`, `git show` and `git ls-files`.
 
   Anything else needs the caller's approval.
 - Dispatch nobody. A hook refuses it.

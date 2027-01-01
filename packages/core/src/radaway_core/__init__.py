@@ -1,1 +1,1 @@
-"""The shared base of radaway: the rule pack, the ast-grep scan and the CLI scaffolding."""
+"""Everything radaway measures, and the report that records it, without a command line."""

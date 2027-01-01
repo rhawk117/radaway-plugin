@@ -7,20 +7,20 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from hypothesis import strategies as st
-from radaway_radengine.corpus.domain import Corpus, SourceFile
-from radaway_radengine.corpus.store import (
+from radaway_core.checks.detectors.discriminator import ScatteredDiscriminator
+from radaway_core.checks.detectors.domain import Limits
+from radaway_core.source.domain import Corpus, SourceFile
+from radaway_core.source.store import (
     collect_classes,
     collect_functions,
     detect_test,
     name_module,
 )
-from radaway_radengine.detectors.discriminator import ScatteredDiscriminator
-from radaway_radengine.detectors.domain import Limits
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from radaway_radengine.detectors.domain import Finding
+    from radaway_core.checks.detectors.domain import Finding
 
 
 def build_source(path: str, text: str) -> SourceFile:
