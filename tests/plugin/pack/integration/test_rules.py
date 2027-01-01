@@ -3,12 +3,13 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from radaway_astgrep import RulePack, RuleScanner
+from radaway_core.checks.pack.store import RulePack
+from radaway_core.checks.rules.scan import RuleScanner
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from radaway_astgrep import RuleHit
+    from radaway_core.checks.rules.domain import RuleHit
 
     from tests.plugin.pack.paths import PackPaths
 

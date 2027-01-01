@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from radaway_radengine.detectors.imports import (
+from radaway_core.checks.detectors.imports import (
     Placement,
     check_imports_only_modules,
     collect_edges,
@@ -12,8 +12,8 @@ from radaway_radengine.detectors.imports import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from radaway_radengine.corpus.domain import Corpus
-    from radaway_radengine.detectors.imports import ImportEdge
+    from radaway_core.checks.detectors.imports import ImportEdge
+    from radaway_core.source.domain import Corpus
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

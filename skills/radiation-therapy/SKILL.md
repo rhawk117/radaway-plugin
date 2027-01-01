@@ -2,9 +2,8 @@
 name: radiation-therapy
 argument-hint: '[path or base ref]'
 allowed-tools:
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-report *)
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-dosimeter *)
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-detect *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway report *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway check *)
 description: >-
   Pre-flight judgement on Python code you just wrote or changed, before you report the task as
   done. Builds a report in .radaway/ of every finding in the change, who owns it, and the fallout
@@ -40,20 +39,20 @@ In this file, BIN means:
 ${CLAUDE_PLUGIN_ROOT}/bin
 ```
 
-Pass that absolute path as BIN in every brief. The report tool is `BIN/radaway-report`, called REPORT_TOOL below; the gauge is `BIN/radaway-dosimeter`. Check `BIN/radaway-astgrep --help` works. If it does not, say so and stop: a judgement without the instruments is an opinion. The first run on a machine installs each launcher's dependencies through uv, so it can take a minute. If a launcher exits non-zero, show the last line of its error output and stop: everything after it rests on evidence that does not exist.
+Pass that absolute path as BIN in every brief. The report tool is `BIN/radaway report`, called REPORT_TOOL below; the gauge is `BIN/radaway check`. Check that `BIN/radaway --help` works. If it does not, say so and stop: a judgement without the instruments is an opinion. The first run on a machine installs the launcher's dependencies through uv, so it can take a minute. If it exits non-zero, show the last line of its error output and stop: everything after it rests on evidence that does not exist.
 
 ## Before starting
 
 - **Locate the code.**
   - REPO is the git root.
   - PACKAGE_DIR is the top-level package that holds your change (`src/NAME` or `NAME`).
-  - TESTS_DIR is its tests directory. When the package has none, pass the path it would have (`tests`) and say so: every function's fallout is then its own lines, and every correctness row starts as `missing test`.
+  - TESTS_DIR is its tests directory. When the package has none, pass the path it would have (`tests`) and say so: every function's fallout is then its own lines, and every correctness row starts as `missing test`. Leave it out of the `BIN/radaway check` commands, which refuse a path that does not exist.
   - The whole package is analysed even though only your files are judged, because the cross-file detectors and fallout need every call site and test.
 - **Get a scratch directory** with `mktemp -d`, outside REPO, called SCRATCH below, for briefs and notes.
 
 ## Procedure
 
-1. **Build the report.** Run `REPORT_TOOL judge REPO --package PACKAGE_DIR --tests TESTS_DIR`.
+1. **Build the report.** Run `REPORT_TOOL open REPO --package PACKAGE_DIR --tests TESTS_DIR`.
    - Add `--base REF` when the change is already committed, so committed work is judged too. REF is the commit before your work; on a feature branch, `git merge-base HEAD main` (or the repository's default branch).
    - It prints the state as JSON: `report` (the Markdown path, called REPORT below), the finding ids by status, and `problems`.
    - If the change list is empty, say there is nothing to judge, and stop.
@@ -94,7 +93,7 @@ Pass that absolute path as BIN in every brief. The report tool is `BIN/radaway-r
    - Re-record the section.
 
 6. **Fix each approved finding through the liquidator.** For each `pending` finding, in report order:
-   1. Take a scoped reading as the liquidator's baseline: `BIN/radaway-dosimeter PACKAGE_DIR --tests TESTS_DIR --files ALLOWED --save SCRATCH/before-ID.json`. ALLOWED is the finding's file plus any file the fix must touch.
+   1. Take a scoped reading as the liquidator's baseline: `BIN/radaway check PACKAGE_DIR TESTS_DIR --files ALLOWED --save SCRATCH/before-ID.json`. ALLOWED is the finding's file plus any file the fix must touch.
    2. Dispatch `radaway:liquidator` with MODE `fix` and the brief below. One finding per dispatch: two findings blend into one diff nobody can review.
    3. Do not take its report on trust:
       - `git diff --stat` must show only ALLOWED and new test files.
@@ -105,8 +104,7 @@ Pass that absolute path as BIN in every brief. The report tool is `BIN/radaway-r
       - blocked or rejected: `--status blocked --note "why"`, then ask the user whether to retry with a different brief or leave it. Dispatch the liquidator at most twice for one finding: a third brief is guessing, and the finding stays `blocked` with both reasons in the note.
 
 7. **Re-read and verify.**
-   - Run `REPORT_TOOL reread REPORT`. It takes the final reading and lists any finding still firing. A finding marked fixed that still fires is reopened, not argued with.
-   - Then run `REPORT_TOOL verify REPORT`. It must exit 0, meaning nothing pending, every required section filled, and no fake fixes. If it fails, do what its `problems` say, then verify again.
+   - Run `REPORT_TOOL verify REPORT`. When anything was marked fixed, it reads the code again first and lists any finding still firing: that one is reopened, not argued with. It must exit 0, meaning nothing pending, every required section filled, and no fake fixes. If it fails, do what its `problems` say, then verify again.
    - Run the repository's own linter and type checker on the changed files when the project defines them (`uv run --frozen ruff check FILES`, `uv run --frozen ty check FILES`), and the tests. Name any gate that does not exist rather than skipping it silently.
 
 ## Briefs for the liquidator

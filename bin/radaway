@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Runs the radaway command line (packages/cli) with Python 3.14 from uv.
+# uv installs the two packages from this plugin, editable, with the dependencies their
+# pyproject.toml files declare. The environment lives in uv's cache, so nothing is installed into
+# the repository under review and nothing is written into the plugin. --no-config keeps a uv
+# setting in the reviewed repository from changing what gets installed.
+# The first run on a machine downloads the dependencies.
+
+plugin_root() {
+  local bin_dir
+  bin_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+  printf '%s\n' "${CLAUDE_PLUGIN_ROOT:-${bin_dir%/*}}"
+}
+
+main() {
+  set -euo pipefail
+  local root
+  root=$(plugin_root)
+  exec env PYTHONDONTWRITEBYTECODE=1 uv run --no-config --no-project --python 3.14 \
+    --with-editable "${root}/packages/cli" -- python -m radaway_cli "$@"
+}
+
+main "$@"

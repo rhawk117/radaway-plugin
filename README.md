@@ -34,7 +34,7 @@ Each finding weighs what its severity or detector is worth in `weights.toml`. Th
 
 - A line is charged once, for its heaviest finding, because one fix usually clears them all. Findings about a whole file sit on its first line and are all charged.
 - Files that only pass names on (imports, a docstring and `__all__`) are left out of the code lines, because almost no rule can hit them.
-- With `--tests`, the tests count on both sides: their lines and their rule hits.
+- When the tests are among the paths, they count on both sides: their lines and their rule hits.
 
 The dose is graded by the stages of acute radiation sickness:
 
@@ -81,11 +81,11 @@ Reach is computed from a finding's sites, never labelled by hand:
 | You need | Why |
 | --- | --- |
 | [Claude Code](https://code.claude.com/docs/en/setup) | It loads the plugin. CI validates the plugin with Claude Code 2.1.346. |
-| [uv](https://docs.astral.sh/uv/getting-started/installation/) on your `PATH` | Every launcher and the roster hook start through `uv run`. |
+| [uv](https://docs.astral.sh/uv/getting-started/installation/) on your `PATH` | The launcher and the roster hook start through `uv run`. |
 | Python 3.14 | The packages require it. uv downloads it when it is missing. |
-| `git` | The agents read diffs and blame with it, and the skills check and commit fixes. The launchers read git history without it. |
-| Linux, macOS or WSL | The launchers are `bash` scripts. Native Windows is not supported. |
-| Network access on first use | uv downloads Python and each launcher's dependencies, ast-grep included, the first time. |
+| `git` | The agents read diffs and blame with it, and the skills check and commit fixes. The launcher reads git history without it. |
+| Linux, macOS or WSL | The launcher is a `bash` script. Native Windows is not supported. |
+| Network access on first use | uv downloads Python and radaway's dependencies, ast-grep included, the first time. |
 
 ast-grep is not a prerequisite: it ships with radaway as the pinned `ast-grep-cli` package, so nothing has to be on `PATH`.
 
@@ -178,21 +178,36 @@ Run `/radaway:detect-slop` and describe a smell in words or paste an example. It
 | --- | --- | --- |
 | `roster` | before every Agent call | keeps each radaway agent's dispatches inside its roster: the physician may dispatch only the geiger-counter, the others nobody; when the roster cannot run, a radaway agent's dispatch is refused and any other goes ahead |
 
-### Launchers
+### The `radaway` command
 
-Each launcher runs one package through `uv run --no-project`, so nothing is installed into the repository under review.
+`bin/radaway` runs the command line through `uv run --no-project`, so nothing is installed into the repository under review. One command measures, and its flags choose what:
 
-| Launcher | Package | What it prints |
-| --- | --- | --- |
-| `radaway-astgrep scan PATHS` | `astgrep` | one JSON hit per line, from radaway's rules and yours |
-| `radaway-astgrep query run ...` | `astgrep` | a read-only ast-grep query; every rewriting flag is refused |
-| `radaway-detect PACKAGE TESTS` | `radengine` | the detectors' findings and the principle each breaks, as JSON |
-| `radaway-fallout PACKAGE TESTS` | `fallout` | every function's weight with the tests and support it drags along |
-| `radaway-dosimeter PACKAGE --tests TESTS` | `dosimeter` | the dose, the grade, the heaviest findings and principles |
-| `radaway-hotspots REPO` | `history` | churn hotspots and co-change pairs from git history |
-| `radaway-report ...` | `report` | the report lifecycle: open, judge, survey, decide, record, verify |
-| `radaway-instructions ...` | `instructions` | instruction items, and the lint rules a repository has installed |
-| `radaway-packcheck noise CORPUS` | `packcheck` | hits per thousand code lines for each rule, against a limit |
+| Command | What it does |
+| --- | --- |
+| `radaway check PATHS` | runs every rule and detector over the paths, then prints the dose, the grade, the heaviest findings and why each of them rots |
+| `radaway query run ...` | a read-only ast-grep query; every rewriting flag is refused |
+| `radaway instructions REPO` | what the agent instruction files ask for, as numbered items; `--find TERM ...` searches the rules of the installed ruff, and its settings with `--settings` |
+| `radaway report open REPO` | starts a report: a change is judged by default, `--kind survey` ranks a whole package, `--kind rule` and `--kind linter` list what has to be settled |
+| `radaway report decide REPORT ID ...` | records what was decided on findings; a fix has to pass its `--gate` |
+| `radaway report record REPORT SECTION` | writes a section the procedure requires |
+| `radaway report verify REPORT` | reads the fixed code again and exits 1 while anything is pending, empty, ungated or still firing |
+
+The flags of `radaway check`:
+
+| Flag | Effect |
+| --- | --- |
+| `--files FILE ...` | count only these files, while still judging all the paths |
+| `--only NAME ...` | run only these rules and detectors; `--list` names them all |
+| `--fallout` | weigh each function with the tests, fixtures and helpers it drags along |
+| `--history N` | rank what changed most, and together, over the last N commits |
+| `--noise LIMIT` | exit 1 when a check fires more often than this per thousand code lines |
+| `--top N` | rows kept per list, 20 by default; 0 keeps all |
+| `--save FILE`, `--compare FILE` | keep a reading, and say how the next one differs |
+| `--json` | everything as one JSON object |
+
+```sh
+bin/radaway check src/shop tests --fallout --history 500
+```
 
 ## Development
 
@@ -211,7 +226,8 @@ make setup
 | `make lint` | the prek `lint` hook group on all files, without fixing anything |
 | `make typecheck` | ty alone |
 | `make test` | pytest on the `unit`, `agents` and `smoke` markers |
-| `make test.end-to-end` | every launcher, run from outside the repository |
+| `make test.end-to-end` | the launcher, run from outside the repository |
+| `make pack.expected` | rewrites the expected outputs of the planted fixtures, when a change to a rule or a detector is intended |
 | `make check` | lint, then test |
 | `make quality` | every prek hook, then every test not marked `integration`, as CI's quality job |
 
@@ -225,12 +241,11 @@ The pack obeys itself: a test runs every rule and detector over all of radaway's
 | --- | --- |
 | `.claude-plugin/plugin.json` | the plugin manifest; its version must match every `pyproject.toml` |
 | `agents/`, `skills/`, `hooks/` | the agents, the skills and the roster hook |
-| `bin/` | the launchers that ship with the plugin |
-| `packages/<name>/` | each shipped package, with its own `pyproject.toml`, `src/` and `tests/`: `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck` |
-| `harness/testkit/` | development only: the test support every package imports, and the planted fixtures in `fixtures/pack/` |
-| `harness/placement/` | development only: the experiment that tested whether placement drift predicts later fixes, with its result in `results.md` |
-| `harness/hidden-coupling/` | development only: the experiment that tested whether files that change together without importing each other predict later fixes, with its result in `results.md` |
-| `harness/study/` | development only: what the two experiments share, from reading a clone to the report tables |
+| `bin/radaway` | the launcher that ships with the plugin |
+| `packages/core/` | everything radaway knows, without a command line: `source` reads Python, `checks` holds the rules and detectors, `measures` the dose, fallout, history and noise, `report` the reports, `instructions` the instruction files |
+| `packages/cli/` | the `radaway` command: arguments in, printed results out |
+| `harness/testkit/` | development only: the test support both packages import, and the planted fixtures in `fixtures/pack/` |
+| `harness/study/` | development only: three experiments on whether a signal predicts later fixes (placement drift, hidden coupling and test burden), each with its result, and the clone reading and statistics they share |
 | `schemas/settings.schema.json` | the published schema for `config.json`; a test fails when it drifts from the code |
 | `tests/plugin/` | tests of the plugin as a whole: components, launchers, manifest, the self-check, the roster hook |
 | `evals/` | `claude plugin eval` cases |

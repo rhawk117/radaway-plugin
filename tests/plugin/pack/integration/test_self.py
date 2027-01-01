@@ -4,12 +4,12 @@ import itertools
 from typing import TYPE_CHECKING
 
 import pytest
-from radaway_astgrep import RuleScanner
-from radaway_radengine.corpus import load_corpus
-from radaway_radengine.detectors import Limits, build_suite
+from radaway_core.checks.detectors import Limits, build_suite
+from radaway_core.checks.rules.scan import RuleScanner
+from radaway_core.source import load_corpus
 
 if TYPE_CHECKING:
-    from radaway_radengine.detectors import DetectionReport
+    from radaway_core.checks.detectors import DetectionReport
 
     from tests.plugin.pack.paths import PackPaths
 

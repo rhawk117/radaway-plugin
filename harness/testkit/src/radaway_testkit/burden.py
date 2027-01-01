@@ -6,8 +6,8 @@ from textwrap import indent
 from typing import TYPE_CHECKING
 
 from hypothesis import strategies as st
-from radaway_test_burden.credits import FixCredit
-from radaway_test_burden.functions import FunctionMeasure, measure_source
+from radaway_study.test_burden.credits import FixCredit
+from radaway_study.test_burden.functions import FunctionMeasure, measure_source
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

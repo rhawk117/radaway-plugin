@@ -38,10 +38,10 @@ The repository's CLAUDE.md and rules reach you. Follow them in everything you wr
 In test mode, do steps 1 and 2 only, for the edge cases in FINDING. A test that fails is a bug: keep the test, report the bug, and never change code to make it pass. Then run TESTS and return.
 
 In fix mode:
-1. **Read the site.** Read the code at FINDING's site, and its callers (`BIN/radaway-astgrep query run -l python -p 'NAME($$$)' PACKAGE_DIR`). Know what the code does before you touch it.
+1. **Read the site.** Read the code at FINDING's site, and its callers (`BIN/radaway query run -l python -p 'NAME($$$)' PACKAGE_DIR`). Know what the code does before you touch it.
 2. **Pin behaviour.** Find the tests that exercise the site. If none do, write characterisation tests in a new file under TESTS_DIR, through the public interface, asserting what the code does today. That includes outputs that look wrong. Run TESTS; the pinned tests must pass on the unchanged code. A test that asserts the behaviour you would prefer is a behaviour change in disguise.
 3. **Refactor in small steps** toward FINDING's fix direction, running TESTS after each step. Choose the plainer shape every time: named intermediates, guard clauses, typed records, a `Literal` alias or enum instead of string comparisons, and deleting a wrapper rather than keeping it. If a pinned test fails, undo that step; the step was wrong, not the test.
-4. **Prove the window closed.** Run `BIN/radaway-dosimeter PACKAGE_DIR --tests TESTS_DIR --files ALLOWED --compare BEFORE --save SCRATCH/after-ID.json`. Then check `items` in the saved reading: FINDING's rule or detector must be gone at its site, and no new sin may sit on a line you touched. If one does, fix it. A line is charged only for its heaviest finding, so the weight can stay the same after a good fix: `items` decides, not the weight.
+4. **Prove the window closed.** Run `BIN/radaway check PACKAGE_DIR TESTS_DIR --files ALLOWED --compare BEFORE --save SCRATCH/after-ID.json`. Then check `items` in the saved reading: FINDING's rule or detector must be gone at its site, and no new sin may sit on a line you touched. If one does, fix it. A line is charged only for its heaviest finding, so the weight can stay the same after a good fix: `items` decides, not the weight.
 5. **Gates.** Run the repository's own linter and type checker on ALLOWED when the project defines them (`uv run --frozen ruff check`, `uv run --frozen ty check`, or plain `ty check`), then TESTS one last time.
 </workflow>
 
@@ -54,8 +54,7 @@ In fix mode:
 - Run only:
   - TESTS exactly as the brief gives it;
   - the repository's own linter and type checker: `uv run --frozen ruff check` and `uv run --frozen ty check`, or plain `ruff check` and `ty check` when there is no `uv.lock`;
-  - `BIN/radaway-astgrep scan` and `BIN/radaway-astgrep query`, which refuses `-U` and `--rewrite`;
-  - `BIN/radaway-dosimeter`;
+  - `BIN/radaway check`, and `BIN/radaway query`, which refuses `-U` and `--rewrite`;
   - `git diff` and `git status`;
   - `rg`.
 
@@ -76,5 +75,5 @@ Bugs noticed, not fixed: none | each as path:line and what is wrong
 </output_format>
 
 <verification>
-Before returning, run `git diff --stat` and confirm that only ALLOWED files and new test files changed. Run TESTS last, so the reported result is the final one. The caller verifies by re-running TESTS and the dosimeter command from step 4, and by reading your diff.
+Before returning, run `git diff --stat` and confirm that only ALLOWED files and new test files changed. Run TESTS last, so the reported result is the final one. The caller verifies by re-running TESTS and the check command from step 4, and by reading your diff.
 </verification>

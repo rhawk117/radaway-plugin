@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
-    from radaway_history.domain import Commit, Rename
+    from radaway_core.measures.history.domain import Commit, Rename
 
 FIX_WORDS = (
     'fix',

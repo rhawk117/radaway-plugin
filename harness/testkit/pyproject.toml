@@ -11,10 +11,7 @@ dependencies = [
     "msgspec>=0.22.0",
     "pytest>=9.1.1",
     "radaway-core",
-    "radaway-dosimeter",
-    "radaway-radengine",
-    "radaway-report",
-    "radaway-test-burden",
+    "radaway-study",
 ]
 
 [build-system]
@@ -23,7 +20,4 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 radaway-core = { workspace = true }
-radaway-dosimeter = { workspace = true }
-radaway-radengine = { workspace = true }
-radaway-report = { workspace = true }
-radaway-test-burden = { workspace = true }
+radaway-study = { workspace = true }

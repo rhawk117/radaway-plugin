@@ -5,10 +5,11 @@ import os
 from typing import TYPE_CHECKING
 
 import pytest
-from radaway_report.cli import create_report_app
+from radaway_cli.cli import create_radaway_app
+from radaway_cli.commands.report import create_report_app
 
 from tests.plugin.components.catalog import (
-    LAUNCHER,
+    COMMAND,
     PLUGIN_AGENT,
     REPORT_COMMAND,
     PluginCatalog,
@@ -32,9 +33,17 @@ AGENT_MODELS = frozenset(('claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-
 READ_ONLY_AGENTS = frozenset(('wasteland-physician', 'geiger-counter', 'ham-radio'))
 EDITING_TOOLS = frozenset(('Edit', 'Write'))
 
-
+PASSED_ON = 'query'
 AGENTS = frozenset(('wasteland-physician', 'geiger-counter', 'liquidator', 'ham-radio'))
 LAUNCHING_SKILLS = 5
+
+
+def list_known_flags(command: str) -> set[str]:
+    app = create_radaway_app()
+    for name in command.split():
+        app = app[name]
+    arguments = app.assemble_argument_collection()
+    return set(itertools.chain.from_iterable(argument.names for argument in arguments))
 
 
 @pytest.fixture
@@ -84,14 +93,22 @@ class TestSkills:
         mentioned = plugin_catalog.list_mentions(PLUGIN_AGENT)
         assert mentioned <= set(plugin_catalog.agents) | set(plugin_catalog.skills)
 
-    def test_every_launcher_named_in_the_text_exists(self, plugin_catalog: PluginCatalog) -> None:
-        assert plugin_catalog.list_mentions(LAUNCHER) <= set(plugin_catalog.launchers)
+    def test_every_command_named_in_the_text_exists(self, plugin_catalog: PluginCatalog) -> None:
+        assert plugin_catalog.list_mentions(COMMAND) <= set(create_radaway_app())
 
     def test_every_report_command_named_in_the_text_exists(
         self, plugin_catalog: PluginCatalog
     ) -> None:
-        commands = set(create_report_app().resolved_commands())
-        assert plugin_catalog.list_mentions(REPORT_COMMAND) <= commands
+        assert plugin_catalog.list_mentions(REPORT_COMMAND) <= set(create_report_app())
+
+    def test_every_flag_named_in_the_text_exists(self, plugin_catalog: PluginCatalog) -> None:
+        calls = (call for call in plugin_catalog.list_calls() if call.command != PASSED_ON)
+        unknown = {
+            call.command: missing
+            for call in calls
+            if (missing := call.flags.difference(list_known_flags(call.command)))
+        }
+        assert not unknown
 
     def test_every_launcher_is_executable(self, plugin_catalog: PluginCatalog) -> None:
         locked = {

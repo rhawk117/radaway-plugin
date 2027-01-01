@@ -59,8 +59,8 @@ Severity is also the dosimeter weight:
 - A metavariable used in two clauses must bind the same text (`$K` in the parameters and in the `**$K` call unify).
 - `constraints:` on a metavariable accept `kind`, `regex` and `not`. Constrain `kind: identifier` when the variable should be a bare name, or `$C` will also match a whole chained expression.
 - A pattern must parse as standalone code. Class-body fragments and `except` clauses on their own do not parse, so use `kind` plus `regex` for those.
-- Debug a node's shape with `BIN/radaway-astgrep query run -l python -p 'SNIPPET' --debug-query=cst`.
-- Try a rule file before it is saved with `BIN/radaway-astgrep query scan --inline-rules "$(cat RULE.yml)" PATHS`; once saved, run it alone with `BIN/radaway-astgrep scan --rule-filter '^RULE_ID$' PATHS`.
+- Debug a node's shape with `BIN/radaway query run -l python -p 'SNIPPET' --debug-query=cst`.
+- Try a rule file before it is saved with `BIN/radaway query scan --inline-rules "$(cat RULE.yml)" PATHS`; once saved, run it alone with `BIN/radaway check PATHS --only RULE_ID`.
 - A typed `*args` or `**kwargs` parameter is a `typed_parameter` whose child is a `list_splat_pattern` or `dictionary_splat_pattern`. A rule that counts parameters must treat it as the separator it is, or `def f(a, b, c, *rest: int)` reads as four positionals.
 
 ## Python node kinds the pack already relies on
@@ -70,4 +70,4 @@ Severity is also the dosimeter weight:
 ## Fixtures and noise
 
 - **Fixtures:** `fixtures/ID/bad.py` must fire and `fixtures/ID/clean.py` must stay silent. Keep them next to the rule, so whoever reads the rule later can rerun the proof.
-- **Noise:** measure hits per 1,000 lines on real code with `BIN/radaway-packcheck noise CORPUS --rule ID`, run from the repository so your settings load. The default limit is 5 per KLOC. Read at least five real hits by hand before accepting a rule. A rule that is right only half the time trains the reader to ignore all of them.
+- **Noise:** measure hits per 1,000 lines on real code with `BIN/radaway check CORPUS --only ID --noise 5`, run from the repository so your settings load. The limit is 5 per thousand code lines. Read at least five real hits by hand before accepting a rule. A rule that is right only half the time trains the reader to ignore all of them.

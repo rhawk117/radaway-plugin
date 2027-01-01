@@ -10,10 +10,10 @@ radaway is a Claude Code plugin, a Python uv workspace, that measures structural
 
 | Area | State |
 | --- | --- |
-| Packages | `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck`, plus four that are not shipped: `harness/testkit`, `harness/placement` (the placement drift experiment), `harness/hidden-coupling` (the hidden coupling experiment) and `harness/study` (what the two experiments share) |
+| Packages | `core` (everything radaway knows) and `cli` (the `radaway` command), plus two that are not shipped: `harness/testkit` and `harness/study` (the placement drift, hidden coupling and test burden experiments) |
 | Rule pack | 81 ast-grep rules, 5 of them for test files only (`tests.yml`); every rule carries one principle |
-| Detectors | 30 dynamically evaluated detectors in `radengine` (data clumps, tramp parameters, import cycles, `hidden-import`, `enum-spelled-values`, `defensive-none` and more) |
-| Tests | 816, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.3% coverage of statements and branches |
+| Detectors | 30 dynamically evaluated detectors in `checks/detectors` (data clumps, tramp parameters, import cycles, `hidden-import`, `enum-spelled-values`, `defensive-none` and more) |
+| Tests | 848, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.3% coverage of statements and branches |
 | Self-check | every rule and detector runs over the packages, the hooks, the source of every package under `harness/`, the CI scripts and all tests, with no hits |
 | Doses | package alone: httpx 9.39 Gy, SuperAGI 14.13 Gy, radaway 0.02 Gy; with tests: 10.45, 12.04 and 0.0 Gy |
 | Git | committed on `feat/` branches, which reach `main` through pull requests |
@@ -76,7 +76,7 @@ Combined:
 
 Thresholds are relative to the code being read: the top decile of its package (`statistics.quantiles`) or more than three median absolute deviations above the median. A fixed limit stays only as a floor.
 
-**Gate before it weighs in the dosimeter.** Within each file, take pairs of one function fixed later and one not, and score the share of pairs where the fixed one ranks higher on inputs (parameters plus the `self` attributes read) after code lines and cyclomatic complexity are removed from the ranks; a tie counts half and files weigh by their fixed functions. The verdict is the average over seven deciding packages with a 95% range from leaving out one file at a time. It passes when the average is at least 0.55 and the whole range is above 0.5, fails when the whole range is below 0.55, and otherwise cannot be told. Covering tests (coverage contexts) are no longer part of the gate. The rule is in `harness/test-burden/README.md`. It ran on 2026-12-15 and could not be told: the average was 0.536, with a range of 0.510 to 0.562 (`harness/test-burden/results.md`). Nothing ships on it.
+**Gate before it weighs in the dosimeter.** Within each file, take pairs of one function fixed later and one not, and score the share of pairs where the fixed one ranks higher on inputs (parameters plus the `self` attributes read) after code lines and cyclomatic complexity are removed from the ranks; a tie counts half and files weigh by their fixed functions. The verdict is the average over seven deciding packages with a 95% range from leaving out one file at a time. It passes when the average is at least 0.55 and the whole range is above 0.5, fails when the whole range is below 0.55, and otherwise cannot be told. Covering tests (coverage contexts) are no longer part of the gate. The rule is in `harness/study/test-burden/README.md`. It ran on 2026-12-15 and could not be told: the average was 0.536, with a range of 0.510 to 0.562 (`harness/study/test-burden/results.md`). Nothing ships on it.
 
 Known weak points: partition counts are heuristic and unannotated code is guessed at 2 per parameter; NPATH explodes, so only its logarithm is usable; hidden inputs are found by name, so a wrapper hides them.
 

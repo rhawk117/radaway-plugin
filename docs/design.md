@@ -18,18 +18,18 @@ AI-written Python, and human Python under deadline, rots in ways a linter cannot
 
 | Component | Role |
 | --- | --- |
-| `packages/core` | the shared cyclopts command line, code-line counting, the taxonomy (principle and reach), the settings and their schema |
-| `packages/astgrep` | the declarative rules (`assets/pack/rules/<language>/`), their weights and grades, the scanner and the read-only query command; ships ast-grep as a dependency |
-| `packages/radengine` | the dynamically evaluated rules: the corpus and 30 detectors; `radaway-detect` |
-| `packages/fallout` | each function weighed with its tests and test support; `radaway-fallout` |
-| `packages/dosimeter` | the dose per thousand code lines in grays, graded as radiation sickness |
-| `packages/history` | churn hotspots and co-change pairs from git history, read with pygit2 |
-| `packages/report` | judge, survey, open, decide, record, reread, verify, show |
-| `packages/instructions` | instruction files into numbered items; the installed lint catalog |
-| `packages/packcheck` | rule noise on real code; the fixtures' expected outputs |
+| `packages/core` | everything radaway knows, without a command line, in layers: |
+| core: `errors.py`, `util/`, `settings.py` | the error base, JSON, grouping, ranking, the one reachability walk, the settings and their schema |
+| core: `source/` | the list of Python files, code-line counting and the corpus (parsed files, functions, classes, calls) |
+| core: `checks/` | the 81 ast-grep rules and 30 detectors, joined in one `CheckSet`; the taxonomy (principle and reach), the weights and grades, the scanner and the read-only query; ships ast-grep as a dependency |
+| core: `measures/` | the dose per thousand code lines in grays, graded as radiation sickness; fallout; churn hotspots and files that change together, read with pygit2; rule noise |
+| core: `report/` | the reports under `.radaway/`: open, decide, record, verify |
+| core: `instructions/` | instruction files into numbered items; the installed lint catalog |
+| `packages/cli` | the `radaway` command: `check`, `query`, `instructions`, `report open`, `decide`, `record` and `verify` |
 | `agents/` | wasteland-physician, geiger-counter, liquidator, ham-radio |
 | `skills/` | radiation-therapy, treatment-plan, detect-slop, rules-to-linter, and the preloaded instruments skill |
-| `harness/testkit` | development only: test support and the planted fixtures |
+| `harness/testkit` | development only: test support, the planted fixtures and the writer of their expected outputs |
+| `harness/study` | development only: the three experiments and what they share |
 | `hooks/` | the dispatch roster (`roster.py`) and the shell hook that runs it within a time limit (`dispatch-hook.sh`) |
 
 ## Decisions
@@ -547,6 +547,41 @@ Doses now, in grays: httpx 9.39 alone and 10.45 with tests, SuperAGI 14.13 and 1
 - **The pack's rules sit in `rules/`,** without a folder per language. Rules are still read recursively, so a user's `rules/python/ID.yml` keeps working.
 - **`wasteland-physician` names files in another language** and leaves them out of the review. It used to write queries for them by hand.
 
+### 2027-01-01 (one core, one cli): two packages and seven commands
+
+Nine shipped packages became two, eight launchers became one, and 18 commands became seven. Entries before this one keep the names that were true when they were written.
+
+**Owner ruling: one core package and one for the command line.** `packages/core` holds the work, `packages/cli` the arguments, the printing and the exit codes. Only the cli depends on cyclopts. The plugin still ships as one install, so the nine packages never gave a user a smaller one; they gave us nine `pyproject.toml` files and imports between packages that nothing kept in order.
+
+**Owner ruling: the core is layered as `source`, `checks`, `measures`, beside `report`, `settings` and `instructions`.** The first merge kept the nine old package names as folders, and the owner called that layout uncohesive. The folders now follow the order of the calculation: read the code, find and price the debt, measure it, write it down. `tests/plugin/layers` fails when a layer imports one above it, or when the core imports cyclopts or the cli.
+
+**Rules and detectors are one thing to a user.** `checks/selection.py` joins them in a `CheckSet`, so `--only` takes the name of either, `--list` lists both, and no command asks which engine finds what.
+
+**Owner ruling: one `radaway` command, with "less command verbs and more flags".** The old launchers are gone and have no aliases.
+
+| Before | Now |
+| --- | --- |
+| `radaway-astgrep scan`, `radaway-detect`, `radaway-dosimeter` | `radaway check PATHS` |
+| `radaway-fallout` | `radaway check PATHS --fallout` |
+| `radaway-hotspots` | `radaway check PATHS --history COMMITS` |
+| `radaway-packcheck noise` | `radaway check PATHS --noise LIMIT` |
+| `radaway-astgrep query` | `radaway query` |
+| `radaway-instructions` with its two subcommands | `radaway instructions` |
+| `radaway-report judge` and `survey`, then `open` | `radaway report open`, with `--kind survey` for a whole package |
+| `radaway-report decide`, `record`, `verify` | `radaway report decide`, `record`, `verify` |
+| `radaway-report reread`, `show` | gone: `verify` reads the code again, and `report.md` is the view |
+| `radaway-packcheck expect` | `make pack.expected`, in `harness/testkit`, because only this repository has those fixtures |
+
+- **Findings never change the exit code of `check`.** 0 is done, 1 is a failure or a check over `--noise`, and 2 is wrong arguments, a missing path included.
+- **Something new to measure becomes a flag on `check`,** not a command.
+- **Skills and agents are held to the real command line.** A component test reads every command and every flag they name and fails on one that does not exist.
+
+**Files of two folders with one name are told apart.** A file was named from its root's parent, so `packages/core/tests/conftest.py` and `packages/cli/tests/conftest.py` were both `tests/conftest.py`. A detector finding in the second was reported in the first, and fallout lent the fixtures of one folder to the tests of the other. `open_source_roots` in `source/files.py` now names every file from the nearest folder the roots share when two of them have one name. Modules keep their names, so two modules with the same name still count as one in the import graph.
+
+**Owner ruling: the experiments share one package.** `harness/study` holds `placement`, `hidden_coupling` and `test_burden`. Nothing shipped uses it.
+
+**ast-grep stays.** 81 of the 111 checks are ast-grep rules. A user's own rule is a YAML file, and `detect-slop` writes and proves one without writing Python. The rules could be rewritten over `ast`, but each would become code of ours, and `radaway query` would have no pattern language.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -672,5 +707,5 @@ Checks before it ships: on held-out snippets it must rank comprehension time bet
 
 ## Status
 
-- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 819 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.4% coverage of statements and branches, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
+- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 848 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.3% coverage of statements and branches, and again at 1000 examples per property; `claude plugin validate --strict .` passes; `bin/radaway` starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
 - Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow's patch, minor and major paths, which have not run on GitHub; the workflow runs only from `main`.

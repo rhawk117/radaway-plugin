@@ -32,6 +32,10 @@ class Estimate:
     value: float
     error: float
 
+    @property
+    def margin(self) -> float:
+        return Z_95 * self.error
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Combined:

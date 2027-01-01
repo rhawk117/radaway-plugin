@@ -2,9 +2,8 @@
 name: treatment-plan
 argument-hint: '[package path, or physician finding ids]'
 allowed-tools:
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-report *)
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-dosimeter *)
-  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway-detect *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway report *)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway check *)
 description: >-
   Works through the debt in a Python package, or the findings of a wasteland-physician review. Builds a
   survey report in .radaway/ ranking every finding by weight removed per unit of fallout (the
@@ -39,20 +38,20 @@ In this file, BIN means:
 ${CLAUDE_PLUGIN_ROOT}/bin
 ```
 
-Pass that absolute path as BIN in every brief. The report tool is `BIN/radaway-report`, called REPORT_TOOL below. Check `BIN/radaway-astgrep --help` works, or say it is missing and stop. The first run on a machine installs each launcher's dependencies through uv, so it can take a minute. If a launcher exits non-zero, show the last line of its error output and stop: everything after it rests on evidence that does not exist.
+Pass that absolute path as BIN in every brief. The report tool is `BIN/radaway report`, called REPORT_TOOL below. Check `BIN/radaway --help` works, or say it is missing and stop. The first run on a machine installs the launcher's dependencies through uv, so it can take a minute. If it exits non-zero, show the last line of its error output and stop: everything after it rests on evidence that does not exist.
 
 ## Before starting
 
 - **Locate the code.**
   - REPO is the git root.
   - PACKAGE_DIR is the top-level package that holds the findings.
-  - TESTS_DIR is its tests directory.
+  - TESTS_DIR is its tests directory. When the package has none, pass the path it would have (`tests`) to the report tool, and leave it out of the `BIN/radaway check` commands, which refuse a path that does not exist.
 - **Check the tree.** Run `git status --porcelain`. If it is dirty, ask with AskUserQuestion whether to continue, because each fix becomes its own commit and the user's unrelated changes must not ride along.
 - **Get a scratch directory** with `mktemp -d`, outside REPO, called SCRATCH below.
 
 ## Procedure
 
-1. **Survey.** Run `REPORT_TOOL survey REPO --package PACKAGE_DIR --tests TESTS_DIR`. It prints the state as JSON, with `report` (the Markdown, REPORT below). Read REPORT in full.
+1. **Survey.** Run `REPORT_TOOL open REPO --kind survey --package PACKAGE_DIR --tests TESTS_DIR`. It prints the state as JSON, with `report` (the Markdown, REPORT below). Read REPORT in full.
    - When a physician report exists, map each of its F ids to the E id with the same file, line and signal. The signal is the rule id or detector in the physician's `signal` column; older reports carry it in the evidence column. A finding whose line moved since the review matches on file and signal alone; say so in the plan.
    - A physician finding with no E counterpart is one the tools cannot see (an agent-only judgement). Keep it in the plan with its F id.
 
@@ -81,7 +80,7 @@ Pass that absolute path as BIN in every brief. The report tool is `BIN/radaway-r
    - Queue the chosen findings: `REPORT_TOOL decide REPORT IDS --status pending --note "chosen by the user"`.
 
 4. **For each queued finding, in plan order:**
-   1. **Baseline.** `BIN/radaway-dosimeter PACKAGE_DIR --tests TESTS_DIR --files ALLOWED --save SCRATCH/before-ID.json`. ALLOWED is the finding's file plus the files its radius note names.
+   1. **Baseline.** `BIN/radaway check PACKAGE_DIR TESTS_DIR --files ALLOWED --save SCRATCH/before-ID.json`. ALLOWED is the finding's file plus the files its radius note names.
    2. **Dispatch.** Send `radaway:liquidator` the brief below with MODE `fix`. One finding per dispatch: two findings blend into one diff nobody can review.
    3. **Do not take its report on trust.**
       - `git diff --stat` must show only ALLOWED and new test files.
@@ -96,8 +95,8 @@ Pass that absolute path as BIN in every brief. The report tool is `BIN/radaway-r
    7. **Stop by the agreed rule.** When the stop rule triggers, mark the remaining queued findings `deferred` with the reason, and go to step 5.
 
 5. **Re-read and verify.**
-   - Run `REPORT_TOOL reread REPORT`. It takes the final whole-package reading and lists any finding still firing. A finding marked fixed that still fires gets reopened: fix it, or mark it `blocked` with the reason.
-   - Then run `REPORT_TOOL verify REPORT`. It must exit 0. If it does not, do what its `problems` say, then verify again.
+   - Run `REPORT_TOOL verify REPORT`. When anything was marked fixed, it reads the whole package again first and lists any finding still firing. That one gets reopened: fix it, or mark it `blocked` with the reason.
+   - It must exit 0. If it does not, do what its `problems` say, then verify again.
 
 ## Brief for the liquidator
 

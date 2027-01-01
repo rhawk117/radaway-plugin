@@ -9,15 +9,15 @@ from typing import TYPE_CHECKING
 
 import pygit2
 from pygit2 import GitError
-from radaway_history.domain import WHOLE_HISTORY, ReadOptions
-from radaway_history.store import create_history_reader
+from radaway_core.measures.history.domain import WHOLE_HISTORY, ReadOptions
+from radaway_core.measures.history.store import create_history_reader
 
 from radaway_study.errors import CloneLacksCommitError, CloneUnreadableError
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
 
-    from radaway_history.domain import Commit, CommitRange
+    from radaway_core.measures.history.domain import Commit, CommitRange
 
     from radaway_study.packages import StudyPackage
 

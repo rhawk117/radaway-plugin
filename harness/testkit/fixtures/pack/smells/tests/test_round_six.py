@@ -13,7 +13,7 @@ def test_packed(named, reading, whole):
 
 
 def test_packed_capture(code, capsys):
-    assert (code, 'ruff is not on PATH' in capsys.readouterr().err) == (EXIT_FAILED, True)
+    assert (code, 'ruff is not on PATH' in capsys.readouterr().err) == (ExitCode.FAILED, True)
 
 
 def test_all_files(copy, fixtures, names):
@@ -21,7 +21,7 @@ def test_all_files(copy, fixtures, names):
 
 
 def test_packed_list(code, items):
-    assert (code, [(item['identifier'], item['text']) for item in items]) == (EXIT_OK, [('I1', 'single quotes')],)
+    assert (code, [(item['identifier'], item['text']) for item in items]) == (ExitCode.PASSED, [('I1', 'single quotes')],)
 
 
 def test_sorted(found):

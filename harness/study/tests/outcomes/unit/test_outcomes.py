@@ -4,7 +4,7 @@ from collections import Counter
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from radaway_history.domain import Commit, Rename
+from radaway_core.measures.history.domain import Commit, Rename
 from radaway_study.outcomes import check_fix_subject, count_outcomes
 
 if TYPE_CHECKING:

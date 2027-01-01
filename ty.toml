@@ -3,19 +3,9 @@ python-version = "3.14"
 python-platform = "all"
 root = [
     "packages/core/src",
-    "packages/astgrep/src",
-    "packages/radengine/src",
-    "packages/fallout/src",
-    "packages/dosimeter/src",
-    "packages/history/src",
-    "packages/report/src",
-    "packages/instructions/src",
-    "packages/packcheck/src",
+    "packages/cli/src",
     "harness/testkit/src",
     "harness/study/src",
-    "harness/placement/src",
-    "harness/hidden-coupling/src",
-    "harness/test-burden/src",
     ".github/actions/test-suite",
     ".",
 ]

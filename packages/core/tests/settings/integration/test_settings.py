@@ -200,7 +200,8 @@ class TestRefusals:
 class TestSchema:
     def test_the_published_schema_is_the_generated_one(self, repository_root: Path) -> None:
         published = repository_root.joinpath('schemas', 'settings.schema.json')
-        assert json.loads(published.read_text(encoding='utf-8')) == build_settings_schema()
+        generated = json.dumps(build_settings_schema())
+        assert json.loads(published.read_text(encoding='utf-8')) == json.loads(generated)
 
     def test_defaults_need_no_file(self, tmp_path: Path) -> None:
         defaults = Configuration(root=tmp_path.resolve())
