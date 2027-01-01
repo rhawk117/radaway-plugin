@@ -458,6 +458,29 @@ Doses before (a149aee) and after, in grays:
 
 radaway alone reads 0.02 and not 0.0 because of one `dead-flexibility` finding in `packages/history/src/radaway_history/store.py`, whose option only the tests set. With the tests in scope, as the self-check reads it, it is gone.
 
+### 2026-12-31 (the idiom rules against the Python docs)
+
+Ten `python-agent-tools:peptalk` agents checked what the idiom rules advise against the Python 3.14 documentation, and the pack ran over seven packages as installed or cloned (pytest, cyclopts, hypothesis, mdformat, rich, httpx and SuperAGI, 200,714 lines). The owner ruled on the exact lines. Where this entry says otherwise, it supersedes the one above.
+
+- **Owner ruling: `flow-time-compare` reports wall-clock reads only.** It fires when a comparison contains `datetime.now`, `utcnow` or `today`, `date.today`, `time.time` or `time.time_ns`. It used to match names such as `_at` and `_time`, which also name counters (`_next_optimise_at`), and `time.monotonic()`, which its own note recommended. The docs say that only the difference between two monotonic readings is valid, so comparing one with a deadline built from another is sound. A wall-clock value stored in a variable first is missed.
+- **Owner ruling: `flow-check-then-use` fires only when the checked path is used.** The same path has to be opened, read, written, listed, copied, created, moved, deleted or passed to `stat`, in the condition, in a branch or below the `if` in the same block. `if path.is_file(): return path.parent` is no race. A use inside another function, or of `str(path)`, is missed.
+- **Owner ruling: `idiom-low-level` skips what pathlib cannot do.** `normpath`, `normcase`, `expandvars`, `commonpath`, `commonprefix`, `samestat` and `sameopenfile` have no counterpart in the pathlib docs. `while len(a) < len(b)` is no index loop and is skipped too.
+- **Owner ruling: `idiom-string-gymnastics` also flags a prefix or suffix cut off by hand.** `startswith` or `endswith` in the condition and a slice of the same text in the branch, which `removeprefix` and `removesuffix` do. Ruff's FURB188 found none of these lines. A tuple of prefixes is skipped, because `removeprefix` takes one string. The rule does not compare the length of the slice with the length of the prefix.
+- **Owner ruling: these stay reported.** `if item is not None` filters, `sum(1 for item in items)` without a condition, `for item in list(items)` when the body changes `items`, and string keys on a call result (`response.json()['message']`).
+- **Notes corrected where the docs disagree.** `max` returns the first of tied items and `sorted(...)[-1]` the last; `groupby` yields pairs whose groups can be read only once; `enumerate` over a window needs `islice` over `enumerate(items)` to keep the index. `idiom-count-with-ones` and `idiom-needless-copy` now also say what to do in the cases the owner kept.
+- **Not added.** `itertools.pairwise`, `datetime.utcnow` and a tuple for `startswith`: ruff reports every line found (RUF007, DTZ003, PIE810). `itertools.batched`: it returns tuples, and most of the 8 lines cut text or bytes.
+
+Hits before and after over the seven packages:
+
+| Rule | Before | After |
+| --- | --- | --- |
+| `flow-check-then-use` | 85 | 23 |
+| `flow-time-compare` | 39 | 7 |
+| `idiom-low-level` | 150 | 137 |
+| `idiom-string-gymnastics` | 64 | 91 |
+
+Doses now, in grays: httpx 9.31 alone and 10.4 with tests, SuperAGI 13.84 and 11.82, radaway 0.02 and 0.0.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.

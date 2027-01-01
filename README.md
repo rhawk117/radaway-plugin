@@ -21,9 +21,9 @@ Here is httpx 0.29 with its tests, read by the dosimeter:
 
 ```text
 Dosimeter: 10.4 Gy, grade 5 (lethal): Survival unlikely without cutting out the worst of it.
-weight 2867 from 1345 findings over 13786 code lines
+weight 2868 from 1345 findings over 13786 code lines
 heaviest: flow-literal-in-loop 363, test-parametrize 265, test-sequence-equality 252, idiom-list-handed-away 219, idiom-magic-literal 216
-principles broken: intention-revealing-names 1240, testability 573, kiss 442, dry 184, law-of-demeter 162
+principles broken: intention-revealing-names 1240, testability 567, kiss 454, dry 184, law-of-demeter 162
 ```
 
 One of those findings: `URL.scheme is switched on at 8 sites in 4 files`, a scattered discriminator that breaks tell-dont-ask with gamma reach.

@@ -118,10 +118,10 @@ rule:
 id: flow-time-compare
 language: Python
 severity: warning
-message: Time compared with a comparison operator.
+message: Wall clock read inside a comparison.
 metadata:
   principle: testability
-note: Wall clocks jump, time zones differ, and equality on floats never holds. Compare durations from a monotonic clock, or use an injected clock with an explicit deadline type. A test for None and a query on a model's column (`Order.created_at >= cutoff`) compare no clocks here and are not reported.
+note: No test can choose the moment this reads, and a wall clock can jump back between two readings. Measure a duration with time.monotonic(), and take a date or a deadline as a parameter or from an injected clock. A test for None and a query on a model's column (`Order.created_at >= date.today()`) are not reported.
 rule:
   kind: comparison_operator
   not:
@@ -135,16 +135,8 @@ rule:
   has:
     stopBy: end
     any:
-      - pattern: datetime.now($$$)
-      - pattern: datetime.utcnow()
-      - pattern: datetime.datetime.now($$$)
-      - pattern: date.today()
-      - pattern: time.time()
-      - pattern: time.monotonic()
-      - pattern: time.perf_counter()
-      - pattern: $X.timestamp()
-      - {kind: identifier, regex: '(?i)(?:_at|_time|timestamp|deadline|expires?|expiry|started|elapsed)$'}
-      - {kind: attribute, regex: '(?i)(?:_at|_time|timestamp|deadline|expires?|expiry)$'}
+      - kind: call
+        has: {field: function, regex: '^(?:(?:\w+\.)?(?:datetime\.(?:now|utcnow|today)|date\.today)|time\.time(?:_ns)?)$'}
 ---
 id: flow-check-then-use
 language: Python
@@ -152,21 +144,44 @@ severity: error
 message: Check-then-use on the filesystem (time of check vs time of use).
 metadata:
   principle: tell-dont-ask
-note: The file can change between the check and the use. Just do the operation and handle the failure.
+note: The file can change between the check and the use. Just do the operation and handle the failure, with mkdir(exist_ok=True), unlink(missing_ok=True), open(path, 'x') or except FileNotFoundError. A check whose path is not used afterwards, in the branches or below them, is not reported.
+utils:
+  path-use:
+    kind: call
+    any:
+      - has:
+          field: function
+          kind: attribute
+          all:
+            - has: {field: object, pattern: $P}
+            - has: {field: attribute, regex: '^(?:open|read_text|read_bytes|write_text|write_bytes|listdir|scandir|walk|iterdir|glob|rglob|stat|mkdir|makedirs|touch|copy|copy2|copyfile|copytree|move|rename|replace|unlink|remove|rmdir|removedirs|rmtree)$'}
+      - all:
+          - has: {field: function, regex: '^(?:\w+\.)*(?:open|read_text|read_bytes|write_text|write_bytes|listdir|scandir|walk|iterdir|glob|rglob|stat|mkdir|makedirs|touch|copy|copy2|copyfile|copytree|move|rename|replace|unlink|remove|rmdir|removedirs|rmtree)$'}
+          - has: {field: arguments, has: {pattern: $P}}
+  path-check:
+    all:
+      - any:
+          - pattern: os.path.exists($P)
+          - pattern: os.path.isfile($P)
+          - pattern: os.path.isdir($P)
+          - pattern: os.access($P, $$$)
+          - pattern: $P.exists()
+          - pattern: $P.is_file()
+          - pattern: $P.is_dir()
+      - inside:
+          kind: if_statement
+          field: condition
+          stopBy: end
+          any:
+            - has: {stopBy: end, matches: path-use}
+            - precedes: {stopBy: end, has: {stopBy: end, matches: path-use}}
 rule:
   kind: if_statement
   has:
     field: condition
     any:
-      - any: &checks
-          - pattern: os.path.exists($P)
-          - pattern: os.path.isfile($P)
-          - pattern: os.path.isdir($P)
-          - pattern: os.access($$$)
-          - pattern: $P.exists()
-          - pattern: $P.is_file()
-          - pattern: $P.is_dir()
-      - has: {stopBy: end, any: *checks}
+      - matches: path-check
+      - has: {stopBy: end, matches: path-check}
 ---
 id: flow-log-and-raise
 language: Python

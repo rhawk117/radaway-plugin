@@ -25,7 +25,7 @@ severity: warning
 message: Sorting where no order is needed.
 metadata:
   principle: kiss
-note: min, max, heapq or plain set/len do the job without O(n log n) and without implying order matters.
+note: min, max, heapq or plain set/len do the job without O(n log n) and without implying order matters. When several items share the largest key, max returns the first of them and sorted(...)[-1] the last, so check which one the caller needs.
 rule:
   any:
     - pattern: sorted($$$)[$I]
@@ -48,7 +48,7 @@ severity: warning
 message: Copy that nothing needs.
 metadata:
   principle: kiss
-note: Every copy is a question for the reader (who mutates this?) and work for the machine.
+note: Every copy is a question for the reader (who mutates this?) and work for the machine. A loop that copies its source because the body adds to it or removes from it should build the new collection instead of editing the one it reads.
 rule:
   any:
     - pattern: list([$$$])
@@ -68,7 +68,7 @@ severity: warning
 message: Dense string manipulation.
 metadata:
   principle: kiss
-note: Three chained string operations or split-then-index is parsing by hand. Use partition, a regex with names, or parse once into a type.
+note: Three chained string operations, split-then-index, or startswith followed by a slice of the same length is parsing by hand. Use partition or rpartition, removeprefix or removesuffix, a regex with names, or parse once into a type.
 rule:
   any:
     - pattern: next(iter($X.split($$$)), $D)
@@ -76,6 +76,25 @@ rule:
     - kind: call
       regex: '\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\([^()]*\)\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\([^()]*\)\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\('
       not: {inside: {kind: call, regex: '\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\([^()]*\)\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\([^()]*\)\.(?:split|rsplit|strip|lstrip|rstrip|replace|lower|upper|casefold|removeprefix|removesuffix|partition|rpartition|title)\('}}
+    - pattern: $TEXT[$CUT:]
+      inside:
+        kind: block
+        stopBy: end
+        inside:
+          any: [{kind: if_statement}, {kind: elif_clause}]
+          has: {field: condition, pattern: $TEXT.startswith($AFFIX)}
+    - pattern: $TEXT[:-$CUT]
+      inside:
+        kind: block
+        stopBy: end
+        inside:
+          any: [{kind: if_statement}, {kind: elif_clause}]
+          has: {field: condition, pattern: $TEXT.endswith($AFFIX)}
+    - pattern: $TEXT[$CUT:] if $TEXT.startswith($AFFIX) else $REST
+    - pattern: $TEXT[:-$CUT] if $TEXT.endswith($AFFIX) else $REST
+constraints:
+  CUT: {regex: '^(?:\d+$|len\()'}
+  AFFIX: {not: {kind: tuple}}
 ---
 id: idiom-low-level
 language: Python
@@ -83,15 +102,16 @@ severity: warning
 message: Hand-written low-level mechanics.
 metadata:
   principle: kiss
-note: Index arithmetic, os.path string juggling and manual counters are what enumerate, pathlib and slicing already own.
+note: Index arithmetic, os.path string juggling and manual counters are what enumerate, pathlib and slicing already own. normpath, normcase, expandvars, commonpath, commonprefix, samestat and sameopenfile are not reported, because pathlib has no counterpart for them.
 rule:
   any:
     - pattern: range(len($X))
     - pattern: os.path.$F($$$)
+      not: {regex: '^os\.path\.(?:normpath|normcase|expandvars|commonpath|commonprefix|samestat|sameopenfile)\('}
     - pattern: $X[len($X) - $N]
     - pattern: $X[::-1][$I]
     - kind: while_statement
-      has: {field: condition, pattern: $I < len($X)}
+      has: {field: condition, pattern: $I < len($X), not: {regex: '^len\('}}
 ---
 id: idiom-single-use-instance
 language: Python
@@ -228,10 +248,10 @@ rule:
 id: idiom-count-with-ones
 language: Python
 severity: info
-message: Counting with sum(1 for ... if ...).
+message: Counting with sum(1 for ...).
 metadata:
   principle: kiss
-note: A comparison is already 1 or 0. Sum the condition itself, so the reader sees what is counted rather than a 1 and a filter.
+note: A comparison is already 1 or 0. Sum the condition itself, so the reader sees what is counted rather than a 1 and a filter; wrap a condition that is not a real bool in bool(). With no condition, take len() of the collection.
 rule:
   kind: call
   all:
@@ -254,7 +274,7 @@ severity: warning
 message: enumerate over a slice.
 metadata:
   principle: kiss
-note: The slice copies the sequence and the index no longer matches the source, so every reader has to work out the offset. Enumerate the whole sequence with start=, take a window with itertools.islice, or pair neighbours with itertools.pairwise.
+note: The slice copies the sequence and the index no longer matches the source, so every reader has to work out the offset. Take itertools.islice over enumerate(items), which copies nothing and keeps the index of the source, or pair neighbours with itertools.pairwise. islice takes no negative positions.
 rule:
   kind: call
   all:
@@ -392,7 +412,7 @@ severity: warning
 message: Grouping by filling a dictionary of collections inside a loop.
 metadata:
   principle: kiss
-note: The loop, the key and the bucket are three things the reader assembles into "group by". Group with itertools.groupby over the items sorted by the same key, or with one shared helper that does.
+note: The loop, the key and the bucket are three things the reader assembles into "group by". Group with itertools.groupby over the items sorted by the same key, or with one shared helper that does. groupby yields pairs whose groups can be read only once, so build the mapping from them in one comprehension.
 rule:
   any:
     - pattern: $GROUPS[$KEY].append($ITEM)
