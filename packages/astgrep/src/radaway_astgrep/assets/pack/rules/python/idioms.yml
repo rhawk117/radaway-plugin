@@ -403,6 +403,10 @@ rule:
     - pattern: $GROUPS[$KEY].$PART.add($ITEM)
     - pattern: $GROUPS[$KEY].$PART.extend($ITEMS)
     - pattern: $GROUPS[$KEY].$PART.update($ITEMS)
+    - pattern: $GROUPS.setdefault($KEY, $EMPTY).append($ITEM)
+    - pattern: $GROUPS.setdefault($KEY, $EMPTY).add($ITEM)
+    - pattern: $GROUPS.setdefault($KEY, $EMPTY).extend($ITEMS)
+    - pattern: $GROUPS.setdefault($KEY, $EMPTY).update($ITEMS)
   inside: {stopBy: end, kind: for_statement}
 ---
 id: idiom-truthy-then-index
@@ -463,7 +467,7 @@ severity: warning
 message: Caller spells out empty values the callee should default.
 metadata:
   principle: dry
-note: Every caller has to know and repeat what "nothing" is for each field, and the next field added breaks them all. Give the fields defaults (default_factory for lists and dictionaries) and pass only what differs; if a group of fields is always empty together, it is a nested object.
+note: Every caller has to know and repeat what "nothing" is for each field, and the next field added breaks them all. Give the fields defaults (default_factory for lists and dictionaries) and pass only what differs; if a group of fields is always empty together, it is a nested object. None is not reported, because it often means "no limit" rather than "nothing".
 utils:
   empty-collection:
     any:
@@ -477,7 +481,7 @@ utils:
   empty-value:
     any:
       - matches: empty-collection
-      - regex: ^(?:''|""|0|0\.0|None)$
+      - regex: ^(?:''|""|0|0\.0)$
 rule:
   kind: argument_list
   any:

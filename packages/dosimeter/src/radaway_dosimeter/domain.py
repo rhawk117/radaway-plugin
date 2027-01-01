@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import msgspec
 from radaway_core.taxonomy import Principle, Reach
+from radaway_radengine.corpus.domain import FIRST_LINE
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -23,6 +24,10 @@ class Source(msgspec.Struct, frozen=True, kw_only=True):
     summary: str
     principle: Principle
     reach: Reach
+
+    @property
+    def is_whole_file(self) -> bool:
+        return self.line == FIRST_LINE
 
 
 class Reading(msgspec.Struct, frozen=True, kw_only=True):

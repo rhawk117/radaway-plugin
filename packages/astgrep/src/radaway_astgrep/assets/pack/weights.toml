@@ -35,6 +35,7 @@ comment-load = 1
 script-function = 4
 collection-operator = 3
 unmutated-list = 1
+hidden-import = 1
 accumulator-locals = 3
 enum-spelled-values = 1
 defensive-none = 1
@@ -73,6 +74,7 @@ verdict = "Survival unlikely without cutting out the worst of it."
 
 [note]
 import-cycle = "Modules that import each other cannot be understood, tested or moved apart. Extract what both need into a third module that imports neither."
+hidden-import = "An import inside a function hides a dependency from whoever reads the top of the module, and here no cycle needs it there. Move it up. Keep it inside only when the module is slow to load or optional."
 repeated-error-mapping = "The same exception is translated into the same error in several places, so the policy lives nowhere. Translate it once, at the boundary layer."
 implicit-state-machine = "An attribute walks through literal states set from several methods, so the legal transitions exist only in the reader's head. Declare the states as an enum and the transitions in one place."
 lonely-abstraction = "A base class or Protocol with one implementation and no test fake is indirection with nothing to vary. Inline it until a second implementation exists."

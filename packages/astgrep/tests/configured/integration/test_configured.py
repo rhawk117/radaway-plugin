@@ -1,20 +1,32 @@
-"""A configured scanner adds the user's rule folders, turns rules off and drops excluded paths."""
+"""A configured scanner adds rule folders and verbs, turns rules off and drops excluded paths."""
 
 import json
+import operator
 from typing import TYPE_CHECKING
 
 import pytest
 from radaway_astgrep import RuleScanner
 from radaway_astgrep.errors import RuleFileError
+from radaway_core.grouping import group_by
 from radaway_core.settings import load_configuration
 from radaway_core.taxonomy import Principle
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     from radaway_astgrep import RuleHit
 
+    type HitsByRule = Mapping[str, Sequence[RuleHit]]
+
+RULE_KEY = operator.attrgetter('rule_id')
+CLAIMS = """def adjudicate_claim(claim):
+    return claim
+
+
+def claim_total(claim):
+    return claim
+"""
 USER_RULE = """id: no-print-calls
 language: Python
 severity: error
@@ -35,11 +47,16 @@ class TestConfiguredScanner:
         root.joinpath('.git').mkdir(parents=True)
         root.joinpath('pkg', 'generated').mkdir(parents=True)
         root.joinpath('pkg', 'report.py').write_text("print('x')\n", encoding='utf-8')
+        root.joinpath('pkg', 'claims.py').write_text(CLAIMS, encoding='utf-8')
         root.joinpath('pkg', 'generated', 'table.py').write_text("print('y')\n", encoding='utf-8')
         folder = root.joinpath('.claude', 'radaway')
         folder.joinpath('rules').mkdir(parents=True)
         folder.joinpath('rules', 'printing.yml').write_text(USER_RULE, encoding='utf-8')
-        settings = {'exclude': ['pkg/generated/**'], 'disable': ['name-too-short']}
+        settings = {
+            'exclude': ['pkg/generated/**'],
+            'disable': ['name-too-short'],
+            'verbs': ['adjudicate'],
+        }
         folder.joinpath('config.json').write_text(json.dumps(settings), encoding='utf-8')
         return root
 
@@ -51,11 +68,20 @@ class TestConfiguredScanner:
     def hits(self, scanner: RuleScanner, repository: Path) -> Sequence[RuleHit]:
         return scanner.scan((repository.joinpath('pkg'),))
 
-    def test_only_the_users_rule_reports_a_hit(self, hits: Sequence[RuleHit]) -> None:
-        assert {hit.rule_id for hit in hits} == {'no-print-calls'}
+    @pytest.fixture
+    def by_rule(self, hits: Sequence[RuleHit]) -> HitsByRule:
+        return group_by(hits, RULE_KEY)
+
+    def test_the_users_rule_reports_a_hit(self, by_rule: HitsByRule) -> None:
+        printing = by_rule['no-print-calls']
+        assert {hit.path.name for hit in printing} == {'report.py'}
 
     def test_excluded_paths_are_dropped(self, hits: Sequence[RuleHit]) -> None:
-        assert {hit.path.name for hit in hits} == {'report.py'}
+        assert 'table.py' not in {hit.path.name for hit in hits}
+
+    def test_a_configured_verb_starts_a_function_name(self, by_rule: HitsByRule) -> None:
+        verbless = by_rule['name-missing-verb']
+        assert {hit.text for hit in verbless} == {'claim_total'}
 
     def test_the_users_rule_names_its_principle(self, scanner: RuleScanner) -> None:
         principles = scanner.load_principles()

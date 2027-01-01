@@ -121,14 +121,17 @@ severity: warning
 message: Time compared with a comparison operator.
 metadata:
   principle: testability
-note: Wall clocks jump, time zones differ, and equality on floats never holds. Compare durations from a monotonic clock, or use an injected clock with an explicit deadline type.
+note: Wall clocks jump, time zones differ, and equality on floats never holds. Compare durations from a monotonic clock, or use an injected clock with an explicit deadline type. A test for None and a query on a model's column (`Order.created_at >= cutoff`) compare no clocks here and are not reported.
 rule:
   kind: comparison_operator
   not:
-    inside:
-      kind: function_definition
-      stopBy: end
-      has: {field: name, regex: '^__(?:eq|ne|lt|le|gt|ge|hash)__$'}
+    any:
+      - inside:
+          kind: function_definition
+          stopBy: end
+          has: {field: name, regex: '^__(?:eq|ne|lt|le|gt|ge|hash)__$'}
+      - has: {kind: none}
+      - has: {kind: attribute, regex: '^(?:\w+\.)*[A-Z]\w*[a-z]\w*\.[a-z]\w*$'}
   has:
     stopBy: end
     any:

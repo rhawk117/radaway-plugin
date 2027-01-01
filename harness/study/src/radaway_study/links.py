@@ -1,14 +1,16 @@
 """The import links between the non-test modules of a package."""
 
-import ast
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from radaway_radengine.corpus.imports import resolve_module
-from radaway_radengine.detectors.imports import Placement, collect_edges
+from radaway_radengine.detectors.imports import (
+    Placement,
+    check_imports_only_modules,
+    collect_edges,
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Container, Iterator
+    from collections.abc import Iterator
 
     from radaway_radengine.corpus.domain import Corpus
     from radaway_radengine.detectors.imports import ImportEdge
@@ -18,15 +20,6 @@ if TYPE_CHECKING:
 class Link:
     importer: str
     imported: str
-
-
-def check_imports_only_modules(edge: ImportEdge, known: Container[str]) -> bool:
-    node = edge.node
-    if not isinstance(node, ast.ImportFrom):
-        return False
-    parent = resolve_module(edge.source, node)
-    names_modules = all(f'{parent}.{alias.name}' in known for alias in node.names)
-    return edge.target == parent and names_modules
 
 
 def build_link(edge: ImportEdge) -> Link:

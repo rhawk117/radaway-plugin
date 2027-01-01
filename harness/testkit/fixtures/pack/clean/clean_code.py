@@ -33,11 +33,13 @@ class Pod:
         return list(itertools.chain(self.init_statuses, self.main_statuses))
 
 
-def group_evidence(evidence: Iterable[Evidence]) -> dict[Level, list[Evidence]]:
-    grouped: dict[Level, list[Evidence]] = {}
-    for item in evidence:
-        grouped.setdefault(item.level, []).append(item)
-    return grouped
+def group_evidence(evidence: Iterable[Evidence]) -> dict[Level, Sequence[Evidence]]:
+    ordered = sorted(evidence, key=read_level)
+    return {level: tuple(group) for level, group in itertools.groupby(ordered, key=read_level)}
+
+
+def read_level(item: Evidence) -> Level:
+    return item.level
 
 
 def sum_weights(evidence: Iterable[Evidence]) -> int:

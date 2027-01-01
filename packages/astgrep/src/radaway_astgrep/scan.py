@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 
 CONFIG_ERROR = 2
 ERROR_SEVERITY = 'error'
+VERB_RULE = 'name-missing-verb'
 DETAIL_LENGTH = 600
 HIT_DECODER = msgspec.json.Decoder(RuleHit)
 
@@ -64,9 +65,12 @@ class RuleScanner:
         configured = {rule.rule_id: rule.principle for rule in rules}
         return {**self.pack.load_principles(), **configured}
 
+    def check_known_verb(self, hit: RuleHit) -> bool:
+        return hit.rule_id == VERB_RULE and hit.first_word in self.configuration.settings.verbs
+
     def check_kept(self, line: str) -> bool:
         hit = HIT_DECODER.decode(line)
-        return not self.configuration.check_excluded(hit.path)
+        return not (self.check_known_verb(hit) or self.configuration.check_excluded(hit.path))
 
     def run_scan(self, arguments: Sequence[str]) -> Sequence[str]:
         disabled = tuple(f'--off={name}' for name in self.configuration.settings.disable)

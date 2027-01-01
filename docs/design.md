@@ -20,7 +20,7 @@ AI-written Python, and human Python under deadline, rots in ways a linter cannot
 | --- | --- |
 | `packages/core` | the shared cyclopts command line, code-line counting, the taxonomy (principle and reach), the settings and their schema |
 | `packages/astgrep` | the declarative rules (`assets/pack/rules/<language>/`), their weights and grades, the scanner and the read-only query command; ships ast-grep as a dependency |
-| `packages/radengine` | the dynamically evaluated rules: the corpus and 28 detectors; `radaway-detect` |
+| `packages/radengine` | the dynamically evaluated rules: the corpus and 29 detectors; `radaway-detect` |
 | `packages/fallout` | each function weighed with its tests and test support; `radaway-fallout` |
 | `packages/dosimeter` | the dose per thousand code lines in grays, graded as radiation sickness |
 | `packages/history` | churn hotspots and co-change pairs from git history, read with pygit2 |
@@ -413,6 +413,51 @@ The owner left test burden on 2026-12-20. The earlier entries stay as written; t
 - **What this supersedes.** The 2026-12-14 entry's 'Test burden comes next, ahead of the shared code map' and its 'The work waits until after test burden' are no longer true, and the scattered-discriminator wait on test burden is over (built 2026-12-19). The 2026-12-15 entry's 'What follows is the owner's to name' no longer names test burden as open. The planned test-burden section and 'Where to start' now say test burden was left here.
 - **harness/test-burden stays as history.** Nothing the plugin ships uses it: no file under `packages/`, `bin/`, `skills/`, `agents/` or `hooks/` imports it. `radaway_testkit`'s `burden.py` still depends on `radaway-test-burden` as development-only support, and that edge is unchanged.
 
+### 2026-12-31 (feedback from a large codebase): what the dose counts, and four noisy rules
+
+A session on a large codebase judged about 70 of 786 findings wrong and sent five requests. Each claim was checked against the code first, and all five held. Where this entry says otherwise, it supersedes the older ones.
+
+What the dose counts:
+
+- **A line is charged once, for its heaviest finding.** Several findings on one line usually go with one fix, and summing them rewarded clearing cheap repeats. `weight`, `by_kind` and `by_principle` come from the charged findings. `findings` and `items` keep every finding with its own weight, so a report or the liquidator can still see that one is gone. Findings about a whole file sit on line 1 by convention and have nothing to do with each other, so line 1 is exempt and all of them are charged.
+- **Files that only pass names on are left out of the code lines.** A file with only imports, a docstring and `__all__`, also under an `if`, holds almost nothing a rule can hit, so it diluted the dose. When a scope holds only such files, their lines count, so the division still works.
+- **Owner ruling: tests count both ways.** `--tests` added the tests' lines to the divisor but scanned only the package with the rules. Tests now count with their lines and their rule hits. The rejected option was to leave tests out of both. Test files nested inside the package are read once.
+- **Side effect, accepted with the ruling.** A survey now lists the rule hits in tests: 1,345 findings on httpx instead of 659. They have no fallout, so they can rank above findings in the package.
+- **Readings saved before this change do not compare with readings taken after it.** Take a new baseline.
+
+Rules and detectors:
+
+- **`import-cycle` checks the import graph.** It reported every project import inside a function as a possible cycle. It now reports one only when the same import at the top of the module would close a cycle, counting the parent packages Python loads on the way. Two such imports that close a cycle only together are each reported as closing none; a scan after moving the first one catches the second.
+- **Owner ruling: the rest are `hidden-import`.** A new detector, the 29th, with weight 1 under `kiss`. The owner picked the name.
+- **Owner ruling: `verbs` in `config.json`.** A list of verbs `name-missing-verb` also accepts. It adds up across the three settings layers like the other lists. `follow`, `upsert`, `hold`, `interpret` and `forget` joined the built-in list.
+- **Owner ruling: `idiom-empty-keyword-arguments` skips `None`.** This reverses the 2026-12-12 ruling that kept it firing, because `None` often means "no limit". `''`, `0` and empty containers still fire.
+- **Owner ruling: `idiom-manual-grouping` also flags `setdefault`.** `groups.setdefault(key, []).append(item)` in a loop groups by hand as much as `groups[key].append(item)` does. Our own `build_class_lineage` did it and now uses `group_pairs`.
+- **`flow-time-compare` skips `is None` and `Model.column`.** A None test reads no clock, and a comparison on a class attribute builds a query.
+
+Counts before and after, on the packages without their tests:
+
+| Package | `import-cycle` before | `import-cycle` after | `hidden-import` |
+| --- | --- | --- | --- |
+| pytest (`_pytest`) | 50 | 16 | 32 |
+| cyclopts | 75 | 39 | 36 |
+| hypothesis | 66 | 47 | 14 |
+| rich | 42 | 32 | 10 |
+| SuperAGI | 18 | 11 | 7 |
+| mdformat | 2 | 0 | 2 |
+| httpx | 1 | 1 | 0 |
+
+The sums are lower where one import line used to be reported twice (hypothesis) and where an import only names submodules, which no longer counts as an import of the package itself (pytest: one cycle and one import inside a function). Other rules: `flow-time-compare` went from 18 to 5 on rich and from 38 to 25 on hypothesis; `idiom-empty-keyword-arguments` from 21 to 14 on pytest; `idiom-manual-grouping` from 2 to 10 on cyclopts, 17 to 23 on hypothesis and 2 to 4 on pytest.
+
+Doses before (a149aee) and after, in grays:
+
+| Code | Alone, before | Alone, after | With tests, before | With tests, after |
+| --- | --- | --- | --- | --- |
+| httpx 0.29.0 | 13.08 | 9.26 | 7.02 | 10.4 |
+| SuperAGI c3c1982 | 18.83 | 13.88 | 14.15 | 11.86 |
+| radaway `packages/*/src` | 0.02 | 0.02 | 0.0 | 0.0 |
+
+radaway alone reads 0.02 and not 0.0 because of one `dead-flexibility` finding in `packages/history/src/radaway_history/store.py`, whose option only the tests set. With the tests in scope, as the self-check reads it, it is gone.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -539,5 +584,5 @@ Checks before it ships: on held-out snippets it must rank comprehension time bet
 
 ## Status
 
-- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 798 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.3% coverage of statements and branches, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
+- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 816 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.3% coverage of statements and branches, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
 - Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow's patch, minor and major paths, which have not run on GitHub; the workflow runs only from `main`.

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from radaway_dosimeter.scope import build_reading_scope, resolve_paths
+from radaway_dosimeter.scope import build_reading_scope
 from radaway_dosimeter.services import create_dosimeter
 from radaway_fallout.weighing import weigh_package
 
@@ -32,8 +32,7 @@ class Scope:
         measured = build_reading_scope(
             packages=(self.package,), tests=(self.tests,), files=self.files
         )
-        packages = resolve_paths((self.package,))
-        dosimeter = create_dosimeter(scanner=scanner, scope=measured, packages=packages)
+        dosimeter = create_dosimeter(scanner=scanner, scope=measured)
         return dosimeter.take_reading()
 
     def weigh_functions(self) -> Sequence[Weight]:

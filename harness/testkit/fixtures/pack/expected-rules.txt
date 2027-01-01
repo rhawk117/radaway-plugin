@@ -57,6 +57,8 @@ flow-single-if-loop smells/flow_extra.py:8
 flow-single-if-loop smells/round_four.py:54
 flow-time-compare smells/catalog_bad.py:78
 flow-time-compare smells/catalog_bad.py:78
+flow-time-compare smells/round_eight.py:21
+flow-time-compare smells/round_eight.py:25
 flow-trailing-if-loop smells/catalog_bad.py:49
 flow-trailing-if-loop smells/round_five.py:69
 flow-wide-try smells/flow_extra.py:19
@@ -66,6 +68,7 @@ idiom-count-with-ones smells/round_four.py:50
 idiom-count-with-ones smells/round_three.py:36
 idiom-dunder-not-tuple smells/round_four.py:11
 idiom-dunder-not-tuple smells/round_four.py:15
+idiom-empty-keyword-arguments smells/round_eight.py:29
 idiom-empty-keyword-arguments smells/round_five.py:34
 idiom-empty-keyword-arguments smells/ryan_examples.py:36
 idiom-enumerate-slice smells/round_four.py:41
@@ -90,6 +93,8 @@ idiom-magic-literal relational/shop/billing.py:90
 idiom-magic-literal smells/catalog_bad.py:128
 idiom-magic-literal smells/catalog_bad.py:128
 idiom-magic-literal smells/catalog_bad.py:65
+idiom-manual-grouping smells/round_eight.py:16
+idiom-manual-grouping smells/round_eight.py:9
 idiom-manual-grouping smells/round_five.py:24
 idiom-mutable-global smells/catalog_bad.py:8
 idiom-needless-copy smells/catalog_bad.py:109

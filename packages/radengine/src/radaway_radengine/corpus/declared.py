@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from radaway_core.graphs import AdjacencyEdges, walk_reachable
-from radaway_core.grouping import group_by
+from radaway_core.grouping import group_by, group_pairs
 
 from radaway_radengine.corpus.scope import read_tail_name, walk_statements
 
@@ -119,8 +119,8 @@ def map_member_annotations(info: ClassInfo) -> dict[str, ast.expr | None]:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ClassLineage:
     classes: Mapping[str, Sequence[ClassInfo]] = field(default_factory=dict)
-    bases: Mapping[str, set[str]] = field(default_factory=dict)
-    subclasses: Mapping[str, set[str]] = field(default_factory=dict)
+    bases: Mapping[str, Sequence[str]] = field(default_factory=dict)
+    subclasses: Mapping[str, Sequence[str]] = field(default_factory=dict)
 
     def list_lineage(self, name: str) -> set[str]:
         family = walk_reachable((name,), AdjacencyEdges(adjacency=self.subclasses))
@@ -153,14 +153,24 @@ class ClassLineage:
         return filter(None, map(self.pick_class, declared))
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Derivation:
+    subclass: str
+    base: str
+
+
+def list_derivations(info: ClassInfo) -> Iterator[Derivation]:
+    return (Derivation(subclass=info.name, base=base) for base in info.base_names)
+
+
 def build_class_lineage(classes: Sequence[ClassInfo]) -> ClassLineage:
-    bases: dict[str, set[str]] = {}
-    subclasses: dict[str, set[str]] = {}
-    for info in classes:
-        bases.setdefault(info.name, set()).update(info.base_names)
-        for base in info.base_names:
-            subclasses.setdefault(base, set()).add(info.name)
-    return ClassLineage(classes=group_by(classes, NAME_KEY), bases=bases, subclasses=subclasses)
+    listed = map(list_derivations, classes)
+    derivations = tuple(itertools.chain.from_iterable(listed))
+    return ClassLineage(
+        classes=group_by(classes, NAME_KEY),
+        bases=group_pairs((link.subclass, link.base) for link in derivations),
+        subclasses=group_pairs((link.base, link.subclass) for link in derivations),
+    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

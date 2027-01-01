@@ -14,7 +14,7 @@ Your rules never go into radaway's own source: a plugin update replaces it. They
 
 Inside the folder, a rule is `rules/LANGUAGE/ID.yml` and its fixtures are `fixtures/ID/bad.EXT` and `fixtures/ID/clean.EXT`. Rules are read recursively, so the language folder is for people, but keep it: it is how radaway's own pack is laid out too.
 
-The same folder can hold `config.json`, which `/schemas/settings.schema.json` in the radaway repository describes: `exclude` (glob patterns relative to the repository), `disable` (rule ids and detector names), `limits` (detector thresholds) and `weights`. A `disable` entry turns a rule off, yours or radaway's.
+The same folder can hold `config.json`, which `/schemas/settings.schema.json` in the radaway repository describes: `exclude` (glob patterns relative to the repository), `disable` (rule ids and detector names), `verbs` (extra verbs `name-missing-verb` accepts), `limits` (detector thresholds) and `weights`. A `disable` entry turns a rule off, yours or radaway's.
 
 | the smell needs | write |
 |---|---|

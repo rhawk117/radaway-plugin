@@ -1,12 +1,20 @@
 """What an import statement brings into a module, resolved to module names."""
 
 import ast
+import itertools
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
 
     from radaway_radengine.corpus.domain import SourceFile
+
+
+PACKAGE_JOIN = '{}.{}'
+
+
+def list_loaded_modules(module: str) -> Iterator[str]:
+    return itertools.accumulate(module.split('.'), PACKAGE_JOIN.format)
 
 
 def resolve_module(source: SourceFile, node: ast.ImportFrom) -> str:

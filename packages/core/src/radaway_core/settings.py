@@ -72,6 +72,10 @@ type AccumulatorLocals = Annotated[
 type SchemaReference = Annotated[str, msgspec.Meta(description='the schema this file follows')]
 type ExcludedPatterns = Annotated[list[str], msgspec.Meta(description='globs never measured')]
 type DisabledNames = Annotated[list[str], msgspec.Meta(description='rules and detectors to skip')]
+type Verb = Annotated[str, msgspec.Meta(pattern='^[a-z]+$')]
+type KnownVerbs = Annotated[
+    list[Verb], msgspec.Meta(description='verbs name-missing-verb accepts besides its own')
+]
 
 
 class SettingsError(RadawayError):
@@ -115,6 +119,7 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, forbid_unknown_fields=
     schema: SchemaReference = msgspec.field(name='$schema', default='')
     exclude: ExcludedPatterns = msgspec.field(default_factory=list)
     disable: DisabledNames = msgspec.field(default_factory=list)
+    verbs: KnownVerbs = msgspec.field(default_factory=list)
     limits: Limits = msgspec.field(default_factory=Limits)
     weights: WeightOverrides = msgspec.field(default_factory=WeightOverrides)
 
@@ -133,6 +138,7 @@ def read_layer(file: Path) -> Layer:
 class LayeredSettings:
     exclude: dict[str, None] = field(default_factory=dict)
     disable: dict[str, None] = field(default_factory=dict)
+    verbs: dict[str, None] = field(default_factory=dict)
     limits: dict[str, int] = field(default_factory=dict)
     severity: dict[str, int] = field(default_factory=dict)
     detector: dict[str, int] = field(default_factory=dict)
@@ -141,8 +147,10 @@ class LayeredSettings:
         weights = layer.get('weights', {})
         excluded = layer.get('exclude', ())
         disabled = layer.get('disable', ())
+        verbs = layer.get('verbs', ())
         self.exclude.update(dict.fromkeys(excluded))
         self.disable.update(dict.fromkeys(disabled))
+        self.verbs.update(dict.fromkeys(verbs))
         self.limits.update(layer.get('limits', {}))
         self.severity.update(weights.get('severity', {}))
         self.detector.update(weights.get('detector', {}))
@@ -150,8 +158,13 @@ class LayeredSettings:
     def build_settings(self) -> Settings:
         weights = WeightOverrides(severity=self.severity, detector=self.detector)
         limits = msgspec.convert(self.limits, Limits)
-        exclude = list(self.exclude)
-        return Settings(exclude=exclude, disable=list(self.disable), limits=limits, weights=weights)
+        return Settings(
+            exclude=list(self.exclude),
+            disable=list(self.disable),
+            verbs=list(self.verbs),
+            limits=limits,
+            weights=weights,
+        )
 
 
 def locate_global_folder() -> Path:

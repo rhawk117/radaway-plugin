@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 import pytest
 from radaway_astgrep import RuleScanner
 from radaway_core.settings import Configuration, Settings
-from radaway_dosimeter.scope import build_reading_scope, resolve_paths
-from radaway_dosimeter.services import create_dosimeter
+from radaway_dosimeter.scope import build_reading_scope
+from radaway_dosimeter.services import create_dosimeter, select_charged
 from radaway_dosimeter.store import load_reading, save_reading
 from radaway_testkit.files import write_file
 
@@ -26,9 +26,7 @@ def take_reading(
     package: Path, tests: Path, *, files: Sequence[Path] = (), scanner: RuleScanner | None = None
 ) -> Reading:
     scope = build_reading_scope(packages=(package,), tests=(tests,), files=files)
-    dosimeter = create_dosimeter(
-        scanner=scanner or RuleScanner(), scope=scope, packages=resolve_paths((package,))
-    )
+    dosimeter = create_dosimeter(scanner=scanner or RuleScanner(), scope=scope)
     return dosimeter.take_reading()
 
 
@@ -43,8 +41,16 @@ class TestReading:
         billing = shop_package.joinpath('billing.py')
         return take_reading(shop_package, shop_tests, files=(billing,))
 
-    def test_the_weight_adds_up_to_the_items(self, whole_reading: Reading) -> None:
-        assert whole_reading.weight == sum(item.weight for item in whole_reading.items)
+    def test_the_weight_adds_up_to_the_charged_items(self, whole_reading: Reading) -> None:
+        charged = select_charged(whole_reading.items)
+        assert whole_reading.weight == sum(item.weight for item in charged)
+
+    def test_the_tallies_add_up_to_the_weight(self, whole_reading: Reading) -> None:
+        assert sum(whole_reading.by_kind.values()) == whole_reading.weight
+        assert sum(whole_reading.by_principle.values()) == whole_reading.weight
+
+    def test_every_finding_is_kept_as_an_item(self, whole_reading: Reading) -> None:
+        assert whole_reading.findings == len(whole_reading.items)
 
     def test_items_are_ordered_by_place(self, whole_reading: Reading) -> None:
         backwards = {
@@ -67,6 +73,49 @@ class TestReading:
         target = tmp_path.joinpath('reading.json')
         save_reading(whole_reading, target)
         assert load_reading(target) == whole_reading
+
+
+class TestWhatCounts:
+    code = 'LIMIT = 3\n\n\ndef read_total(x):\n    return x + LIMIT\n'
+    test_code = 'def test_total():\n    assert all([True])\n'
+    exports = "from pkg.totals import read_total\n\n__all__ = ('read_total',)\n"
+
+    @pytest.fixture
+    def package(self, tmp_path: Path) -> Path:
+        package = tmp_path.joinpath('pkg')
+        write_file(package.joinpath('totals.py'), self.code)
+        return package
+
+    @pytest.fixture
+    def tests(self, tmp_path: Path) -> Path:
+        tests = tmp_path.joinpath('tests')
+        write_file(tests.joinpath('test_totals.py'), self.test_code)
+        return tests
+
+    @pytest.fixture
+    def bare(self, package: Path, tests: Path) -> Reading:
+        return take_reading(package, tests)
+
+    @pytest.mark.regression
+    def test_a_rule_hit_in_a_test_counts(self, bare: Reading) -> None:
+        assert 'test-assert-all' in {item.kind for item in bare.items}
+
+    @pytest.mark.regression
+    def test_an_export_file_leaves_the_dose_alone(
+        self, bare: Reading, package: Path, tests: Path
+    ) -> None:
+        write_file(package.joinpath('__init__.py'), self.exports)
+        assert take_reading(package, tests).dose == bare.dose
+
+    def test_export_files_alone_still_have_lines(self, tmp_path: Path) -> None:
+        package = tmp_path.joinpath('only')
+        write_file(package.joinpath('__init__.py'), self.exports)
+        assert take_reading(package, tmp_path.joinpath('none')).code_lines == 2
+
+    def test_tests_inside_the_package_are_read_once(self, package: Path, tmp_path: Path) -> None:
+        nested = package.joinpath('tests')
+        write_file(nested.joinpath('test_totals.py'), self.test_code)
+        assert take_reading(package, nested) == take_reading(package, tmp_path.joinpath('none'))
 
 
 class TestUnreadablePaths:

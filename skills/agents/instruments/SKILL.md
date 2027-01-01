@@ -28,9 +28,9 @@ Every launcher runs its package through `uv` with Python 3.14, which uv download
 | Command | Answers |
 | --- | --- |
 | `BIN/radaway-astgrep scan PATHS` | smells at one site, one JSON hit per line. Exit code 1 means error-severity hits were found, not that the scan failed. One rule: add `--rule-filter '^RULE_ID$'` |
-| `BIN/radaway-detect PACKAGE_DIR TESTS_DIR [--top N] [--only NAME ...]` | cross-file debt no linter can see, as JSON: `counts` per detector, then `findings`. `--list-detectors` names all 23 |
+| `BIN/radaway-detect PACKAGE_DIR TESTS_DIR [--top N] [--only NAME ...]` | cross-file debt no linter can see, as JSON: `counts` per detector, then `findings`. `--list-detectors` names all 29 |
 | `BIN/radaway-fallout PACKAGE_DIR TESTS_DIR [--files FILE ...] [--top N]` | each function's weight: its own lines plus every test that reaches it and the fixtures, helpers, setup methods and fakes those tests use. Tests reaching it only through other code are counted apart as reachable |
-| `BIN/radaway-dosimeter PACKAGE_DIR --tests TESTS_DIR [--files FILE ...] [--save F] [--compare F]` | the gauge: the weight of every finding per thousand code lines, in grays (Gy), graded as radiation sickness: subclinical (under 1), mild, moderate, severe, very severe, lethal (over 8). It also lists the principles broken most. `--files` counts only those files while still judging the whole package |
+| `BIN/radaway-dosimeter PACKAGE_DIR --tests TESTS_DIR [--files FILE ...] [--save F] [--compare F]` | the gauge: the weight of the heaviest finding on each line, per thousand code lines, in grays (Gy), graded as radiation sickness: subclinical (under 1), mild, moderate, severe, very severe, lethal (over 8). It also lists the principles broken most. `--files` counts only those files while still judging the whole package |
 | `BIN/radaway-astgrep query run -l LANG -p 'PATTERN' PATHS` | a read-only ast-grep query; `query scan --inline-rules RULE PATHS` for a rule with relational parts |
 | `BIN/radaway-hotspots REPO [--suffix .py] [--top N]` | churn hotspots and co-change pairs from git history |
 
