@@ -26,7 +26,7 @@ markers = [
     "smoke: runs an entry-point concept through real resources (a command line over a real repository)",
     "unit: uses fakes and memory only",
     "integration: touches real git, a child process, ast-grep or the filesystem",
-    "e2e: runs the plugin from outside, through a bin/radaway-* launcher in a child process",
+    "e2e: runs the plugin from outside, through bin/radaway in a child process",
     "regression: tests something which previously failed before",
     "agents: test case markers focused on AI code generation quality",
 ]
