@@ -38,8 +38,7 @@ def describe_adjustment(controls: Sequence[Measure]) -> str:
 
 
 def describe_removed(controls: Sequence[Measure]) -> str:
-    labels = tuple(control.label for control in controls)
-    if not labels:
+    if not (labels := tuple(control.label for control in controls)):
         return ''
 
     subject = format_sentence(join_labels(labels))

@@ -27,8 +27,7 @@ def check_readable(store: Store | None, *, ready: bool) -> bool:
 
 
 def read_long(store: Store, key: str) -> str | None:
-    found = store.read(key)
-    if not found:
+    if not (found := store.read(key)):
         return None
 
     if found.isspace():

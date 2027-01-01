@@ -4,14 +4,22 @@ from collections.abc import Sequence
 
 import msgspec
 
+INSTRUCTION_KIND = 'instruction'
+
 
 class InstructionItem(msgspec.Struct, frozen=True, kw_only=True):
     identifier: str
     file: str
     line: int
     heading: str
-    text: str
+    summary: str = msgspec.field(name='text')
     apply_to: str
+    kind: str = INSTRUCTION_KIND
+
+    @property
+    def note(self) -> str:
+        scope = f'; applies to {self.apply_to}' if self.apply_to else ''
+        return f'under "{self.heading}"{scope}'
 
 
 class ReportState(msgspec.Struct, frozen=True, kw_only=True):

@@ -93,8 +93,7 @@ class NoneTest:
         return declared and check_same(relation.left, self.subject)
 
     def check_emptiness(self, condition: ast.expr) -> bool:
-        relation = read_relation(condition)
-        if not relation:
+        if not (relation := read_relation(condition)):
             return self.check_truth_test(condition)
 
         return self.check_length_test(relation) or self.check_value_test(relation)

@@ -141,8 +141,7 @@ def find_closing(lines: Sequence[str]) -> int:
 
 def read_apply_to(lines: Sequence[str]) -> str:
     found = (APPLY_TO.match(line.strip()) for line in lines)
-    match = next(filter(None, found), None)
-    if match is None:
+    if (match := next(filter(None, found), None)) is None:
         return NO_APPLY_TO
 
     value = str(match.group(VALUE_GROUP))

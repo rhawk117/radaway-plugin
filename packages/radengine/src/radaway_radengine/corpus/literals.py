@@ -84,12 +84,10 @@ def pick_next_name(orders: Sequence[Sequence[str]]) -> str | None:
 
 
 def merge_orders(orders: Sequence[Sequence[str]]) -> Sequence[str] | None:
-    pending = tuple(filter(None, orders))
-    if not pending:
+    if not (pending := tuple(filter(None, orders))):
         return ()
 
-    chosen = pick_next_name(pending)
-    if chosen is None:
+    if (chosen := pick_next_name(pending)) is None:
         return None
 
     advanced = tuple(drop_name(order, chosen) for order in pending)

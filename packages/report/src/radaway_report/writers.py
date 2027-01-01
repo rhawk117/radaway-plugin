@@ -187,8 +187,7 @@ def render_body(report: Report) -> Iterator[str]:
 
 
 def render_notice(report: Report) -> Sequence[str]:
-    pending = report.list_with_status(Status.PENDING)
-    if not pending:
+    if not (pending := report.list_with_status(Status.PENDING)):
         return ()
     return (f'**{len(pending)} item(s) await a decision.**', BLANK)
 

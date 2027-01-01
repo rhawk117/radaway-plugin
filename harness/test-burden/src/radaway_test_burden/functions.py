@@ -136,7 +136,7 @@ def enter_scope(node: ast.AST, scope: Scope) -> Scope:
         prefix = f'{scope.prefix}{node.name}.'
         return Scope(owner=node, prefix=prefix, receiver=pick_receiver(node, scope))
 
-    return Scope(owner=scope.owner, prefix=scope.prefix, receiver=scope.receiver)
+    return scope
 
 
 def iter_functions(tree: ast.Module) -> Iterator[Placed]:

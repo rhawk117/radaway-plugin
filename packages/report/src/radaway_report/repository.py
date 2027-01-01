@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from radaway_report.snapshot import Snapshot
     from radaway_report.spans import LineSpan
 
-EXCLUDED = ('.radaway/', '.claude/radaway/local/')
+EXCLUDED = frozenset(('.radaway/', '.claude/radaway/local/'))
 HEAD_REVISION = 'HEAD'
 DETACHED_BRANCH = 'detached'
 PYTHON_SUFFIX = '.py'
@@ -102,8 +102,7 @@ class Repository:
     def register_exclusion(self) -> None:
         exclude = locate_common_directory(Path(self.git.path)).joinpath('info', 'exclude')
         lines = read_lines(exclude)
-        missing = tuple(entry for entry in EXCLUDED if entry not in lines)
-        if not missing:
+        if not (missing := sorted(EXCLUDED.difference(lines))):
             return
 
         exclude.parent.mkdir(parents=True, exist_ok=True)

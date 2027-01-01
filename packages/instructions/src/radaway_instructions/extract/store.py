@@ -1,7 +1,7 @@
 """Finds the agent instruction files in a repository and reads them into numbered items."""
 
 import itertools
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING
 
 from radaway_instructions.extract.domain import Item, read_frontmatter, read_passages
@@ -38,10 +38,8 @@ class FilePassage:
         return Item(
             identifier=f'I{number}',
             file=self.file,
-            line=self.passage.line,
-            heading=self.passage.heading,
-            text=self.passage.text,
             apply_to=self.apply_to,
+            **asdict(self.passage),
         )
 
 

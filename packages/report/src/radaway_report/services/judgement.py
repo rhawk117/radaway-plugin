@@ -9,7 +9,7 @@ import msgspec
 from radaway_report.domain import Owner, ReportKind
 from radaway_report.services.baseline import SourceKey, read_baseline, read_source_key
 from radaway_report.services.compose import assign_identifiers, rank_owned, start_report
-from radaway_report.services.evidence import build_finding, gather_evidence
+from radaway_report.services.evidence import assign_owner, gather_evidence
 from radaway_report.services.instruments import summarize_reading
 
 if TYPE_CHECKING:
@@ -53,8 +53,8 @@ class Judgement:
         return Owner.YOURS if touched or key not in self.baseline.sources else Owner.NEIGHBOURHOOD
 
     def build_owned_finding(self, source: Source) -> Finding:
-        placement = self.evidence.place_source(source)
-        return build_finding(source, placement, self.classify_owner(source))
+        placed = self.evidence.place_source(source)
+        return assign_owner(placed, self.classify_owner(source))
 
     def list_findings(self) -> Sequence[Finding]:
         drafts = map(self.build_owned_finding, self.evidence.reading.items)
@@ -90,8 +90,7 @@ class Judgement:
 
 
 def build_judgement(subject: Subject) -> Report:
-    files = subject.repository.list_changed(subject.base, subject.scopes)
-    if not files:
+    if not (files := subject.repository.list_changed(subject.base, subject.scopes)):
         return start_report(subject, ReportKind.JUDGEMENT, ())
 
     change = Change(files=files, hunks=subject.repository.read_hunks(subject.base, files))
@@ -104,7 +103,7 @@ def build_judgement(subject: Subject) -> Report:
 
 
 def build_finding_key(finding: Finding) -> SourceKey:
-    return SourceKey(kind=finding.kind, file=finding.file, summary=finding.summary)
+    return msgspec.convert(finding, SourceKey, from_attributes=True)
 
 
 def list_residue(report: Report, sources: Sequence[Source]) -> Sequence[str]:

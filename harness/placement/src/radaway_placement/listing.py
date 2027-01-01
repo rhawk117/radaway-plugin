@@ -58,8 +58,7 @@ class Lister:
         return self.root.joinpath(corpus_path).as_posix()
 
     def describe(self, source: SourceFile) -> ListedModule | None:
-        drift = self.layout.measure_drift(source.module)
-        if drift is None:
+        if (drift := self.layout.measure_drift(source.module)) is None:
             return None
 
         counts = self.layout.count_importer_folders(source.module)

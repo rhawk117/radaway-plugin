@@ -56,8 +56,7 @@ class Layout:
         return Counter(self.folders[importer] for importer in self.read_importers(module))
 
     def measure_drift(self, module: str) -> int | None:
-        importers = self.read_importers(module)
-        if not importers:
+        if not (importers := self.read_importers(module)):
             return None
 
         first, *others = {self.folders[importer] for importer in importers}
@@ -65,8 +64,7 @@ class Layout:
         return measure_folder_distance(self.folders[module], deepest)
 
     def measure_move_gain(self, module: str) -> float | None:
-        importers = self.read_importers(module)
-        if not importers:
+        if not (importers := self.read_importers(module)):
             return None
 
         counts = self.count_importer_folders(module)
@@ -75,8 +73,7 @@ class Layout:
         return (current - best) / len(importers)
 
     def measure_outside_share(self, module: str) -> float | None:
-        others = self.read_neighbours(module)
-        if not others:
+        if not (others := self.read_neighbours(module)):
             return None
 
         own = self.folders[module]

@@ -20,7 +20,7 @@ AI-written Python, and human Python under deadline, rots in ways a linter cannot
 | --- | --- |
 | `packages/core` | the shared cyclopts command line, code-line counting, the taxonomy (principle and reach), the settings and their schema |
 | `packages/astgrep` | the declarative rules (`assets/pack/rules/<language>/`), their weights and grades, the scanner and the read-only query command; ships ast-grep as a dependency |
-| `packages/radengine` | the dynamically evaluated rules: the corpus and 29 detectors; `radaway-detect` |
+| `packages/radengine` | the dynamically evaluated rules: the corpus and 30 detectors; `radaway-detect` |
 | `packages/fallout` | each function weighed with its tests and test support; `radaway-fallout` |
 | `packages/dosimeter` | the dose per thousand code lines in grays, graded as radiation sickness |
 | `packages/history` | churn hotspots and co-change pairs from git history, read with pygit2 |
@@ -515,6 +515,29 @@ Hits, with the number of projects among the 18 that have at least one:
 
 Doses now, in grays: httpx 9.31 alone and 10.4 with tests, SuperAGI 13.87 and 11.85, radaway 0.02 and 0.0.
 
+### 2027-01-01 (values stored to be tested, merged dicts and field copies)
+
+The owner showed three pieces of our own code the pack was silent about: a dict built from three unpacked ones, a function that copied nine of ten fields by hand, and a call stored on one line and tested on the next. The owner ruled on the scope, the thresholds and the names.
+
+- **Owner ruling: `stdlib-assign-then-if` replaces `stdlib-match-then-if`.** It covers any call or `await`, not only a regex match, when the next statement is an `if` on that name alone: `name`, `not name`, `is None` or `is not None`. A name read again after the `if` is reported too. This reverses "an assignment expression after any call" under "Not added" in the entry above. A statement over 70 characters is skipped, because the joined line gets too long, and so is an `if` that assigns the name again, which is a default.
+- **ty decides the form of the fix, not whether there is one.** `truthiness-test-of-none-union` refuses `if not (chosen := pick(...))` on `str | None` and accepts `if (chosen := pick(...)) is None`. The rule's note gives both.
+- **Owner ruling: `stdlib-unpacked-merge` reports a dict built only from three or more unpacked ones.** The fix is `dict(ChainMap(last, middle, first))`: the first mapping wins in a `ChainMap`, so the order is reversed. The result has the same items in the same order. Two unpacked dicts stay the advice of `stdlib-copy-then-update`, and a dict with keys of its own is skipped.
+- **Owner ruling: `field-by-field-copy` is a detector, with `limits.copied_fields` (3).** It reports a function whose last statement returns a new object or a dict, when at least that many fields, and at least half of all, are `name=source.name` or `name=source['name']` from one source. Only the last `return` is read, so an object built first and returned by name is missed.
+- **Our own code.** 23 stored calls, one merged dict and ten field copies are fixed. `msgspec.convert(source, Target, from_attributes=True)` does most of the copies. It takes about 2.3 µs against 0.3 µs by hand, and none of these functions runs in a hot loop. `convert_item`, `build_finding` and the class `Placement` are gone.
+- **Known overlap with `dense-line`.** In 95 of the 2,324 lines found, joining the two lines puts more than four expressions on one, often for a query chain or a lambda. There the call belongs in a function of its own.
+
+Hits over the 25 projects of the entry above, with the number of projects that have at least one:
+
+| Name | Severity or weight | 18 old projects | Seven newer packages |
+| --- | --- | --- | --- |
+| `stdlib-assign-then-if` | info | 1,978 in 17 | 346 in 7 |
+| `stdlib-unpacked-merge` | info | 1 in 1 | 1 in 1 |
+| `field-by-field-copy` | 2 | 21 in 7 | 31 in 4 |
+
+youtube-dl alone has 1,274 of the stored calls. The rule reports 2.7 lines per thousand, under the noise limit of 5.
+
+Doses now, in grays: httpx 9.39 alone and 10.45 with tests, SuperAGI 14.13 and 12.04, radaway 0.02 and 0.0.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -641,5 +664,5 @@ Checks before it ships: on held-out snippets it must rank comprehension time bet
 
 ## Status
 
-- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 816 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.3% coverage of statements and branches, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
+- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 819 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.4% coverage of statements and branches, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
 - Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow's patch, minor and major paths, which have not run on GitHub; the workflow runs only from `main`.

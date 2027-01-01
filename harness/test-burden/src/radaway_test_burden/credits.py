@@ -182,8 +182,7 @@ class PatchView:
         if touched is None:
             return None
 
-        found = self.index.find_named(self.trace.path, touched.name)
-        if found is None:
+        if (found := self.index.find_named(self.trace.path, touched.name)) is None:
             return None
 
         return Hit(path=found.path, name=found.name, how='name')
@@ -199,8 +198,7 @@ class PatchView:
         if touched and touched.name in self.silent:
             return None
 
-        traced = self.find_traced(self.trace.origins.get(line))
-        if traced is not None:
+        if (traced := self.find_traced(self.trace.origins.get(line))) is not None:
             return Hit(path=traced.path, name=traced.name, how='blame')
 
         return self.find_name_hit(touched)
