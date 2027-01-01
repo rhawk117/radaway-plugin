@@ -67,7 +67,7 @@ These checks find issues covered by their advisory sources and configured polici
 - **The launchers.** `bin/radaway-*` start the plugin's Python packages with `uv run --no-project`. The first run on a machine downloads the dependencies the packages pin, from PyPI, into uv's cache. Nothing is installed into the repository under review. The instruments read source files, read git history through libgit2 and run `ast-grep`; they do not execute the code they read.
 - **The gate.** `radaway-report decide ... --status fixed --gate COMMAND` runs COMMAND in the repository root, split by shell rules but not through a shell, and refuses to record the fix when it fails. The skills pass the test command the user agreed to. Treat a gate like any command you approve: it runs with your privileges.
 - **The liquidator.** The liquidator agent edits files. The skills hand it a list of allowed files and then check `git diff --stat` against that list before they accept its work; the agent itself never stages or commits. Commits happen only through the skills, after the user agrees.
-- **The lint catalog.** `radaway-instructions catalog` runs the repository's own `ruff` (through `uv run --frozen` when the repository has a `uv.lock`) or `node` with `eslint`, both from the repository under review. Run it only in repositories whose tooling you trust.
+- **The lint catalog.** `radaway-instructions catalog` runs the repository's own `ruff`, through `uv run --frozen` when the repository has a `uv.lock`. Run it only in repositories whose tooling you trust.
 
 ## Local working state
 

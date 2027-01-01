@@ -12,7 +12,7 @@ Your rules never go into radaway's own source: a plugin update replaces it. They
 | repository | `REPO/.claude/radaway/` | everyone who works in the repository | yes |
 | just you | `REPO/.claude/radaway/local/` | you, in this repository | no; radaway adds it to `.git/info/exclude` |
 
-Inside the folder, a rule is `rules/LANGUAGE/ID.yml` and its fixtures are `fixtures/ID/bad.EXT` and `fixtures/ID/clean.EXT`. Rules are read recursively, so the language folder is for people, but keep it: it is how radaway's own pack is laid out too.
+Inside the folder, a rule is `rules/ID.yml` and its fixtures are `fixtures/ID/bad.py` and `fixtures/ID/clean.py`. Rules are read recursively, so a folder below `rules/` works too.
 
 The same folder can hold `config.json`, which `/schemas/settings.schema.json` in the radaway repository describes: `exclude` (glob patterns relative to the repository), `disable` (rule ids and detector names), `verbs` (extra verbs `name-missing-verb` accepts), `limits` (detector thresholds) and `weights`. A `disable` entry turns a rule off, yours or radaway's.
 
@@ -38,7 +38,7 @@ rule:
 
 - `id` is kebab-case and must not collide with radaway's own: avoid the `flow-`, `idiom-`, `name-`, `stdlib-`, `test-` and `type-` prefixes.
 - `metadata.principle` is required, and radaway refuses a rule without it. It is one of: `dry`, `yagni`, `kiss`, `single-responsibility`, `law-of-demeter`, `tell-dont-ask`, `fail-fast`, `testability`, `intention-revealing-names`.
-- `language` is any language ast-grep supports; the rule only runs on files of that language.
+- `language` is always `Python`. radaway refuses a rule for any other language, and the scan stops with the rule's id.
 
 Severity is also the dosimeter weight:
 - `error` (5): broken behaviour, such as a swallowed failure or a race. It needs near-zero false positives.
@@ -69,5 +69,5 @@ Severity is also the dosimeter weight:
 
 ## Fixtures and noise
 
-- **Fixtures:** `fixtures/ID/bad.EXT` must fire and `fixtures/ID/clean.EXT` must stay silent. Keep them next to the rule, so whoever reads the rule later can rerun the proof.
+- **Fixtures:** `fixtures/ID/bad.py` must fire and `fixtures/ID/clean.py` must stay silent. Keep them next to the rule, so whoever reads the rule later can rerun the proof.
 - **Noise:** measure hits per 1,000 lines on real code with `BIN/radaway-packcheck noise CORPUS --rule ID`, run from the repository so your settings load. The default limit is 5 per KLOC. Read at least five real hits by hand before accepting a rule. A rule that is right only half the time trains the reader to ignore all of them.

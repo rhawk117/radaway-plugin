@@ -1,11 +1,10 @@
 """The catalog asks the repository's own ruff, and says so when a linter cannot answer."""
 
-import shutil
 from typing import TYPE_CHECKING
 
 import pytest
 from radaway_instructions.catalog import LintRepository, Query, create_catalog_router
-from radaway_instructions.errors import EslintMissingError, LinterMissingError
+from radaway_instructions.errors import LinterMissingError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -66,11 +65,3 @@ class TestCatalog:
         monkeypatch.setenv('PATH', str(repository.root))
         with pytest.raises(LinterMissingError, match='ruff is not on PATH'):
             router.dispatch('ruff-rules', repository, Query(terms=('print',), deep=False))
-
-    def test_eslint_missing_from_the_repository_is_named(
-        self, router: CatalogRouter, repository: LintRepository
-    ) -> None:
-        if shutil.which('node') is None:
-            pytest.skip('node is not installed')
-        with pytest.raises(EslintMissingError):
-            router.dispatch('eslint-rules', repository, Query(terms=('quotes',), deep=False))

@@ -538,6 +538,15 @@ youtube-dl alone has 1,274 of the stored calls. The rule reports 2.7 lines per t
 
 Doses now, in grays: httpx 9.39 alone and 10.45 with tests, SuperAGI 14.13 and 12.04, radaway 0.02 and 0.0.
 
+### 2027-01-01 (Python only): no support for other languages
+
+**Owner ruling: radaway reads Python and nothing else.** Every rule and detector already did. This removes the parts that were ready for more, and supersedes "Rules per language" of 2026-12-12 (later).
+
+- **The lint catalog asks ruff only.** `eslint-rules` is gone, and with it the only use of `node`. `rules-to-linter` leaves an instruction about another language in its file, as "stays".
+- **A rule of the user's own for another language is refused.** ast-grep would run it, but radaway would weigh its hits against Python lines only. The scan stops with the rule's id and language.
+- **The pack's rules sit in `rules/`,** without a folder per language. Rules are still read recursively, so a user's `rules/python/ID.yml` keeps working.
+- **`wasteland-physician` names files in another language** and leaves them out of the review. It used to write queries for them by hand.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -549,13 +558,12 @@ Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each it
 | libcst | fallout's name resolution (`resolve.py`, the import tables, receiver guessing, `read_tail_name`), the hand-built parent map, the mutation index in `bodies.py` | qualified and fully qualified names from scope analysis instead of guesses, so fewer ambiguous references; the liquidator could apply fixes as codemods that keep formatting | speed: a concrete tree with metadata is much slower than `ast`, so only fallout and the fixer move, not every detector |
 | grimp | the import-cycle detector's graph building and `read_import_targets` | a Rust-built import graph that already separates TYPE_CHECKING imports and reports each import's line | it builds graphs from importable package names; radaway scans folders that may not be importable |
 | coverage contexts (pytest-cov `--cov-context=test`) | nothing; a second, measured fallout mode | which test ran which line, measured, instead of resolved statically | it runs the user's suite, so it can only be opt-in |
-| ast-grep-py | nothing yet | one syntax tree API for every language ast-grep parses, which is what language-neutral detectors and the metrics below need | that it handles every node kind the metrics count in the second language chosen |
 
 Not taken: networkx (the graphs are small and `walk_reachable` plus `graphlib` cover them), GitPython and pydriller (they wrap the same subprocess calls), radon (ruff covers complexity), rich (the output is JSON for agents).
 
 ### Test burden: how hard a function is to test, as a number
 
-Today a detector answers yes or no against a limit. The proposal is a measure per function that estimates how many tests it needs and how much setup each one costs, computed from syntax alone so it works in any language with a table of node kinds per language.
+Today a detector answers yes or no against a limit. The proposal is a measure per function that estimates how many tests it needs and how much setup each one costs, computed from Python syntax alone.
 
 Parts, each from the syntax tree:
 
@@ -660,7 +668,7 @@ What it is for:
 - **Test cost:** the time to understand a failing test, including its fixture chain from fallout.
 - **Relative findings:** functions in the top decile of reading time for their package, as for every other measure here.
 
-Checks before it ships: on held-out snippets it must rank comprehension time better than cognitive complexity alone and better than Halstead's time, by rank correlation; and the dataset's languages have to be checked against what radaway reads, since a fit on another language transfers only partly. The seconds are calibrated averages, not a promise for any one reader; reports show them rounded, as minutes for anything over one.
+Checks before it ships: on held-out snippets it must rank comprehension time better than cognitive complexity alone and better than Halstead's time, by rank correlation; and the dataset has to hold Python, the only language radaway reads, since a fit on another language transfers only partly. The seconds are calibrated averages, not a promise for any one reader; reports show them rounded, as minutes for anything over one.
 
 ## Status
 

@@ -44,10 +44,9 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below, and the instr
    - REPO is the argument, or the git root of the current directory.
    - SCRATCH is a `mktemp -d` directory outside REPO.
 2. **Check the ground.** Run `git -C REPO status --porcelain`. If any instruction file or linter config has uncommitted changes, ask with AskUserQuestion before continuing, so your diff carries only this conversion.
-3. **Find the linters and their versions.**
-   - **Python:** a `[tool.ruff]` table in `pyproject.toml`, or a `ruff.toml` or `.ruff.toml`. The version comes from `uv run --frozen ruff --version` when `uv.lock` exists, otherwise `ruff --version`.
-   - **JavaScript and TypeScript:** an `eslint.config.*` or `.eslintrc*` file, with the version from `npx --no-install eslint --version`.
-   - **No linter:** say so. Adding one is a dependency change and needs the user's decision, so continue with the custom rule route only.
+3. **Find ruff and its version.** radaway reads Python only, so ruff is the linter this skill configures.
+   - **Its configuration:** a `[tool.ruff]` table in `pyproject.toml`, or a `ruff.toml` or `.ruff.toml`. The version comes from `uv run --frozen ruff --version` when `uv.lock` exists, otherwise `ruff --version`.
+   - **No ruff:** say so. Adding one is a dependency change and needs the user's decision, so continue with the custom rule route only.
 
 ## Procedure
 
@@ -59,15 +58,15 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below, and the instr
 2. **Classify every item**, with a one-line reason:
    - **code-checkable:** a claim about source code a tool could verify ("no print in src", "single quotes", "at most four arguments", "do not import requests directly");
    - **process:** workflow, communication, commits, asking before acting, test-first. No linter sees these, so they stay;
-   - **vague:** no checkable claim ("write clean code"). These stay too, but list them: the user may want to sharpen or delete them.
+   - **vague:** no checkable claim ("write clean code"). These stay too, but list them: the user may want to sharpen or delete them;
+   - **another language:** a claim about code that is not Python. radaway cannot check it, so it stays.
 
 3. **Ask the installed linter first.** For each code-checkable item:
    - **Rules:** `INSTRUCTIONS catalog ruff-rules REPO TERM...`. Try two or three phrasings, then add `--deep` to search rule explanations.
    - **Options:** `INSTRUCTIONS catalog ruff-settings REPO TERM...` finds the option and its current value, for example `linter.flake8_quotes.inline_quotes` or `linter.pylint.max_args`.
    - **A candidate in full:** `ruff rule CODE`, run with the repository's own ruff.
-   - **JavaScript and TypeScript:** `INSTRUCTIONS catalog eslint-rules REPO TERM...`.
 
-   Every result says whether the rule is already enabled and whether it is preview. When `catalog` exits 1, it names the linter that could not answer (not installed, eslint missing from `node_modules`, or a config that does not load). Record the item's evidence as that error, never as "no rule exists": an empty answer from a linter that did not run is not evidence. For repository-specific conventions, look for the configurable rules before giving up: banned APIs, banned module-level imports and import aliases all take a list.
+   Every result says whether the rule is already enabled and whether it is preview. When `catalog` exits 1, it says why ruff could not answer (not installed, or a config that does not load). Record the item's evidence as that error, never as "no rule exists": an empty answer from a linter that did not run is not evidence. For repository-specific conventions, look for the configurable rules before giving up: banned APIs, banned module-level imports and import aliases all take a list.
 
 4. **Ask ham-radio what the installed linter cannot answer.**
    - Send `radaway:ham-radio` (the Agent tool) one batch of numbered questions, with TOOLS set to the installed versions:
@@ -85,7 +84,7 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below, and the instr
      - That mirrors the instruction's own scope. A per-file entry that hides violations inside the scope is never acceptable.
    - **needs preview or an upgrade:** enforceable only by enabling preview or upgrading. That is a tool and dependency change, so propose it, and never apply it without an explicit yes.
    - **custom rule:** no linter rule exists, but ast-grep can see the pattern. A custom rule is saved in the repository, globally or just for the user, so for a repository-specific instruction, ask whether it should become one or stay.
-   - **stays:** process, vague, or not expressible either way.
+   - **stays:** process, vague, about another language, or not expressible either way.
 
    For each linter change, count what it would raise today, with the options you are proposing, because many rules only bite once their option is set: `ruff check --select CODE --config 'OPTION = VALUE' --output-format json REPO | jq length`, run with the repository's own ruff.
 
@@ -100,16 +99,14 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below, and the instr
    Offer "all of these", "let me choose" and "none". For a high violation count, the user decides whether to enable now and fix, or not to enable. Never add `noqa`, ignores or exclusions to make a new rule pass.
 
    Record every item with `REPORT_TOOL decide REPORT ID --status STATUS --note "route: ROUTE; rule: CODE or setting; evidence: SOURCE; decision: THEIR WORDS"`:
-   - `fixed` once applied, with `--gate "ruff check --show-settings CONFIG_FILE"` (or the eslint `--print-config` command), so the record proves the config loads;
+   - `fixed` once applied, with `--gate "ruff check --show-settings CONFIG_FILE"`, so the record proves the config loads;
    - `declined` when rejected;
    - `deferred` when they want it later;
    - `left` for items that stay as instructions.
 
    Mark approved items only after step 7 or 8 has actually applied them.
 
-7. **Apply the approved linter changes.** Edit `pyproject.toml` or `ruff.toml`, or the eslint config, keeping its existing style and ordering. Confirm the result:
-   - ruff: `ruff check --show-settings FILE` must exit 0 and list the new code under `linter.rules.enabled`, with the new option values;
-   - eslint: `npx --no-install eslint --print-config FILE`.
+7. **Apply the approved linter changes.** Edit `pyproject.toml` or `ruff.toml`, keeping its existing style and ordering. Confirm the result: `ruff check --show-settings FILE` must exit 0 and list the new code under `linter.rules.enabled`, with the new option values.
 
    Then run the full linter and note the violation count. A config that does not load is worse than none.
 
@@ -132,7 +129,7 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below, and the instr
 ```text
 ## Rules-to-linter: REPO
 Report: .radaway/rules-to-linter/.../report.md (verify: passed)
-Linters: ruff VERSION | eslint VERSION | none
+Linters: ruff VERSION | none
 Items: N; enforced now E (already A), custom rules C, declined D, deferred R, staying S
 Removed from instructions: N lines (files)
 Needs your decision later: deferred preview or upgrade items, high-violation rules

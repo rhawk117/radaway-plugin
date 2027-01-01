@@ -150,7 +150,7 @@ Every file is checked against [`schemas/settings.schema.json`](schemas/settings.
 
 ### Your own rules
 
-Run `/radaway:detect-slop` and describe a smell in words or paste an example. It pins the smell with you, searches your installed linters and their current docs for an existing rule, writes fixtures before the rule, measures the rule's noise on your code, has you judge sampled hits, and saves it under the scope you pick as `rules/LANGUAGE/ID.yml`, with the principle it breaks. Every scan picks it up at once.
+Run `/radaway:detect-slop` and describe a smell in words or paste an example. It pins the smell with you, searches your installed linters and their current docs for an existing rule, writes fixtures before the rule, measures the rule's noise on your code, has you judge sampled hits, and saves it under the scope you pick as `rules/ID.yml`, with the principle it breaks. Every scan picks it up at once. Rules are for Python only: a rule for another language stops the scan with an error that names it.
 
 ## What's included
 

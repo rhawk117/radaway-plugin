@@ -1,4 +1,4 @@
-"""Asks the repository's own ruff and eslint what rules and settings they have."""
+"""Asks the repository's own ruff what rules and settings it has."""
 
 import shutil
 import subprocess
@@ -8,29 +8,15 @@ from typing import TYPE_CHECKING
 import msgspec
 from radaway_core.util import check_exit_succeeded
 
-from radaway_instructions.catalog.domain import EslintRule, RuffRule
-from radaway_instructions.errors import (
-    EslintMissingError,
-    LinterFailedError,
-    LinterMissingError,
-)
+from radaway_instructions.catalog.domain import RuffRule
+from radaway_instructions.errors import LinterFailedError, LinterMissingError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
-ESLINT_SCRIPT = (
-    "const {builtinRules} = require('eslint/use-at-your-own-risk');"
-    'const rows = [...builtinRules].map(([name, rule]) => ({name, '
-    "description: (rule.meta && rule.meta.docs && rule.meta.docs.description) || ''}));"
-    'console.log(JSON.stringify(rows));'
-)
 RUFF_RULES_DECODER = msgspec.json.Decoder(list[RuffRule])
-ESLINT_RULES_DECODER = msgspec.json.Decoder(list[EslintRule])
-
-
 DETAIL_LIMIT = 400
-MODULE_MISSING = 'MODULE_NOT_FOUND'
 
 
 def run_tool(command: Sequence[str], root: Path) -> str:
@@ -39,7 +25,7 @@ def run_tool(command: Sequence[str], root: Path) -> str:
         raise LinterMissingError(tool=program)
 
     resolved = (executable, *arguments)
-    finished = subprocess.run(resolved, cwd=root, capture_output=True, text=True, check=False)  # noqa: S603  the repository's own ruff or node, resolved on PATH, with fixed arguments
+    finished = subprocess.run(resolved, cwd=root, capture_output=True, text=True, check=False)  # noqa: S603  the repository's own ruff, resolved on PATH, with fixed arguments
     if check_exit_succeeded(finished.returncode):
         return finished.stdout
 
@@ -69,14 +55,3 @@ class LintRepository:
         probe = next(self.root.rglob('*.py'), self.root.joinpath('probe.py'))
         command = (*self.find_ruff(), 'check', '--show-settings', str(probe))
         return run_tool(command, self.root).splitlines()
-
-    def load_eslint_rules(self) -> list[EslintRule]:
-        try:
-            listed = run_tool(('node', '-e', ESLINT_SCRIPT), self.root)
-        except LinterFailedError as error:
-            if MODULE_MISSING in error.detail:
-                raise EslintMissingError from error
-
-            raise
-
-        return ESLINT_RULES_DECODER.decode(listed)

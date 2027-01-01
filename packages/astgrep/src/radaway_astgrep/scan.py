@@ -13,7 +13,7 @@ import yaml
 from radaway_core.settings import Configuration
 
 from radaway_astgrep.domain import RuleHit
-from radaway_astgrep.errors import AstGrepMissingError, RuleConfigError
+from radaway_astgrep.errors import AstGrepMissingError, RuleConfigError, RuleLanguageError
 from radaway_astgrep.store import open_rule_pack, read_rule_folder
 
 if TYPE_CHECKING:
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
     from radaway_core.taxonomy import Principle
 
+    from radaway_astgrep.domain import RuleDocument
     from radaway_astgrep.store import RulePack
 
 CONFIG_ERROR = 2
@@ -58,11 +59,20 @@ class RuleScanner:
     def rule_folders(self) -> Sequence[Path]:
         return (self.pack.rules_directory, *self.configuration.rule_folders)
 
-    def load_principles(self) -> dict[str, Principle]:
+    def load_configured_rules(self) -> Sequence[RuleDocument]:
         documents = map(read_rule_folder, self.configuration.rule_folders)
-        rules = itertools.chain.from_iterable(documents)
-        configured = {rule.rule_id: rule.principle for rule in rules}
+        return tuple(itertools.chain.from_iterable(documents))
+
+    def load_principles(self) -> dict[str, Principle]:
+        configured = {rule.rule_id: rule.principle for rule in self.load_configured_rules()}
         return {**self.pack.load_principles(), **configured}
+
+    def find_language_problem(self) -> RuleLanguageError | None:
+        foreign = (rule for rule in self.load_configured_rules() if not rule.is_python)
+        if not (rule := next(foreign, None)):
+            return None
+
+        return RuleLanguageError(rule_id=rule.rule_id, language=rule.language)
 
     def check_known_verb(self, hit: RuleHit) -> bool:
         return hit.rule_id == VERB_RULE and hit.first_word in self.configuration.settings.verbs
@@ -72,6 +82,9 @@ class RuleScanner:
         return not (self.check_known_verb(hit) or self.configuration.check_excluded(hit.path))
 
     def run_scan(self, arguments: Sequence[str]) -> Sequence[str]:
+        if problem := self.find_language_problem():
+            raise problem
+
         disabled = tuple(f'--off={name}' for name in self.configuration.settings.disable)
         with tempfile.TemporaryDirectory(prefix='radaway-') as folder:
             config = write_scan_config(Path(folder), self.rule_folders)
