@@ -2,13 +2,15 @@
 
 import contextlib
 import json
+import re
 import tempfile
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import msgspec
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from radaway_core.settings import (
     Configuration,
@@ -24,6 +26,7 @@ if TYPE_CHECKING:
 
 SETTINGS_KEYS = frozenset(field.encode_name for field in msgspec.structs.fields(Settings))
 LIMIT_NAMES = tuple(field.encode_name for field in msgspec.structs.fields(Limits))
+VERB = re.compile(r'^[a-z]+$')
 KEYS = st.from_regex(r'[a-z][a-z_]{2,15}', fullmatch=True)
 VALUES = st.one_of(st.booleans(), st.integers(), st.text(max_size=5), st.lists(st.text(max_size=5)))
 
@@ -56,12 +59,17 @@ class TestLayers:
             root.joinpath('.claude', 'radaway'),
             {
                 'exclude': ['src/shop/migrations/**'],
+                'verbs': ['follow', 'settle'],
                 'limits': {'envy_accesses': self.repository_envy},
             },
         )
         write_settings(
             root.joinpath('.claude', 'radaway', 'local'),
-            {'disable': ['lonely-abstraction'], 'weights': {'detector': {'data-clumps': 1}}},
+            {
+                'disable': ['lonely-abstraction'],
+                'verbs': ['settle', 'adjudicate'],
+                'weights': {'detector': {'data-clumps': 1}},
+            },
         )
         return root
 
@@ -74,6 +82,9 @@ class TestLayers:
 
     def test_disabled_names_accumulate_across_files(self, settings: Settings) -> None:
         assert set(settings.disable) == {'name-too-short', 'lonely-abstraction'}
+
+    def test_verbs_accumulate_across_files(self, settings: Settings) -> None:
+        assert Counter(settings.verbs) == {'follow': 1, 'settle': 1, 'adjudicate': 1}
 
     def test_a_setting_only_one_file_holds_is_kept(self, settings: Settings) -> None:
         [excluded] = settings.exclude
@@ -108,6 +119,10 @@ class TestLayers:
 
 def check_unknown_key(key: str) -> bool:
     return key not in SETTINGS_KEYS
+
+
+def check_no_verb(text: str) -> bool:
+    return not VERB.search(text)
 
 
 def check_unknown_limit(key: str) -> bool:
@@ -160,6 +175,12 @@ class TestRefusals:
     @given(text=st.text())
     def test_a_string_where_a_list_belongs_is_refused(self, text: str) -> None:
         assert check_refused({'exclude': text})
+
+    @given(verb=st.text().filter(check_no_verb))
+    @example(verb='follow_up')
+    @example(verb='')
+    def test_a_verb_that_is_not_one_lowercase_word_is_refused(self, verb: str) -> None:
+        assert check_refused({'verbs': (verb,)})
 
     @given(key=KEYS.filter(check_unknown_key))
     def test_the_refusal_names_the_file(self, key: str) -> None:

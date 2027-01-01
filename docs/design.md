@@ -20,7 +20,7 @@ AI-written Python, and human Python under deadline, rots in ways a linter cannot
 | --- | --- |
 | `packages/core` | the shared cyclopts command line, code-line counting, the taxonomy (principle and reach), the settings and their schema |
 | `packages/astgrep` | the declarative rules (`assets/pack/rules/<language>/`), their weights and grades, the scanner and the read-only query command; ships ast-grep as a dependency |
-| `packages/radengine` | the dynamically evaluated rules: the corpus and 28 detectors; `radaway-detect` |
+| `packages/radengine` | the dynamically evaluated rules: the corpus and 29 detectors; `radaway-detect` |
 | `packages/fallout` | each function weighed with its tests and test support; `radaway-fallout` |
 | `packages/dosimeter` | the dose per thousand code lines in grays, graded as radiation sickness |
 | `packages/history` | churn hotspots and co-change pairs from git history, read with pygit2 |
@@ -413,6 +413,108 @@ The owner left test burden on 2026-12-20. The earlier entries stay as written; t
 - **What this supersedes.** The 2026-12-14 entry's 'Test burden comes next, ahead of the shared code map' and its 'The work waits until after test burden' are no longer true, and the scattered-discriminator wait on test burden is over (built 2026-12-19). The 2026-12-15 entry's 'What follows is the owner's to name' no longer names test burden as open. The planned test-burden section and 'Where to start' now say test burden was left here.
 - **harness/test-burden stays as history.** Nothing the plugin ships uses it: no file under `packages/`, `bin/`, `skills/`, `agents/` or `hooks/` imports it. `radaway_testkit`'s `burden.py` still depends on `radaway-test-burden` as development-only support, and that edge is unchanged.
 
+### 2026-12-31 (feedback from a large codebase): what the dose counts, and four noisy rules
+
+A session on a large codebase judged about 70 of 786 findings wrong and sent five requests. Each claim was checked against the code first, and all five held. Where this entry says otherwise, it supersedes the older ones.
+
+What the dose counts:
+
+- **A line is charged once, for its heaviest finding.** Several findings on one line usually go with one fix, and summing them rewarded clearing cheap repeats. `weight`, `by_kind` and `by_principle` come from the charged findings. `findings` and `items` keep every finding with its own weight, so a report or the liquidator can still see that one is gone. Findings about a whole file sit on line 1 by convention and have nothing to do with each other, so line 1 is exempt and all of them are charged.
+- **Files that only pass names on are left out of the code lines.** A file with only imports, a docstring and `__all__`, also under an `if`, holds almost nothing a rule can hit, so it diluted the dose. When a scope holds only such files, their lines count, so the division still works.
+- **Owner ruling: tests count both ways.** `--tests` added the tests' lines to the divisor but scanned only the package with the rules. Tests now count with their lines and their rule hits. The rejected option was to leave tests out of both. Test files nested inside the package are read once.
+- **Side effect, accepted with the ruling.** A survey now lists the rule hits in tests: 1,345 findings on httpx instead of 659. They have no fallout, so they can rank above findings in the package.
+- **Readings saved before this change do not compare with readings taken after it.** Take a new baseline.
+
+Rules and detectors:
+
+- **`import-cycle` checks the import graph.** It reported every project import inside a function as a possible cycle. It now reports one only when the same import at the top of the module would close a cycle, counting the parent packages Python loads on the way. Two such imports that close a cycle only together are each reported as closing none; a scan after moving the first one catches the second.
+- **Owner ruling: the rest are `hidden-import`.** A new detector, the 29th, with weight 1 under `kiss`. The owner picked the name.
+- **Owner ruling: `verbs` in `config.json`.** A list of verbs `name-missing-verb` also accepts. It adds up across the three settings layers like the other lists. `follow`, `upsert`, `hold`, `interpret` and `forget` joined the built-in list.
+- **Owner ruling: `idiom-empty-keyword-arguments` skips `None`.** This reverses the 2026-12-12 ruling that kept it firing, because `None` often means "no limit". `''`, `0` and empty containers still fire.
+- **Owner ruling: `idiom-manual-grouping` also flags `setdefault`.** `groups.setdefault(key, []).append(item)` in a loop groups by hand as much as `groups[key].append(item)` does. Our own `build_class_lineage` did it and now uses `group_pairs`.
+- **`flow-time-compare` skips `is None` and `Model.column`.** A None test reads no clock, and a comparison on a class attribute builds a query.
+
+Counts before and after, on the packages without their tests:
+
+| Package | `import-cycle` before | `import-cycle` after | `hidden-import` |
+| --- | --- | --- | --- |
+| pytest (`_pytest`) | 50 | 16 | 32 |
+| cyclopts | 75 | 39 | 36 |
+| hypothesis | 66 | 47 | 14 |
+| rich | 42 | 32 | 10 |
+| SuperAGI | 18 | 11 | 7 |
+| mdformat | 2 | 0 | 2 |
+| httpx | 1 | 1 | 0 |
+
+The sums are lower where one import line used to be reported twice (hypothesis) and where an import only names submodules, which no longer counts as an import of the package itself (pytest: one cycle and one import inside a function). Other rules: `flow-time-compare` went from 18 to 5 on rich and from 38 to 25 on hypothesis; `idiom-empty-keyword-arguments` from 21 to 14 on pytest; `idiom-manual-grouping` from 2 to 10 on cyclopts, 17 to 23 on hypothesis and 2 to 4 on pytest.
+
+Doses before (a149aee) and after, in grays:
+
+| Code | Alone, before | Alone, after | With tests, before | With tests, after |
+| --- | --- | --- | --- | --- |
+| httpx 0.29.0 | 13.08 | 9.26 | 7.02 | 10.4 |
+| SuperAGI c3c1982 | 18.83 | 13.88 | 14.15 | 11.86 |
+| radaway `packages/*/src` | 0.02 | 0.02 | 0.0 | 0.0 |
+
+radaway alone reads 0.02 and not 0.0 because of one `dead-flexibility` finding in `packages/history/src/radaway_history/store.py`, whose option only the tests set. With the tests in scope, as the self-check reads it, it is gone.
+
+### 2026-12-31 (the idiom rules against the Python docs)
+
+Ten `python-agent-tools:peptalk` agents checked what the idiom rules advise against the Python 3.14 documentation, and the pack ran over seven packages as installed or cloned (pytest, cyclopts, hypothesis, mdformat, rich, httpx and SuperAGI, 200,714 lines). The owner ruled on the exact lines. Where this entry says otherwise, it supersedes the one above.
+
+- **Owner ruling: `flow-time-compare` reports wall-clock reads only.** It fires when a comparison contains `datetime.now`, `utcnow` or `today`, `date.today`, `time.time` or `time.time_ns`. It used to match names such as `_at` and `_time`, which also name counters (`_next_optimise_at`), and `time.monotonic()`, which its own note recommended. The docs say that only the difference between two monotonic readings is valid, so comparing one with a deadline built from another is sound. A wall-clock value stored in a variable first is missed.
+- **Owner ruling: `flow-check-then-use` fires only when the checked path is used.** The same path has to be opened, read, written, listed, copied, created, moved, deleted or passed to `stat`, in the condition, in a branch or below the `if` in the same block. `if path.is_file(): return path.parent` is no race. A use inside another function, or of `str(path)`, is missed.
+- **Owner ruling: `idiom-low-level` skips what pathlib cannot do.** `normpath`, `normcase`, `expandvars`, `commonpath`, `commonprefix`, `samestat` and `sameopenfile` have no counterpart in the pathlib docs. `while len(a) < len(b)` is no index loop and is skipped too.
+- **Owner ruling: `idiom-string-gymnastics` also flags a prefix or suffix cut off by hand.** `startswith` or `endswith` in the condition and a slice of the same text in the branch, which `removeprefix` and `removesuffix` do. Ruff's FURB188 found none of these lines. A tuple of prefixes is skipped, because `removeprefix` takes one string. The rule does not compare the length of the slice with the length of the prefix.
+- **Owner ruling: these stay reported.** `if item is not None` filters, `sum(1 for item in items)` without a condition, `for item in list(items)` when the body changes `items`, and string keys on a call result (`response.json()['message']`).
+- **Notes corrected where the docs disagree.** `max` returns the first of tied items and `sorted(...)[-1]` the last; `groupby` yields pairs whose groups can be read only once; `enumerate` over a window needs `islice` over `enumerate(items)` to keep the index. `idiom-count-with-ones` and `idiom-needless-copy` now also say what to do in the cases the owner kept.
+- **Not added.** `itertools.pairwise`, `datetime.utcnow` and a tuple for `startswith`: ruff reports every line found (RUF007, DTZ003, PIE810). `itertools.batched`: it returns tuples, and most of the 8 lines cut text or bytes.
+
+Hits before and after over the seven packages:
+
+| Rule | Before | After |
+| --- | --- | --- |
+| `flow-check-then-use` | 85 | 23 |
+| `flow-time-compare` | 39 | 7 |
+| `idiom-low-level` | 150 | 137 |
+| `idiom-string-gymnastics` | 64 | 91 |
+
+Doses now, in grays: httpx 9.31 alone and 10.4 with tests, SuperAGI 13.84 and 11.82, radaway 0.02 and 0.0.
+
+### 2026-12-31 (what the standard library already does)
+
+Thirteen `python-agent-tools:peptalk` agents listed, module by module, the hand-written code each standard library function replaces. A syntax tree counter then looked for about 110 of those patterns in 18 projects that stopped at Python 3.8 or earlier (872,900 lines) and in the seven newer packages of the entry above. What ruff already reports was dropped, and the owner ruled on the exact lines of the rest.
+
+- **Owner ruling: 14 new rules, named after the smell, under the prefix `stdlib-`.** They live in `rules/python/stdlib.yml`. The severities were announced, not ruled on: warning for the four that can go wrong or never run, info for the other ten.
+- **Owner ruling: `idiom-string-gymnastics` grows by two forms.** It reports a text cut at the index `find` or `index` returned, because `find` returns -1 for a missing text and the slice then drops the last character. It also reports `find` compared with -1 or 0. A slice with a search at both ends is skipped. A list cut at `.index(...)` is reported too, because the type is not visible.
+- **`stdlib-copy-then-update` recommends `{**first, **second}`, not `first | second`.** The owner approved the rule with `|` as the fix. `collection-operator` reports `|` on collections, so that advice would have traded one finding for another. Unpacking also takes any mapping.
+- **What the rules skip.** `stdlib-elapsed-wall-clock` needs the start to come from `time.time()` in the same file, so a stored timestamp or a fixed offset is quiet. `stdlib-dollar-anchor` reports only a match used as yes or no, and skips `re.MULTILINE` and a top-level `|`. `stdlib-bare-wrapper` needs `*args` passed on to the first parameter of the outer function. `stdlib-dead-import-fallback` knows a fixed list of modules that every supported Python has on every platform, and leaves out names added since 3.11 or since removed. `stdlib-errno-compare` knows only the numbers that have an exception class. `stdlib-hand-cached-property` takes only `if self._x is None`, one assignment and the return, without a setter or `__slots__`. `stdlib-ordered-dict` skips a file that calls `move_to_end` or `popitem(last=...)`; equality that depends on the order is missed. `stdlib-match-then-if` skips a match that is read after the `if`.
+- **Not added, as a matter of taste.** An assignment expression after any call (1,483 lines), `match` for a chain of comparisons or `isinstance` checks (250) and `itertools.product` (110).
+- **Not added, because `flow-single-if-loop` reports them.** First-match loops and ordered de-duplication.
+- **Our own code.** `read_passed_arguments` in `packages/radengine` merged by copy and update, and `mark_line` in `packages/instructions` tested two matches on the next line. Both are fixed.
+
+Hits, with the number of projects among the 18 that have at least one:
+
+| Rule | Severity | 18 old projects | Seven newer packages |
+| --- | --- | --- | --- |
+| `stdlib-match-then-if` | info | 154 in 9 | 4 |
+| `stdlib-elapsed-wall-clock` | warning | 87 in 11 | 1 |
+| `stdlib-ordered-dict` | info | 84 in 10 | 0 |
+| `stdlib-copy-then-update` | info | 68 in 6 | 2 |
+| `stdlib-json-through-string` | info | 40 in 10 | 1 |
+| `stdlib-strptime-iso` | info | 33 in 4 | 2 |
+| `stdlib-dead-import-fallback` | warning | 30 in 7 | 1 |
+| `stdlib-exc-info-index` | info | 22 in 4 | 3 |
+| `stdlib-dollar-anchor` | warning | 21 in 4 | 3 |
+| `stdlib-errno-compare` | info | 17 in 3 | 0 |
+| `stdlib-popen-communicate` | info | 15 in 8 | 0 |
+| `stdlib-bare-wrapper` | warning | 14 in 7 | 0 |
+| `stdlib-logged-format-exc` | info | 12 in 5 | 0 |
+| `stdlib-hand-cached-property` | info | 5 in 4 | 1 |
+| `idiom-string-gymnastics`, new forms only | warning | 48 | 8 |
+
+Doses now, in grays: httpx 9.31 alone and 10.4 with tests, SuperAGI 13.87 and 11.85, radaway 0.02 and 0.0.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -539,5 +641,5 @@ Checks before it ships: on held-out snippets it must rank comprehension time bet
 
 ## Status
 
-- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 798 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.3% coverage of statements and branches, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
+- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 816 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.3% coverage of statements and branches, and again at 1000 examples per property; `claude plugin validate --strict .` passes; every launcher starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
 - Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow's patch, minor and major paths, which have not run on GitHub; the workflow runs only from `main`.

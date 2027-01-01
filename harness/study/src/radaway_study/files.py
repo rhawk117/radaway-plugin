@@ -91,7 +91,7 @@ class UnpackedPackage:
 def read_pack_weights(folder: Path) -> Counter[str]:
     roots = resolve_paths((folder,))
     scope = Scope(roots=roots, sites=map_sites(roots))
-    dosimeter = create_dosimeter(scanner=RuleScanner(), scope=scope, packages=roots)
+    dosimeter = create_dosimeter(scanner=RuleScanner(), scope=scope)
     base = folder.resolve().parent
     weights: Counter[str] = Counter()
     for item in dosimeter.take_reading().items:

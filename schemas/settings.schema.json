@@ -30,6 +30,15 @@
           },
           "default": []
         },
+        "verbs": {
+          "description": "verbs name-missing-verb accepts besides its own",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          },
+          "default": []
+        },
         "limits": {
           "$ref": "#/$defs/Limits"
         },

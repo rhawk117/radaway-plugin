@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from radaway_dosimeter.scope import Scope
+from radaway_dosimeter.scope import Scope, build_reading_scope
 from radaway_radengine.corpus import Site
 
 if TYPE_CHECKING:
@@ -42,3 +42,14 @@ class TestScope:
     def test_a_site_outside_the_package_is_never_counted(self, whole: Scope) -> None:
         outside = Site(file='elsewhere/x.py', line=1)
         assert whole.pick_counted_site((outside,)) is None
+
+    @pytest.mark.regression
+    def test_a_folder_inside_another_root_is_not_read_again(self) -> None:
+        nested = self.root.joinpath('tests')
+        [root] = build_reading_scope(packages=(self.root,), tests=(nested, self.root)).roots
+        assert root == self.root
+
+    def test_folders_side_by_side_are_both_read(self) -> None:
+        beside = self.root.with_name('tests')
+        scope = build_reading_scope(packages=(self.root,), tests=(beside,))
+        assert set(scope.roots) == {self.root, beside}

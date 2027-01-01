@@ -89,12 +89,10 @@ def check_fence(raw: str) -> bool:
 
 def mark_line(number: int, raw: str) -> MarkedLine:
     stripped = raw.strip()
-    heading = HEADING.match(stripped)
-    if heading is not None:
+    if heading := HEADING.match(stripped):
         return MarkedLine(number=number, kind='heading', text=heading.group('text'))
 
-    listed = LIST_MARKER.match(stripped)
-    if listed is not None:
+    if listed := LIST_MARKER.match(stripped):
         return MarkedLine(number=number, kind='listed', text=listed.group('text'))
 
     kind: LineKind = 'text' if stripped else 'blank'

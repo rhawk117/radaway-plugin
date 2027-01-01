@@ -42,6 +42,11 @@ def resolve_paths(paths: Iterable[Path]) -> Sequence[Path]:
     return tuple(path.resolve() for path in paths)
 
 
+def list_outermost(roots: Iterable[Path]) -> Sequence[Path]:
+    known = dict.fromkeys(roots)
+    return tuple(root for root in known if known.keys().isdisjoint(root.parents))
+
+
 def map_root_sites(root: Path) -> dict[str, Path]:
     found = find_python_files(root)
     return {path.relative_to(root.parent).as_posix(): path.resolve() for path in found}
@@ -55,6 +60,7 @@ def map_sites(roots: Sequence[Path]) -> dict[str, Path]:
 def build_reading_scope(
     *, packages: Sequence[Path], tests: Sequence[Path], files: Sequence[Path] = ()
 ) -> Scope:
-    judged = resolve_paths(itertools.chain(packages, tests))
+    resolved = resolve_paths(itertools.chain(packages, tests))
+    judged = list_outermost(resolved)
     counted = frozenset(resolve_paths(files))
     return Scope(roots=judged, files=counted, sites=map_sites(judged))

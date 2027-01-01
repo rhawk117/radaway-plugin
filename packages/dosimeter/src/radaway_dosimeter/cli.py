@@ -9,7 +9,7 @@ from radaway_astgrep import RuleScanner
 from radaway_core.cli import EXIT_OK, create_single_app, run_app
 from radaway_core.settings import load_configuration
 
-from radaway_dosimeter.scope import build_reading_scope, resolve_paths
+from radaway_dosimeter.scope import build_reading_scope
 from radaway_dosimeter.services import create_dosimeter
 from radaway_dosimeter.store import load_reading, save_reading
 
@@ -43,11 +43,8 @@ class ReadingArguments:
     def take_reading(self, packages: Sequence[Path]) -> Reading:
         scope = build_reading_scope(packages=packages, tests=self.tests, files=self.files)
         configuration = load_configuration(Path.cwd())
-        dosimeter = create_dosimeter(
-            scanner=RuleScanner(configuration=configuration),
-            scope=scope,
-            packages=resolve_paths(packages),
-        )
+        scanner = RuleScanner(configuration=configuration)
+        dosimeter = create_dosimeter(scanner=scanner, scope=scope)
         return dosimeter.take_reading()
 
     def describe_reading(self, reading: Reading) -> Sequence[str]:

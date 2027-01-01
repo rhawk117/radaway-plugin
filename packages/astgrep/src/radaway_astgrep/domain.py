@@ -11,6 +11,9 @@ if TYPE_CHECKING:
     from radaway_core.settings import WeightOverrides
 
 
+WORD_SEPARATOR = '_'
+
+
 class RuleMetadata(msgspec.Struct, frozen=True, kw_only=True):
     principle: Principle
 
@@ -42,6 +45,12 @@ class RuleHit(msgspec.Struct, frozen=True, kw_only=True):
     file: str
     range: Span
     message: str
+    text: str = ''
+
+    @property
+    def first_word(self) -> str:
+        word, _, _ = self.text.partition(WORD_SEPARATOR)
+        return word
 
     @property
     def line(self) -> int:

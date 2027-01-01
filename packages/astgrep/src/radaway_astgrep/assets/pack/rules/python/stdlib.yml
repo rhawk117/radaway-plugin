@@ -1,0 +1,305 @@
+id: stdlib-elapsed-wall-clock
+language: Python
+severity: warning
+message: Elapsed time measured with the wall clock.
+metadata:
+  principle: testability
+note: time.time() can return a lower value than an earlier call when the system clock is set back, so the difference can be wrong or negative. Measure with time.perf_counter(), or time.monotonic() for a timeout, and take the start from the same clock.
+rule:
+  any:
+    - pattern: time.time() - $START
+    - pattern: time() - $START
+  inside:
+    kind: module
+    stopBy: end
+    has:
+      stopBy: end
+      any:
+        - pattern: $START = time.time()
+        - pattern: $START = time()
+        - {kind: assignment, all: [{has: {field: left, pattern: $START}}, {has: {kind: type}}, {has: {field: right, any: [{pattern: time.time()}, {pattern: time()}]}}]}
+constraints:
+  START: {any: [{kind: identifier}, {kind: attribute}]}
+---
+id: stdlib-dollar-anchor
+language: Python
+severity: warning
+message: Whole-string check that ends in a dollar sign.
+metadata:
+  principle: fail-fast
+note: $ also matches before a trailing newline, so 'name\n' passes the check. Use re.fullmatch and drop both anchors.
+rule:
+  any:
+    - pattern: re.match($PATTERN, $$$)
+    - pattern: re.search($ANCHORED, $$$)
+  all:
+    - not: {has: {field: arguments, regex: '\bre\.(?:M|MULTILINE)\b'}}
+    - any:
+        - inside: {any: [{kind: if_statement}, {kind: elif_clause}, {kind: while_statement}], field: condition}
+        - inside: {any: [{kind: not_operator}, {kind: boolean_operator}, {kind: if_clause}, {kind: assert_statement}]}
+        - inside: {kind: comparison_operator, regex: '\bis(?:\s+not)?\s+None$'}
+        - inside: {kind: conditional_expression, not: {has: {nthChild: 1, pattern: re.$F($$$)}}}
+        - inside: {kind: argument_list, inside: {pattern: bool($$$)}}
+constraints:
+  PATTERN: {kind: string, regex: '[^\\]\$["'']+$', not: {regex: '\(\?[a-z]*m|^[^(]*\||\|[^)]*$'}}
+  ANCHORED: {kind: string, all: [{regex: '^[a-zA-Z]*["'']+\^'}, {regex: '[^\\]\$["'']+$'}], not: {regex: '\(\?[a-z]*m|^[^(]*\||\|[^)]*$'}}
+---
+id: stdlib-bare-wrapper
+language: Python
+severity: warning
+message: Decorator that does not copy the wrapped function's name.
+metadata:
+  principle: intention-revealing-names
+note: The decorated function shows up in tracebacks, logs and help() under the wrapper's name, without its docstring and signature. Put @functools.wraps(func) on the wrapper.
+rule:
+  kind: function_definition
+  all:
+    - has: {field: name, pattern: $WRAPPER}
+    - has: {field: parameters, has: {any: [{kind: list_splat_pattern}, {kind: typed_parameter, has: {kind: list_splat_pattern}}]}}
+    - inside:
+        kind: block
+        has: {pattern: return $WRAPPER}
+        inside:
+          kind: function_definition
+          has:
+            field: parameters
+            has:
+              nthChild: 1
+              any:
+                - pattern: $FUNC
+                - {kind: typed_parameter, has: {nthChild: 1, pattern: $FUNC}}
+          not: {regex: 'wraps|update_wrapper|__name__\s*='}
+    - has:
+        field: body
+        has:
+          stopBy: end
+          kind: call
+          all:
+            - has: {field: function, pattern: $FUNC}
+            - has: {field: arguments, has: {any: [{kind: list_splat}, {kind: dictionary_splat}]}}
+constraints:
+  FUNC: {kind: identifier, not: {regex: '^(?:self|cls)$'}}
+---
+id: stdlib-copy-then-update
+language: Python
+severity: info
+message: Mapping merged by copying one and updating the copy.
+metadata:
+  principle: kiss
+note: Write {**first, **second}. The last one wins on equal keys, as it does with update, and any mapping works, os.environ included. Turn pairs into a dict comprehension first. The result is a plain dict, whatever the copy was.
+rule:
+  any:
+    - kind: expression_statement
+      has:
+        any:
+          - pattern: $MERGED = $FIRST.copy()
+          - pattern: $MERGED = copy.copy($FIRST)
+          - pattern: $MERGED = dict($FIRST)
+      precedes: {kind: expression_statement, has: {pattern: $MERGED.update($SECOND)}}
+    - pattern: dict(list($FIRST.items()) + list($SECOND.items()))
+    - pattern: dict($MAPPING, **$SECOND)
+constraints:
+  FIRST: {not: {any: [{kind: dictionary_splat}, {kind: keyword_argument}]}}
+---
+id: stdlib-dead-import-fallback
+language: Python
+severity: warning
+message: Import fallback that never runs.
+metadata:
+  principle: yagni
+note: Every supported Python ships the module this block tries first, so the except branch is dead code. Import the module directly and delete the fallback.
+utils:
+  import-always-works:
+    any:
+      - kind: comment
+      - regex: '^import (?:argparse|asyncio|builtins|collections\.abc|concurrent\.futures|configparser|contextlib|dataclasses|enum|functools|graphlib|hashlib|html(?:\.parser|\.entities)?|http\.(?:client|cookiejar|cookies|server)|importlib\.metadata|io|json|pathlib|pickle|queue|reprlib|secrets|shlex|socketserver|statistics|subprocess|unittest\.mock|urllib\.(?:parse|request|error|robotparser)|xmlrpc\.(?:client|server)|zoneinfo)(?: as \w+)?$'
+      - regex: '^from (?:collections\.abc|concurrent\.futures|configparser|contextlib|dataclasses|functools|hashlib|html(?:\.parser|\.entities)?|http\.(?:client|cookiejar|cookies|server)|importlib\.metadata|io|json|pathlib|pickle|queue|reprlib|secrets|shlex|shutil|socketserver|subprocess|unittest\.mock|urllib\.(?:parse|request|error|robotparser)|xmlrpc\.(?:client|server)|zoneinfo) import '
+        not: {regex: '\b(?:Buffer|ByteString|FancyURLopener|HTMLParseError|Placeholder|SafeConfigParser|ShutDown|URLopener|UnsupportedOperation|chdir|file_digest|nested)\b'}
+      - regex: '^from (?:unittest import mock|urllib import (?:parse|request|error)|collections import abc|concurrent import futures|importlib import metadata)(?: as \w+)?$'
+rule:
+  kind: try_statement
+  all:
+    - has:
+        kind: block
+        not: {has: {regex: '.', not: {matches: import-always-works}}}
+    - has:
+        kind: except_clause
+        nthChild: 2
+        regex: '^except (?:ImportError|ModuleNotFoundError)\b'
+---
+id: stdlib-errno-compare
+language: Python
+severity: info
+message: Error number compared by hand.
+metadata:
+  principle: kiss
+note: The common error numbers have an exception class of their own. Catch FileNotFoundError, FileExistsError, PermissionError, NotADirectoryError, IsADirectoryError, InterruptedError, ProcessLookupError, ChildProcessError, TimeoutError, BlockingIOError, BrokenPipeError or one of the Connection errors, and everything else propagates without a raise.
+rule:
+  kind: comparison_operator
+  has: {nthChild: 1, pattern: $ERROR.errno}
+  regex: '\berrno\.(?:ENOENT|EEXIST|EACCES|EPERM|ENOTDIR|EISDIR|EINTR|ESRCH|ECHILD|ETIMEDOUT|EAGAIN|EWOULDBLOCK|EALREADY|EINPROGRESS|EPIPE|ESHUTDOWN|ECONNREFUSED|ECONNRESET|ECONNABORTED)\b'
+  not:
+    has:
+      stopBy: end
+      pattern: errno.$CODE
+      not: {regex: '\.(?:ENOENT|EEXIST|EACCES|EPERM|ENOTDIR|EISDIR|EINTR|ESRCH|ECHILD|ETIMEDOUT|EAGAIN|EWOULDBLOCK|EALREADY|EINPROGRESS|EPIPE|ESHUTDOWN|ECONNREFUSED|ECONNRESET|ECONNABORTED)$'}
+  inside: {kind: except_clause, stopBy: end}
+---
+id: stdlib-hand-cached-property
+language: Python
+severity: info
+message: Property that caches its value by hand.
+metadata:
+  principle: kiss
+note: functools.cached_property computes the value on first access and stores it on the instance, so the empty field and the None check go away. Delete the attribute to compute it again. The class needs a __dict__, so it does not work with __slots__.
+rule:
+  kind: decorated_definition
+  all:
+    - has: {kind: decorator, regex: '^@property$'}
+    - not: {has: {kind: decorator, not: {regex: '^@property$'}}}
+    - has:
+        field: definition
+        all:
+          - has: {field: name, pattern: $NAME}
+          - has:
+              field: body
+              has:
+                kind: if_statement
+                all:
+                  - has: {field: condition, pattern: self.$CACHE is None}
+                  - has:
+                      field: consequence
+                      has: {kind: expression_statement, nthChild: {position: 1, reverse: true}, has: {kind: assignment, has: {field: left, pattern: self.$CACHE}}}
+                      not: {has: {nthChild: 2}}
+                  - not: {has: {any: [{kind: elif_clause}, {kind: else_clause}]}}
+                  - precedes: {pattern: return self.$CACHE}
+                  - not: {follows: {regex: '.', not: {kind: expression_statement, has: {kind: string}}}}
+  not:
+    inside:
+      kind: block
+      any:
+        - has: {stopBy: end, kind: decorator, has: {pattern: $NAME.$ACCESSOR}}
+        - has: {stopBy: end, pattern: __slots__ = $$$}
+---
+id: stdlib-json-through-string
+language: Python
+severity: info
+message: JSON passed through a string on its way to or from a file.
+metadata:
+  principle: kiss
+note: json.dump(value, file) and json.load(file) read and write the file directly, and json.loads accepts UTF-8, UTF-16 and UTF-32 bytes, so the read, write or decode call goes away.
+rule:
+  any:
+    - pattern: $FILE.write(json.dumps($$$))
+    - pattern: json.loads($FILE.read())
+    - pattern: json.loads($DATA.decode())
+    - pattern: json.loads($DATA.decode($ENCODING))
+constraints:
+  ENCODING: {regex: '^["''](?i:utf[-_]?8)["'']$'}
+---
+id: stdlib-popen-communicate
+language: Python
+severity: info
+message: Process run to its end by hand.
+metadata:
+  principle: kiss
+note: subprocess.run starts the process, passes input, collects the output and waits. With check=True it raises CalledProcessError, which carries the return code and the captured output, so the returncode check goes away.
+rule:
+  any:
+    - kind: expression_statement
+      has:
+        any:
+          - pattern: $PROCESS = subprocess.Popen($$$)
+          - pattern: $PROCESS = Popen($$$)
+      precedes: {has: {stopBy: end, pattern: $PROCESS.communicate($$$)}}
+    - kind: if_statement
+      all:
+        - has: {field: condition, any: [{pattern: $PROCESS.returncode}, {pattern: $PROCESS.returncode != 0}]}
+        - has: {field: consequence, has: {nthChild: 1, kind: raise_statement}}
+        - not: {has: {any: [{kind: elif_clause}, {kind: else_clause}]}}
+---
+id: stdlib-logged-format-exc
+language: Python
+severity: info
+message: Traceback formatted by hand for a log call.
+metadata:
+  principle: kiss
+note: logger.exception(message) logs at the error level and adds the traceback. At another level, pass exc_info=True.
+rule:
+  pattern: $LOG.$LEVEL($$$)
+  has:
+    field: arguments
+    has: {stopBy: end, any: [{pattern: traceback.format_exc()}, {pattern: format_exc()}]}
+constraints:
+  LOG: {regex: '(?i)log[a-z]*$'}
+  LEVEL: {regex: '^(?:debug|info|warn|warning|error|critical|fatal|exception|log)$'}
+---
+id: stdlib-exc-info-index
+language: Python
+severity: info
+message: One item picked out of sys.exc_info().
+metadata:
+  principle: kiss
+note: sys.exception() returns the exception being handled (Python 3.11), and except SomeError as error already names it. Its type is type(error) and its traceback is error.__traceback__.
+rule:
+  any:
+    - pattern: sys.exc_info()[$INDEX]
+    - pattern: exc_info()[$INDEX]
+constraints:
+  INDEX: {kind: integer}
+---
+id: stdlib-ordered-dict
+language: Python
+severity: info
+message: OrderedDict where a dict keeps the order too.
+metadata:
+  principle: kiss
+note: A dict keeps insertion order since Python 3.7. Keep OrderedDict only for move_to_end, for popitem(last=False), or where two mappings in a different order must compare unequal.
+rule:
+  any:
+    - pattern: OrderedDict($$$)
+    - pattern: collections.OrderedDict($$$)
+  not:
+    inside:
+      kind: module
+      stopBy: end
+      regex: '\.move_to_end\(|\.popitem\((?:last\s*=|False)'
+---
+id: stdlib-match-then-if
+language: Python
+severity: info
+message: Regex match stored, then tested on the next line.
+metadata:
+  principle: kiss
+note: Write if match := pattern.match(text), so the name exists only where the match does. A match that is read after the if is not reported.
+rule:
+  kind: expression_statement
+  has:
+    any:
+      - pattern: $MATCH = $REGEX.match($$$)
+      - pattern: $MATCH = $REGEX.search($$$)
+      - pattern: $MATCH = $REGEX.fullmatch($$$)
+  precedes:
+    kind: if_statement
+    all:
+      - has: {field: condition, any: [{pattern: $MATCH}, {pattern: $MATCH is not None}]}
+      - not: {has: {any: [{kind: elif_clause}, {kind: else_clause}]}}
+      - not: {precedes: {stopBy: end, any: [{pattern: $MATCH}, {has: {stopBy: end, pattern: $MATCH}}]}}
+constraints:
+  MATCH: {kind: identifier}
+---
+id: stdlib-strptime-iso
+language: Python
+severity: info
+message: ISO 8601 date parsed with a hand-written format.
+metadata:
+  principle: kiss
+note: date.fromisoformat and datetime.fromisoformat parse ISO 8601, all common forms since Python 3.11. Two things change, so check the callers. A trailing Z gives a datetime with a time zone, where a literal Z in the format gave one without, and other ISO forms are accepted too.
+rule:
+  any:
+    - pattern: datetime.strptime($TEXT, $FORMAT)
+    - pattern: datetime.datetime.strptime($TEXT, $FORMAT)
+    - pattern: date.strptime($TEXT, $FORMAT)
+    - pattern: datetime.date.strptime($TEXT, $FORMAT)
+constraints:
+  FORMAT: {regex: '^["'']%Y-%m-%d(?:[T ]%H:%M(?::%S(?:\.%f)?)?(?:Z|%z)?)?["'']$'}

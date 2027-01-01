@@ -11,7 +11,7 @@ radaway is a Claude Code plugin that measures AI slop and structural rot in Pyth
 
 ## How it works
 
-1. **Measure.** Two instruments see what a linter cannot. Declarative ast-grep rules find smells that need judgment at one site: a failure turned into None, a predicate extracted for a single `if`, a name with no verb. Dynamically evaluated detectors find debt that only shows across call sites, files and tests: scattered discriminators, data clumps, tramp parameters, lonely abstractions, structural clones, operators on collections, lists nothing changes, enum values spelled out by hand, None tests the type makes pointless, import cycles and 18 more.
+1. **Measure.** Two instruments see what a linter cannot. Declarative ast-grep rules find smells that need judgment at one site: a failure turned into None, a predicate extracted for a single `if`, a name with no verb, code written by hand that the standard library already has. Dynamically evaluated detectors find debt that only shows across call sites, files and tests: scattered discriminators, data clumps, tramp parameters, lonely abstractions, structural clones, operators on collections, lists nothing changes, enum values spelled out by hand, None tests the type makes pointless, import cycles and 19 more.
 2. **Classify.** Every finding names the principle it breaks and its reach, worked out from where its sites are.
 3. **Weigh.** Fallout links each function to every test that reaches it and to the fixtures (with conftest scoping and autouse), helpers, setup methods and fakes those tests use, so "how risky is this change" has a number.
 4. **Report.** The skills write a report under `.radaway/` in the repository you work on: every finding with its excerpt, owner, principle, reach, why it rots, the fallout of its function, and a decision. The report tool refuses to sign off while anything is pending, a section is empty, a correctness row is open, a fix has no passing gate, or a finding marked fixed still fires.
@@ -20,17 +20,23 @@ radaway is a Claude Code plugin that measures AI slop and structural rot in Pyth
 Here is httpx 0.29 with its tests, read by the dosimeter:
 
 ```text
-Dosimeter: 7.02 Gy, grade 4 (very severe): Intensive care: nothing changes without a fight.
-weight 1937 from 659 findings over 13800 code lines
-heaviest: flow-literal-in-loop 567, tramp-parameters 148, name-too-short 117, type-wide-union 117, structural-clone 116
-principles broken: intention-revealing-names 989, kiss 329, dry 166, law-of-demeter 157, tell-dont-ask 147
+Dosimeter: 10.4 Gy, grade 5 (lethal): Survival unlikely without cutting out the worst of it.
+weight 2868 from 1345 findings over 13786 code lines
+heaviest: flow-literal-in-loop 363, test-parametrize 265, test-sequence-equality 252, idiom-list-handed-away 219, idiom-magic-literal 216
+principles broken: intention-revealing-names 1240, testability 567, kiss 454, dry 184, law-of-demeter 162
 ```
 
 One of those findings: `URL.scheme is switched on at 8 sites in 4 files`, a scattered discriminator that breaks tell-dont-ask with gamma reach.
 
 ### The dose and its grade
 
-Each finding weighs what its severity or detector is worth in `weights.toml`. The weight per thousand code lines, divided by 20, is the dose in grays, graded by the stages of acute radiation sickness:
+Each finding weighs what its severity or detector is worth in `weights.toml`. The weight per thousand code lines, divided by 20, is the dose in grays. Three rules decide what counts:
+
+- A line is charged once, for its heaviest finding, because one fix usually clears them all. Findings about a whole file sit on its first line and are all charged.
+- Files that only pass names on (imports, a docstring and `__all__`) are left out of the code lines, because almost no rule can hit them.
+- With `--tests`, the tests count on both sides: their lines and their rule hits.
+
+The dose is graded by the stages of acute radiation sickness:
 
 | Grade | Sickness | Dose | Verdict |
 | --- | --- | --- | --- |
@@ -41,7 +47,7 @@ Each finding weighs what its severity or detector is worth in `weights.toml`. Th
 | 4 | very severe | up to 8 Gy | Intensive care: nothing changes without a fight. |
 | 5 | lethal | over 8 Gy | Survival unlikely without cutting out the worst of it. |
 
-The scale is fixed: one gray is always 20 weight per thousand code lines, and the ceilings are those of the medical table. No project sets the standard for healthy code, so a dose says most beside another reading of the same code, before a change and after it. Compare doses only over the same scope, because tests carry fewer findings per line than the package they test: httpx reads 7.02 Gy with its tests and 13.08 Gy without them.
+The scale is fixed: one gray is always 20 weight per thousand code lines, and the ceilings are those of the medical table. No project sets the standard for healthy code, so a dose says most beside another reading of the same code, before a change and after it. Compare doses only over the same scope, because tests carry findings of their own and can move the dose either way: httpx reads 10.4 Gy with its tests and 9.26 Gy without them, SuperAGI 11.86 Gy with and 13.88 Gy without.
 
 ### Principles
 
@@ -49,15 +55,15 @@ Every rule and detector belongs to exactly one principle, so a group name tells 
 
 | Principle | Rules | Detectors | What breaking it looks like |
 | --- | --- | --- | --- |
-| `kiss` | 28 | 2 | control flow and idioms more complicated than the problem |
-| `intention-revealing-names` | 15 | 3 | names, positions, literals and operators the reader has to decode |
+| `kiss` | 38 | 3 | control flow and idioms more complicated than the problem |
+| `intention-revealing-names` | 16 | 3 | names, positions, literals and operators the reader has to decode |
 | `dry` | 6 | 6 | the same knowledge written in two places |
 | `single-responsibility` | 2 | 6 | a function, class or module doing several jobs |
-| `yagni` | 1 | 4 | abstraction and flexibility nothing uses |
-| `fail-fast` | 3 | 2 | failures swallowed, guessed or found late |
+| `yagni` | 2 | 4 | abstraction and flexibility nothing uses |
+| `fail-fast` | 4 | 2 | failures swallowed, guessed or found late |
 | `tell-dont-ask` | 2 | 2 | callers inspecting state to decide what an object should do |
-| `law-of-demeter` | 1 | 2 | values threaded through, or reached for, past their owner |
-| `testability` | 7 | 1 | state and time a test cannot control, and tests that check less than they claim |
+| `law-of-demeter` | 2 | 2 | values threaded through, or reached for, past their owner |
+| `testability` | 8 | 1 | state and time a test cannot control, and tests that check less than they claim |
 
 ### Reach
 
@@ -123,6 +129,7 @@ radaway reads up to three `config.json` files, each beside a `rules/` folder of 
   "$schema": "https://raw.githubusercontent.com/rhawk117/radaway-plugin/main/schemas/settings.schema.json",
   "exclude": ["src/shop/migrations/**", "src/shop/_generated/**"],
   "disable": ["lonely-abstraction"],
+  "verbs": ["reindex", "enqueue"],
   "limits": { "envy_accesses": 6, "line_expressions": 5 },
   "weights": { "detector": { "tramp-parameters": 2 } }
 }
@@ -132,6 +139,7 @@ radaway reads up to three `config.json` files, each beside a `rules/` folder of 
 | --- | --- |
 | `exclude` | glob patterns, relative to the repository root, that are never measured |
 | `disable` | rule ids and detector names that never run, radaway's or yours |
+| `verbs` | verbs of your own that `name-missing-verb` accepts at the start of a function name, in lowercase |
 | `limits` | the thresholds the detectors use; the schema describes each one, including `line_expressions`, the most operations (calls, subscripts, slices, operators, comparisons, comprehensions) one line may hold, 4 by default |
 | `weights` | what a rule hit (by severity) or a detector finding (by name) weighs in the dose |
 
