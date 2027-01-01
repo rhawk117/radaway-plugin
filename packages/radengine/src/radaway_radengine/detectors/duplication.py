@@ -126,8 +126,7 @@ def read_partition_key(node: ast.AST) -> str | None:
     if len(node.generators) != SINGLE_GENERATOR:
         return None
     [source] = node.generators
-    compared = next(filter(check_compared_attribute, source.ifs), None)
-    if compared is None:
+    if (compared := next(filter(check_compared_attribute, source.ifs), None)) is None:
         return None
     return f'{ast.unparse(source.iter)} by {ast.unparse(compared.left)}'
 

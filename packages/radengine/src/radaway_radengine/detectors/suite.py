@@ -21,6 +21,7 @@ from radaway_radengine.detectors.collections_use import (
     CollectionOperators,
     UnmutatedLists,
 )
+from radaway_radengine.detectors.copies import FieldCopies
 from radaway_radengine.detectors.coupling import DataClumps, ImplicitSchema
 from radaway_radengine.detectors.density import CommentLoad, CostlyGuardFirst, DenseLines
 from radaway_radengine.detectors.discriminator import ScatteredDiscriminator
@@ -82,6 +83,7 @@ DETECTOR_TYPES = (
     AccumulatorLocals,
     SpelledEnumValues,
     DefensiveNones,
+    FieldCopies,
 )
 
 

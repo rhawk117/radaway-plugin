@@ -1,5 +1,6 @@
 """How the files on disk differ from a base revision: the paths that changed and their lines."""
 
+from collections import ChainMap
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -71,9 +72,8 @@ class Worktree:
         return scoped.select(path for path in paths if self.folder.joinpath(path).is_file())
 
     def read_hunks(self, base: Tree, scoped: ScopedPaths) -> dict[str, Sequence[LineSpan]]:
-        untracked = self.list_untracked(scoped)
-        return {
-            **read_diff_hunks(base.diff_to_workdir(DIFF_OPTIONS, 0), scoped),
-            **read_diff_hunks(self.compare_tracked(base), scoped),
-            **{path: list_file_spans(scoped.root.joinpath(path)) for path in untracked},
-        }
+        paths = self.list_untracked(scoped)
+        untracked = {path: list_file_spans(scoped.root.joinpath(path)) for path in paths}
+        tracked = read_diff_hunks(self.compare_tracked(base), scoped)
+        on_disk = read_diff_hunks(base.diff_to_workdir(DIFF_OPTIONS, 0), scoped)
+        return dict(ChainMap(untracked, tracked, on_disk))

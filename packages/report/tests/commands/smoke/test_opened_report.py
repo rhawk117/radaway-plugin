@@ -24,7 +24,7 @@ class TestOpenWithItems:
         file='CLAUDE.md',
         line=3,
         heading='Style',
-        text='single quotes',
+        summary='single quotes',
         apply_to='',
     )
 

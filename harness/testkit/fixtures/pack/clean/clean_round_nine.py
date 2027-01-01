@@ -146,8 +146,7 @@ def start_recent() -> OrderedDict[str, str]:
 
 
 def read_order_number(text: str) -> str:
-    found = ORDER_LINE.search(text)
-    if found is None:
+    if (found := ORDER_LINE.search(text)) is None:
         raise ValueError(text)
 
     return found['number']

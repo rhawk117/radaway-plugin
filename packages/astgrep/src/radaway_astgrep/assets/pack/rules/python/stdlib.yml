@@ -265,28 +265,44 @@ rule:
       stopBy: end
       regex: '\.move_to_end\(|\.popitem\((?:last\s*=|False)'
 ---
-id: stdlib-match-then-if
+id: stdlib-assign-then-if
 language: Python
 severity: info
-message: Regex match stored, then tested on the next line.
+message: Call result stored, then tested on the next line.
 metadata:
   principle: kiss
-note: Write if match := pattern.match(text), so the name exists only where the match does. A match that is read after the if is not reported.
+note: Write if found := search(text), so the value and its test are one line. Keep the test as it is, as in if (found := search(text)) is None, where an empty value means something else than None. A statement over 70 characters is not reported, because the joined line gets too long, and neither is an if that assigns the name again, which is a default and reads better with or.
 rule:
   kind: expression_statement
-  has:
-    any:
-      - pattern: $MATCH = $REGEX.match($$$)
-      - pattern: $MATCH = $REGEX.search($$$)
-      - pattern: $MATCH = $REGEX.fullmatch($$$)
+  regex: '^[^\n]{1,70}$'
+  has: {pattern: $NAME = $VALUE}
   precedes:
     kind: if_statement
     all:
-      - has: {field: condition, any: [{pattern: $MATCH}, {pattern: $MATCH is not None}]}
-      - not: {has: {any: [{kind: elif_clause}, {kind: else_clause}]}}
-      - not: {precedes: {stopBy: end, any: [{pattern: $MATCH}, {has: {stopBy: end, pattern: $MATCH}}]}}
+      - has:
+          field: condition
+          any:
+            - pattern: $NAME
+            - pattern: not $NAME
+            - pattern: $NAME is None
+            - pattern: $NAME is not None
+      - not: {has: {field: consequence, has: {kind: expression_statement, has: {kind: assignment, has: {field: left, pattern: $NAME}}}}}
 constraints:
-  MATCH: {kind: identifier}
+  NAME: {kind: identifier}
+  VALUE: {any: [{kind: call}, {kind: await}]}
+---
+id: stdlib-unpacked-merge
+language: Python
+severity: info
+message: Three or more mappings unpacked into one dict.
+metadata:
+  principle: kiss
+note: Write dict(ChainMap(third, second, first)) from collections. ChainMap takes a key from the first mapping that has it, and unpacking from the last, so the order turns round. Leave dict() out where a view that is only read will do. A dict that also spells out keys of its own is not reported.
+rule:
+  kind: dictionary
+  all:
+    - has: {kind: dictionary_splat, nthChild: {position: 3, ofRule: {kind: dictionary_splat}}}
+    - not: {has: {kind: pair}}
 ---
 id: stdlib-strptime-iso
 language: Python

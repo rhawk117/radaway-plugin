@@ -184,6 +184,12 @@
           "type": "integer",
           "minimum": 0,
           "default": 3
+        },
+        "copied_fields": {
+          "description": "field-by-field-copy: fields copied",
+          "type": "integer",
+          "minimum": 0,
+          "default": 3
         }
       },
       "required": [],

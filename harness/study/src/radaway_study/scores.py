@@ -203,8 +203,7 @@ def compute_pooled_error(estimates: Sequence[Estimate]) -> float:
 
 
 def merge_estimates(estimates: Sequence[Estimate | None]) -> Combined | None:
-    present = tuple(filter(is_estimate, estimates))
-    if not present:
+    if not (present := tuple(filter(is_estimate, estimates))):
         return None
 
     if len(present) < len(estimates):

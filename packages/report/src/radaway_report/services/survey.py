@@ -9,7 +9,7 @@ from radaway_core.ranking import rank_top
 
 from radaway_report.domain import Owner, ReportKind
 from radaway_report.services.compose import assign_identifiers, rank_valued, start_report
-from radaway_report.services.evidence import SPAN_ORDER, build_finding, gather_evidence
+from radaway_report.services.evidence import SPAN_ORDER, assign_owner, gather_evidence
 from radaway_report.services.instruments import summarize_reading
 
 if TYPE_CHECKING:
@@ -37,8 +37,7 @@ def list_heavy_functions(weights: Sequence[FunctionWeight]) -> Sequence[Function
 
 
 def build_package_finding(evidence: Evidence, source: Source) -> Finding:
-    placement = evidence.place_source(source)
-    return build_finding(source, placement, Owner.PACKAGE)
+    return assign_owner(evidence.place_source(source), Owner.PACKAGE)
 
 
 def build_survey(subject: Subject) -> Report:

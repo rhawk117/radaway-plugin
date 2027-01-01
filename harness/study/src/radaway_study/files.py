@@ -1,7 +1,7 @@
 """The facts every study needs about each non-test file of a pinned package."""
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -114,14 +114,7 @@ def read_outcomes(
 
 
 def build_facts(file: MeasuredFile, outcome: FileOutcome, kept: Collection[str]) -> FileFacts:
-    return FileFacts(
-        path=file.path,
-        module=file.module,
-        code_lines=file.code_lines,
-        pack_weight=file.pack_weight,
-        outcome=outcome,
-        deleted=outcome.last_name not in kept,
-    )
+    return FileFacts(outcome=outcome, deleted=outcome.last_name not in kept, **asdict(file))
 
 
 def read_package_facts(clones: Path, package: StudyPackage) -> PackageFacts:

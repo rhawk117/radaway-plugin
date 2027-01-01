@@ -161,6 +161,11 @@ name-single-word smells/ryan_examples.py:97
 name-single-word smells/tests/test_round_six.py:37
 name-too-short smells/catalog_bad.py:19
 name-too-short smells/catalog_bad.py:23
+stdlib-assign-then-if smells/round_nine.py:152
+stdlib-assign-then-if smells/round_ten.py:18
+stdlib-assign-then-if smells/round_ten.py:26
+stdlib-assign-then-if smells/round_ten.py:34
+stdlib-assign-then-if smells/ryan_examples.py:68
 stdlib-bare-wrapper smells/round_nine.py:62
 stdlib-copy-then-update smells/round_nine.py:70
 stdlib-copy-then-update smells/round_nine.py:76
@@ -180,13 +185,14 @@ stdlib-json-through-string smells/round_nine.py:113
 stdlib-json-through-string smells/round_nine.py:117
 stdlib-json-through-string smells/round_nine.py:121
 stdlib-logged-format-exc smells/round_nine.py:137
-stdlib-match-then-if smells/round_nine.py:152
 stdlib-ordered-dict smells/round_nine.py:143
 stdlib-ordered-dict smells/round_nine.py:144
 stdlib-popen-communicate smells/round_nine.py:125
 stdlib-popen-communicate smells/round_nine.py:127
 stdlib-strptime-iso smells/round_nine.py:160
 stdlib-strptime-iso smells/round_nine.py:164
+stdlib-unpacked-merge smells/round_ten.py:42
+stdlib-unpacked-merge smells/round_ten.py:46
 test-assert-all smells/tests/test_round_six.py:20
 test-packed-assertion smells/tests/test_round_six.py:12
 test-packed-assertion smells/tests/test_round_six.py:16

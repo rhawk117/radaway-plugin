@@ -95,8 +95,7 @@ class Dosimeter:
         return build_rule_source(hit, weight=weight, principle=self.principles[hit.rule_id])
 
     def weigh_finding(self, finding: Finding) -> Source | None:
-        site = self.scope.pick_counted_site(finding.sites)
-        if site is None:
+        if (site := self.scope.pick_counted_site(finding.sites)) is None:
             return None
 
         principle = self.principles[finding.detector]

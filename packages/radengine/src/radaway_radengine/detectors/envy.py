@@ -56,8 +56,7 @@ class FeatureEnvy:
     def inspect_method(self, method: FunctionInfo) -> Finding | None:
         usage = count_receivers(method.node.body, {SELF_NAME, *method.parameters})
         own = usage.pop(SELF_NAME, NO_USES)
-        heaviest = max(usage.items(), key=COUNT_PART, default=None)
-        if heaviest is None:
+        if (heaviest := max(usage.items(), key=COUNT_PART, default=None)) is None:
             return None
         other, count = heaviest
         if count < self.limits.envy_accesses or count <= own * self.limits.envy_ratio:

@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import msgspec
 from radaway_dosimeter.scope import build_reading_scope
 from radaway_dosimeter.services import create_dosimeter
 from radaway_fallout.weighing import weigh_package
@@ -40,10 +41,4 @@ class Scope:
 
 
 def summarize_reading(reading: Reading) -> ReadingSummary:
-    return ReadingSummary(
-        dose=reading.dose,
-        sickness=reading.sickness,
-        weight=reading.weight,
-        findings=reading.findings,
-        code_lines=reading.code_lines,
-    )
+    return msgspec.convert(reading, ReadingSummary, from_attributes=True)

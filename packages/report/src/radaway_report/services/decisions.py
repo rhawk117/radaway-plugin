@@ -27,8 +27,7 @@ class Ruling:
 
 def decide_findings(report: Report, identifiers: frozenset[str], decision: Decision) -> Report:
     known = {finding.identifier for finding in report.findings}
-    unknown = identifiers.difference(known)
-    if unknown:
+    if unknown := identifiers.difference(known):
         raise UnknownFindingError(identifiers=sorted(unknown))
 
     ruling = Ruling(decision=decision, identifiers=identifiers)

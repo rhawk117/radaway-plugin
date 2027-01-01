@@ -34,8 +34,6 @@ if TYPE_CHECKING:
     from radaway_report.domain import Report
     from radaway_report.repository import Repository
 
-INSTRUCTION_KIND = 'instruction'
-
 type RepositoryArgument = Annotated[Path, Parameter(help='the repository root')]
 type ReportArgument = Annotated[Path, Parameter(help='the report folder or its report.json')]
 type PackageOption = Annotated[Path, Parameter(help='the top-level package')]
@@ -65,24 +63,12 @@ def publish_report(report: Report, target: Path) -> int:
     return EXIT_OK
 
 
-def convert_item(item: InstructionItem) -> Finding:
-    scope = f'; applies to {item.apply_to}' if item.apply_to else ''
-    return Finding(
-        identifier=item.identifier,
-        kind=INSTRUCTION_KIND,
-        file=item.file,
-        line=item.line,
-        summary=item.text,
-        note=f'under "{item.heading}"{scope}',
-    )
-
-
 def load_items(path: Path | None) -> Sequence[Finding]:
     if path is None:
         return ()
 
     items = ITEMS_DECODER.decode(path.read_bytes())
-    return tuple(map(convert_item, items))
+    return msgspec.convert(items, tuple[Finding, ...], from_attributes=True)
 
 
 @Parameter(name='*')
@@ -168,7 +154,7 @@ class DecideArguments:
     gate: GateOption = ''
 
     def build_decision(self) -> Decision:
-        return Decision(status=self.status, note=self.note, gate=self.gate)
+        return msgspec.convert(self, Decision, from_attributes=True)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

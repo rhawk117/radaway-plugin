@@ -75,8 +75,7 @@ def choose_random_seed(requested: int | None) -> int:
 
 
 def write_step_outputs(outputs: Mapping[str, str]) -> None:
-    output_file = os.getenv('GITHUB_OUTPUT', '')
-    if not output_file:
+    if not (output_file := os.getenv('GITHUB_OUTPUT', '')):
         return
     with Path(output_file).open('a', encoding='utf-8') as step_outputs:
         step_outputs.writelines(f'{name}={value}\n' for name, value in outputs.items())

@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import msgspec
+
 from radaway_report.domain import Decision, Enclosure, Finding, FunctionWeight, Owner, Status
 from radaway_report.services.subject import relate_path
 
@@ -35,55 +37,20 @@ def read_excerpt(path: Path, line: int) -> str:
 
 
 def convert_weight(weight: Weight, file: str) -> FunctionWeight:
-    return FunctionWeight(
-        function=weight.function,
-        file=file,
-        line=weight.line,
-        lines=weight.lines,
-        direct_tests=weight.direct_tests,
-        reachable_tests=weight.reachable_tests,
-        test_lines=weight.test_lines,
-        support_lines=weight.support_lines,
-        weight=weight.weight,
-        tests=weight.tests,
-    )
+    converted = msgspec.convert(weight, FunctionWeight, from_attributes=True)
+    return msgspec.structs.replace(converted, file=file)
 
 
 def describe_enclosure(enclosing: FunctionWeight | None) -> Enclosure:
     if enclosing is None:
         return Enclosure()
 
-    return Enclosure(
-        function=enclosing.function,
-        weight=enclosing.weight,
-        direct_tests=enclosing.direct_tests,
-    )
+    return msgspec.convert(enclosing, Enclosure, from_attributes=True)
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Placement:
-    file: str
-    note: str
-    excerpt: str
-    enclosure: Enclosure
-
-
-def build_finding(source: Source, placement: Placement, owner: Owner) -> Finding:
+def assign_owner(finding: Finding, owner: Owner) -> Finding:
     status = Status.PENDING if owner is Owner.YOURS else Status.LEFT
-    return Finding(
-        kind=source.kind,
-        file=placement.file,
-        line=source.line,
-        weight=source.weight,
-        summary=source.summary,
-        principle=source.principle,
-        reach=source.reach,
-        note=placement.note,
-        owner=owner,
-        excerpt=placement.excerpt,
-        enclosure=placement.enclosure,
-        decision=Decision(status=status),
-    )
+    return msgspec.structs.replace(finding, owner=owner, decision=Decision(status=status))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -97,11 +64,12 @@ class Evidence:
         enclosing = tuple(weight for weight in self.weights if weight.check_encloses(file, line))
         return min(enclosing, key=SPAN_ORDER, default=None)
 
-    def place_source(self, source: Source) -> Placement:
+    def place_source(self, source: Source) -> Finding:
         located = Path(source.file)
         file = relate_path(located, self.subject.repository.root)
         enclosing = self.locate_function(file, source.line)
-        return Placement(
+        return msgspec.structs.replace(
+            msgspec.convert(source, Finding, from_attributes=True),
             file=file,
             note=self.notes.get(source.kind, ''),
             excerpt=read_excerpt(located, source.line),

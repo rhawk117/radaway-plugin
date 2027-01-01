@@ -35,8 +35,7 @@ MODULE_MISSING = 'MODULE_NOT_FOUND'
 
 def run_tool(command: Sequence[str], root: Path) -> str:
     program, *arguments = command
-    executable = shutil.which(program)
-    if executable is None:
+    if (executable := shutil.which(program)) is None:
         raise LinterMissingError(tool=program)
 
     resolved = (executable, *arguments)

@@ -39,6 +39,7 @@ hidden-import = 1
 accumulator-locals = 3
 enum-spelled-values = 1
 defensive-none = 1
+field-by-field-copy = 2
 
 # The dose is weight per thousand code lines, divided by [scale] gray, read in grays (Gy).
 # The ceilings are the acute radiation sickness stages for a whole-body dose.
@@ -101,4 +102,5 @@ collection-operator = "An operator on collections reads as arithmetic unless the
 unmutated-list = "A list says it will change. When nothing appends to it, sorts it or returns it, a tuple says it is fixed."
 defensive-none = "The None test sits beside a condition that treats a falsy value the same way, or the declared type has no falsy value. `if value` says it once. Keep `is None` where 0, '' or an empty container is a legitimate value that None is not."
 enum-spelled-values = "Values typed out that enum.auto() would produce are a pattern every new member has to copy by hand, and the one that gets it wrong reads like a deliberate exception."
+field-by-field-copy = "Every new field has to be added here too, and the one that is forgotten is lost without an error. Return the object itself when nothing changes, or convert it in one call: dataclasses.asdict or msgspec.structs.asdict for a dict or for ** into a constructor that takes every field, replace for the same type with a few changes, msgspec.convert or Pydantic's model_validate with from_attributes=True for another type that keeps some of the fields."
 accumulator-locals = "Several empty collections filled side by side in one loop are one value with no name. A dataclass with default_factory fields and an add method owns them, and the loop body becomes one call."

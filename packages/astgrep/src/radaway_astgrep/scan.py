@@ -42,8 +42,7 @@ def write_scan_config(folder: Path, rule_folders: Sequence[Path]) -> Path:
 
 
 def locate_ast_grep() -> str:
-    executable = shutil.which('ast-grep')
-    if executable is None:
+    if (executable := shutil.which('ast-grep')) is None:
         raise AstGrepMissingError
 
     return executable
@@ -96,8 +95,7 @@ class RuleScanner:
         if rule_filter is not None:
             arguments.extend(('--filter', rule_filter))
 
-        lines = self.run_scan(arguments)
-        if lines:
+        if lines := self.run_scan(arguments):
             print('\n'.join(lines))
 
         severities = {HIT_DECODER.decode(line).severity for line in lines}

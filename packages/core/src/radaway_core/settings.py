@@ -69,6 +69,7 @@ type ScriptLocals = Annotated[int, describe_threshold('script-function: locals t
 type AccumulatorLocals = Annotated[
     int, describe_threshold('accumulator-locals: collections filled')
 ]
+type CopiedFields = Annotated[int, describe_threshold('field-by-field-copy: fields copied')]
 type SchemaReference = Annotated[str, msgspec.Meta(description='the schema this file follows')]
 type ExcludedPatterns = Annotated[list[str], msgspec.Meta(description='globs never measured')]
 type DisabledNames = Annotated[list[str], msgspec.Meta(description='rules and detectors to skip')]
@@ -108,6 +109,7 @@ class Limits(msgspec.Struct, frozen=True, kw_only=True, forbid_unknown_fields=Tr
     script_statements: ScriptStatements = 8
     script_locals: ScriptLocals = 4
     accumulator_locals: AccumulatorLocals = 3
+    copied_fields: CopiedFields = 3
 
 
 class WeightOverrides(msgspec.Struct, frozen=True, kw_only=True, forbid_unknown_fields=True):
