@@ -403,6 +403,16 @@ The review of the 2026-12-19 entry found its test cites out of date, and two own
 - **A chained Literal alias binds every target name.** In `Status = State = Literal['open', 'closed']` both `Status` and `State` are Literal aliases, because `list_alias_targets` (`corpus/literals.py:32`) returns every target of an assignment, so a field annotated with either name is skipped (`test_scattered_discriminator_literals.py::test_a_chained_literal_alias_through_typed_receivers_is_not_reported_under_either_name`). A chained alias of text, `Status = State = str`, leaves the field reported under either name (`test_scattered_discriminator_literals.py::test_a_chained_alias_of_text_leaves_the_field_reported_under_either_name`).
 - **Doses measured again after the merge.** `bin/radaway-dosimeter` at a149aee reads httpx 0.29.0 at 13.08 Gy alone and 7.02 Gy with its tests, and SuperAGI (c3c1982) at 18.83 Gy and 14.15 Gy; the same command at 8ff9815 gives the 13.07, 7.01, 18.81 and 14.13 of the 2026-12-13 table. On httpx the rise is the new `idiom-object-storage` rule (law-of-demeter 151 to 157), less a smaller `repeated-error-mapping` weight (dry 171 to 166); `scattered-discriminator` still reports one finding there, now named `URL.scheme`. README.md and SPEC.md quote the new figures.
 
+### 2026-12-20 (test burden): left
+
+The owner left test burden on 2026-12-20. The earlier entries stay as written; this one says what is true now and supersedes the passages named below.
+
+- **The ruling.** Test burden is left, with no second attempt. The 2026-12-15 spike stands: inputs cannot be told, with an average of 0.536 over the seven deciding packages and a 95% leave-one-file-out range of 0.510 to 0.562. The result was neither a pass nor a fail, so no rule built on the measure ships.
+- **Why not a bigger corpus.** It can hardly pass, since the seven average 0.536 against a pass line of 0.55. A clean fail would need about 17 unseen packages, because the six packages already scored beside the seven would pull the average down to about 0.522 if counted. Choosing packages after seeing their scores would contaminate the rule.
+- **Why not covering tests.** It answers a new question with a new truth, not the old one. It carries the setup cost that dropped it from the first attempt, running each corpus suite under coverage, made worse by 2024-era dependencies. matplotlib and SQLAlchemy may never build, which would leave fewer than seven deciding packages.
+- **What this supersedes.** The 2026-12-14 entry's 'Test burden comes next, ahead of the shared code map' and its 'The work waits until after test burden' are no longer true, and the scattered-discriminator wait on test burden is over (built 2026-12-19). The 2026-12-15 entry's 'What follows is the owner's to name' no longer names test burden as open. The planned test-burden section and 'Where to start' now say test burden was left here.
+- **harness/test-burden stays as history.** Nothing the plugin ships uses it: no file under `packages/`, `bin/`, `skills/`, `agents/` or `hooks/` imports it. `radaway_testkit`'s `burden.py` still depends on `radaway-test-burden` as development-only support, and that edge is unchanged.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -444,7 +454,7 @@ Thresholds relative to the code being read, not fixed: flag a function in the to
 
 The gate first planned, before the dosimeter weighs anything: check it against measured truth on the corpora, by comparing it with the tests that actually reach each function (coverage contexts) and with the functions bug-fix commits touched (`history`), by rank correlation (`statistics.correlation(..., method='ranked')`). It would not ship if it did not predict those better than cyclomatic complexity alone.
 
-The gate that ran on 2026-12-15 was narrower and replaced covering tests: among functions of one file, do those with more inputs get more later fixes once code lines and cyclomatic complexity are removed. It could not be told; see the entry dated 2026-12-15 (test burden spike).
+The gate that ran on 2026-12-15 was narrower and replaced covering tests: among functions of one file, do those with more inputs get more later fixes once code lines and cyclomatic complexity are removed. It could not be told; see the entry dated 2026-12-15 (test burden spike). Test burden was left on 2026-12-20; see the entry dated 2026-12-20 (test burden: left).
 
 Known weak points: partition counts are a heuristic, and unannotated code is guessed at 2 per parameter; NPATH explodes and only the logarithm is usable; hidden inputs are found by name (`datetime.now`, `random`, `os.environ`, `open`), so a wrapper hides them.
 
@@ -496,7 +506,7 @@ Recorded 2026-12-12 at the owner's request, after the test-burden proposal. The 
 
 **How they combine.** Each measure is continuous and judged against its own distribution in the code being read (quantiles and median absolute deviations, as for test burden), never against a fixed limit alone. The dose takes them as weighted standard scores, so one extreme value counts more than many mild ones. Each measure has to earn its place the same way test burden does: on the corpora, it must rank files and functions against fix commits and churn better than the measures already in the pack, by rank correlation, or it stays out. Several of these overlap (blast radius, core and periphery, main-sequence distance); the overlap is a reason to keep the one that predicts best, not all three.
 
-**Where to start.** Placement drift and hidden coupling reused data radaway already has (imports, co-change), ran as spikes without a new dependency, and failed. Connascence by distance would have reused the existing detectors and was skipped. Test burden ran on 2026-12-15 on the inputs of a function and could not be told; Ryan names what comes next. Folder clusters, blame and vocabulary need the map and pygit2 first.
+**Where to start.** Placement drift and hidden coupling reused data radaway already has (imports, co-change), ran as spikes without a new dependency, and failed. Connascence by distance would have reused the existing detectors and was skipped. Test burden ran on 2026-12-15 on the inputs of a function, could not be told, and was left on 2026-12-20; Ryan names what comes next. Folder clusters, blame and vocabulary need the map and pygit2 first.
 
 ### Reading time: how long code takes to understand, in seconds
 
