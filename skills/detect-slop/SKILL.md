@@ -16,8 +16,8 @@ description: >-
   fixtures, noise on real code and every sampled hit.
 when_to_use: >-
   Use only when the user runs /detect-slop with a smell in words, a pasted example, or both. Not
-  for changing ruff, ty or eslint configuration (rules-to-linter), and not for reviewing code (the
-  wasteland-physician agent).
+  for changing ruff or ty configuration (rules-to-linter), not for code in another language than
+  Python, and not for reviewing code (the wasteland-physician agent).
 ---
 
 # Detect slop
@@ -52,7 +52,7 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below. The first run
 
 ## Procedure
 
-1. **Pin the smell, and confirm it.** Write three lines and the smallest bad example:
+1. **Pin the smell, and confirm it.** radaway reads Python only. When the smell is in another language, say so and stop. Otherwise write three lines and the smallest bad example:
    - the window: what the code looks like;
    - the rot: why it makes change expensive or behaviour wrong;
    - the fix: what the right shape is.
@@ -62,7 +62,7 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below. The first run
 2. **Check for an existing rule, from evidence, not memory.**
    - Search the installed ruff with `BIN/radaway-instructions catalog ruff-rules REPO TERM...`. Use two or three phrasings, then `--deep`.
    - Search radaway's rules and the user's: `rg -i TERM ${CLAUDE_PLUGIN_ROOT}/packages/astgrep/src/radaway_astgrep/assets/pack/rules` and every rules folder listed in the reference, plus `BIN/radaway-detect --list-detectors`.
-   - Then dispatch `radaway:ham-radio` with the Agent tool, one numbered question per candidate linter, with TOOLS set to the installed versions: does ruff, pylint, or a flake8 or eslint plugin have a rule for this smell in a newer release? It answers from primary docs with URL and version. Open any URL a decision rests on yourself.
+   - Then dispatch `radaway:ham-radio` with the Agent tool, one numbered question per candidate linter, with TOOLS set to the installed versions: does ruff, pylint, or a flake8 plugin have a rule for this smell in a newer release? It answers from primary docs with URL and version. Open any URL a decision rests on yourself.
    - If something already covers the smell, show it, and ask whether to stop, write a stricter version, or write it anyway with the reason. Record `overlap` with every search and its result, so "nothing exists" is shown rather than claimed.
 
 3. **Route it**, using the table in the reference:
@@ -78,15 +78,15 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below. The first run
 
    Call the chosen folder SCOPE and the principle PRINCIPLE. The reference gives each scope's folder. Pick the rule id now: kebab-case, starting with a prefix of the user's choosing (ask once, and suggest the repository's name), because it must not collide with radaway's own `flow-`, `idiom-`, `name-` and `type-` ids.
 
-5. **Fixture first.** Write `SCOPE/fixtures/ID/bad.EXT` with the bad example and `SCOPE/fixtures/ID/clean.EXT` with the same code written the right way. EXT is the language's file extension. Writing the fixture before the rule means the rule is fitted to the smell, not the other way round. Record `fixtures` with both paths.
+5. **Fixture first.** Write `SCOPE/fixtures/ID/bad.py` with the bad example and `SCOPE/fixtures/ID/clean.py` with the same code written the right way. Writing the fixture before the rule means the rule is fitted to the smell, not the other way round. Record `fixtures` with both paths.
 
-6. **Write it.** Write `SCOPE/rules/LANGUAGE/ID.yml` with `metadata: {principle: PRINCIPLE}`, then iterate until it fires on `bad` and not on `clean`:
+6. **Write it.** Write `SCOPE/rules/ID.yml` with `metadata: {principle: PRINCIPLE}`, then iterate until it fires on `bad` and not on `clean`:
 
    ```text
-   BIN/radaway-astgrep query scan --inline-rules "$(cat SCOPE/rules/LANGUAGE/ID.yml)" --json=stream SCOPE/fixtures/ID
+   BIN/radaway-astgrep query scan --inline-rules "$(cat SCOPE/rules/ID.yml)" --json=stream SCOPE/fixtures/ID
    ```
 
-   - Check node shapes with `BIN/radaway-astgrep query run -l LANGUAGE -p 'SNIPPET' --debug-query=cst` when a kind or field is in doubt; guessing node shapes is where rules go wrong.
+   - Check node shapes with `BIN/radaway-astgrep query run -l python -p 'SNIPPET' --debug-query=cst` when a kind or field is in doubt; guessing node shapes is where rules go wrong.
    - Write the `note` as the rot and the fix, because reports show it as "why it rots".
    - Then prove radaway itself loads it: `BIN/radaway-astgrep scan --rule-filter '^ID$' SCOPE/fixtures/ID` must print the hit on `bad`. If it does not, the rule is in the wrong folder or fails to load; the error names the file.
 
@@ -108,7 +108,7 @@ The report tool is `BIN/radaway-report`, called REPORT_TOOL below. The first run
 ## Rule: ID
 Record: .radaway/rule/.../report.md (verify: passed)
 Smell: window / rot / fix
-Saved in: SCOPE/rules/LANGUAGE/ID.yml (repository | global | just you), breaks PRINCIPLE
+Saved in: SCOPE/rules/ID.yml (repository | global | just you), breaks PRINCIPLE
 Overlap: none found (searches listed in the record) | CODE, and why this one still exists
 Noise: N hits, D per KLOC on CORPUS (limit 5); samples K, false positives F
 Commit: SHA | not committed | nothing to commit

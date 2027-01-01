@@ -1,4 +1,4 @@
-"""Searches one catalog: ruff's rules, ruff's current settings, or eslint's built-in rules."""
+"""Searches one catalog: ruff's rules or ruff's current settings."""
 
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
@@ -16,7 +16,6 @@ if TYPE_CHECKING:
     from radaway_instructions.catalog.store import LintRepository
 
 KEY_GROUP = 'key'
-ESLINT_SOURCE = 'eslint builtinRules from the repository node_modules'
 
 
 @runtime_checkable
@@ -45,14 +44,6 @@ class RuffSettingSearch:
         return tuple(describe_setting(found, source) for found in wanted)
 
 
-@dataclass(slots=True, kw_only=True, frozen=True)
-class EslintRuleSearch:
-    def search(self, repository: LintRepository, query: Query) -> Sequence[Match]:
-        rules = repository.load_eslint_rules()
-        wanted = tuple(rule for rule in rules if query.check_match(rule.brief))
-        return tuple(rule.describe_match(ESLINT_SOURCE) for rule in wanted)
-
-
 type CatalogSearches = dict[CatalogTool, CatalogSearch]
 
 
@@ -70,6 +61,5 @@ def create_catalog_router() -> CatalogRouter:
     searches: CatalogSearches = {
         'ruff-rules': RuffRuleSearch(),
         'ruff-settings': RuffSettingSearch(),
-        'eslint-rules': EslintRuleSearch(),
     }
     return CatalogRouter(searches=searches)

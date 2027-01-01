@@ -36,3 +36,10 @@ class RuleFileError(RulePackError):
         self.file = file
         self.detail = detail
         super().__init__(f'{file} is not a radaway rule: {detail}')
+
+
+class RuleLanguageError(RulePackError):
+    def __init__(self, *, rule_id: str, language: str) -> None:
+        self.rule_id = rule_id
+        self.language = language
+        super().__init__(f'{rule_id} is written for {language}, and radaway reads Python only')

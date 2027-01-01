@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from radaway_astgrep import RuleScanner
-from radaway_astgrep.errors import RuleFileError
+from radaway_astgrep.errors import RuleFileError, RuleLanguageError
 from radaway_core.grouping import group_by
 from radaway_core.settings import load_configuration
 from radaway_core.taxonomy import Principle
@@ -96,3 +96,11 @@ class TestConfiguredScanner:
         rule.write_text(USER_RULE.replace('metadata:\n  principle: testability\n', ''), 'utf-8')
         with pytest.raises(RuleFileError, match=r'printing\.yml is not a radaway rule'):
             scanner.load_principles()
+
+    def test_a_rule_for_another_language_is_refused(
+        self, scanner: RuleScanner, repository: Path
+    ) -> None:
+        rule = repository.joinpath('.claude', 'radaway', 'rules', 'printing.yml')
+        rule.write_text(USER_RULE.replace('Python', 'TypeScript'), encoding='utf-8')
+        with pytest.raises(RuleLanguageError, match='no-print-calls is written for TypeScript'):
+            scanner.scan((repository,))

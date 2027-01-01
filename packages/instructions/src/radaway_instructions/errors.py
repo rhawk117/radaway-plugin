@@ -26,8 +26,3 @@ class LinterFailedError(CatalogError):
         lines = tuple(line for line in detail.splitlines() if line.strip())
         last = lines[-1] if lines else 'no error output'
         super().__init__(f'{self.arguments[0]} exited {code}: {last}')
-
-
-class EslintMissingError(CatalogError):
-    def __init__(self) -> None:
-        super().__init__('eslint is not installed in this repository (node cannot resolve it)')

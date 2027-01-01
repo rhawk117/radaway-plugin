@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 
 WORD_SEPARATOR = '_'
+PYTHON_NAMES = frozenset(('python', 'py'))
 
 
 class RuleMetadata(msgspec.Struct, frozen=True, kw_only=True):
@@ -25,6 +26,10 @@ class RuleDocument(msgspec.Struct, frozen=True, kw_only=True):
     message: str
     metadata: RuleMetadata
     note: str = ''
+
+    @property
+    def is_python(self) -> bool:
+        return self.language.lower() in PYTHON_NAMES
 
     @property
     def principle(self) -> Principle:

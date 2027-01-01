@@ -9,7 +9,7 @@ import msgspec
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-type CatalogTool = Literal['ruff-rules', 'ruff-settings', 'eslint-rules']
+type CatalogTool = Literal['ruff-rules', 'ruff-settings']
 
 CODE_GROUP = 'code'
 SETTING_LINE = re.compile(r'^(?P<key>(?:linter|formatter)\.[\w.\[\]]+) = (?P<value>.*)$')
@@ -47,18 +47,6 @@ class RuffRule(msgspec.Struct, frozen=True, kw_only=True):
             preview=self.preview,
             detail=f'{self.linter}; fix {self.fix_availability}',
         )
-
-
-class EslintRule(msgspec.Struct, frozen=True, kw_only=True):
-    name: str
-    description: str
-
-    @property
-    def brief(self) -> str:
-        return f'{self.name} {self.description}'
-
-    def describe_match(self, source: str) -> Match:
-        return Match(identifier=self.name, title=self.description, source=source)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

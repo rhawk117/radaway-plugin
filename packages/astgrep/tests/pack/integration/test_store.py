@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 from radaway_astgrep import open_rule_pack
-from radaway_astgrep.store import read_rule_folder
 from radaway_core.taxonomy import Principle
 
 if TYPE_CHECKING:
@@ -63,10 +62,5 @@ class TestPackagedPack:
         assert set(principles) == rule_ids
         assert not unknown
 
-    def test_each_language_folder_holds_only_its_language(self, pack: RulePack) -> None:
-        folders = (path for path in pack.rules_directory.iterdir() if path.is_dir())
-        languages = {
-            folder.name: {rule.language.lower() for rule in read_rule_folder(folder)}
-            for folder in folders
-        }
-        assert languages == {'python': {'python'}}
+    def test_every_rule_reads_python(self, pack: RulePack) -> None:
+        assert not {rule.rule_id for rule in pack.load_rules() if not rule.is_python}

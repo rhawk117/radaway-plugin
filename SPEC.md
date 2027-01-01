@@ -49,13 +49,12 @@ Four dependencies are worth taking on; each replaces hand-written code or adds a
 | libcst | fallout's name resolution (`resolve.py`, import tables, receiver guessing, `read_tail_name`), the hand-built parent map, the mutation index in `bodies.py` | qualified names from scope analysis instead of guesses; the liquidator could apply fixes as formatting-preserving codemods | speed: only fallout and the fixer move to it, not every detector |
 | grimp | the import-cycle detector's graph building and `read_import_targets` | a Rust-built import graph that separates TYPE_CHECKING imports and reports each import's line | it needs importable package names; radaway scans folders that may not be importable |
 | coverage contexts (`--cov-context=test`) | nothing; adds a measured fallout mode | which test ran which line, measured instead of resolved statically | it runs the user's suite, so opt-in only |
-| ast-grep-py | nothing yet | one syntax-tree API for every language ast-grep parses, for language-neutral detectors and metrics | it handles every node kind the metrics count in the second language chosen |
 
 Not taken: networkx (small graphs; `walk_reachable` and `graphlib` cover them), GitPython and pydriller (they wrap the same subprocess calls), radon (ruff covers complexity), rich (output is JSON for agents). numpy is allowed only in a development script for fitting constants, never at runtime.
 
 ## Planned: test burden, a number for how hard code is to test
 
-Replace yes-or-no limits with a continuous measure per function: how many tests it needs and what each costs to set up. It is computed from syntax alone, so any language works given a table of node kinds.
+Replace yes-or-no limits with a continuous measure per function: how many tests it needs and what each costs to set up. It is computed from Python syntax alone.
 
 | Part | How it is computed |
 | --- | --- |
@@ -155,7 +154,7 @@ The base time, lookup costs and per-increment time are fitted by multivariable l
 
 Uses: review cost of a change (changed functions plus forced lookups outside the diff: "about 12 minutes, 5 of them outside the diff"), onboarding cost from an entry point (`walk_reachable`), the time to understand a failing test with its fixture chain, and top-decile findings per package.
 
-**Gate before it ships.** On held-out snippets it must rank comprehension time better than cognitive complexity alone and better than Halstead time. Check the dataset's languages against what radaway reads. Show results rounded, in minutes above one.
+**Gate before it ships.** On held-out snippets it must rank comprehension time better than cognitive complexity alone and better than Halstead time. The dataset must hold Python, the only language radaway reads. Show results rounded, in minutes above one.
 
 ## Sequencing and acceptance
 
@@ -186,7 +185,6 @@ Do not decide these. Ask, with the evidence, and wait.
 | --- | --- |
 | Whether to test unreachable partners again | the hidden coupling verdict counts partners with no direct import; counting partners with "no import path either way", the wording of the table above, ends as "cannot be told": 0 of 7 packages support it, but its 95% range reaches the bar; a second test needs fresh packages |
 | Name of the shared code map | propose candidates as a table |
-| stdlib `ast` or ast-grep-py for the test-burden spike | `ast` is Python-only; ast-grep-py is language-neutral but unproven on every node kind |
 | Measuring test-suite correctness | Ryan has a specific idea he has not described yet; wait for it before designing anything in this area |
 
 Settled 2026-12-12 and recorded in `docs/design.md` (repository setup): tests answer to the whole pack, `defensive-none` is a type-aware detector, the grade bands and weights stay, and so do the seven earlier rule changes and every name.
