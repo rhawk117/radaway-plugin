@@ -481,6 +481,40 @@ Hits before and after over the seven packages:
 
 Doses now, in grays: httpx 9.31 alone and 10.4 with tests, SuperAGI 13.84 and 11.82, radaway 0.02 and 0.0.
 
+### 2026-12-31 (what the standard library already does)
+
+Thirteen `python-agent-tools:peptalk` agents listed, module by module, the hand-written code each standard library function replaces. A syntax tree counter then looked for about 110 of those patterns in 18 projects that stopped at Python 3.8 or earlier (872,900 lines) and in the seven newer packages of the entry above. What ruff already reports was dropped, and the owner ruled on the exact lines of the rest.
+
+- **Owner ruling: 14 new rules, named after the smell, under the prefix `stdlib-`.** They live in `rules/python/stdlib.yml`. The severities were announced, not ruled on: warning for the four that can go wrong or never run, info for the other ten.
+- **Owner ruling: `idiom-string-gymnastics` grows by two forms.** It reports a text cut at the index `find` or `index` returned, because `find` returns -1 for a missing text and the slice then drops the last character. It also reports `find` compared with -1 or 0. A slice with a search at both ends is skipped. A list cut at `.index(...)` is reported too, because the type is not visible.
+- **`stdlib-copy-then-update` recommends `{**first, **second}`, not `first | second`.** The owner approved the rule with `|` as the fix. `collection-operator` reports `|` on collections, so that advice would have traded one finding for another. Unpacking also takes any mapping.
+- **What the rules skip.** `stdlib-elapsed-wall-clock` needs the start to come from `time.time()` in the same file, so a stored timestamp or a fixed offset is quiet. `stdlib-dollar-anchor` reports only a match used as yes or no, and skips `re.MULTILINE` and a top-level `|`. `stdlib-bare-wrapper` needs `*args` passed on to the first parameter of the outer function. `stdlib-dead-import-fallback` knows a fixed list of modules that every supported Python has on every platform, and leaves out names added since 3.11 or since removed. `stdlib-errno-compare` knows only the numbers that have an exception class. `stdlib-hand-cached-property` takes only `if self._x is None`, one assignment and the return, without a setter or `__slots__`. `stdlib-ordered-dict` skips a file that calls `move_to_end` or `popitem(last=...)`; equality that depends on the order is missed. `stdlib-match-then-if` skips a match that is read after the `if`.
+- **Not added, as a matter of taste.** An assignment expression after any call (1,483 lines), `match` for a chain of comparisons or `isinstance` checks (250) and `itertools.product` (110).
+- **Not added, because `flow-single-if-loop` reports them.** First-match loops and ordered de-duplication.
+- **Our own code.** `read_passed_arguments` in `packages/radengine` merged by copy and update, and `mark_line` in `packages/instructions` tested two matches on the next line. Both are fixed.
+
+Hits, with the number of projects among the 18 that have at least one:
+
+| Rule | Severity | 18 old projects | Seven newer packages |
+| --- | --- | --- | --- |
+| `stdlib-match-then-if` | info | 154 in 9 | 4 |
+| `stdlib-elapsed-wall-clock` | warning | 87 in 11 | 1 |
+| `stdlib-ordered-dict` | info | 84 in 10 | 0 |
+| `stdlib-copy-then-update` | info | 68 in 6 | 2 |
+| `stdlib-json-through-string` | info | 40 in 10 | 1 |
+| `stdlib-strptime-iso` | info | 33 in 4 | 2 |
+| `stdlib-dead-import-fallback` | warning | 30 in 7 | 1 |
+| `stdlib-exc-info-index` | info | 22 in 4 | 3 |
+| `stdlib-dollar-anchor` | warning | 21 in 4 | 3 |
+| `stdlib-errno-compare` | info | 17 in 3 | 0 |
+| `stdlib-popen-communicate` | info | 15 in 8 | 0 |
+| `stdlib-bare-wrapper` | warning | 14 in 7 | 0 |
+| `stdlib-logged-format-exc` | info | 12 in 5 | 0 |
+| `stdlib-hand-cached-property` | info | 5 in 4 | 1 |
+| `idiom-string-gymnastics`, new forms only | warning | 48 | 8 |
+
+Doses now, in grays: httpx 9.31 alone and 10.4 with tests, SuperAGI 13.87 and 11.85, radaway 0.02 and 0.0.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.

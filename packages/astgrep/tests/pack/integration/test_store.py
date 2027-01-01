@@ -30,7 +30,7 @@ class TestPackagedPack:
 
     def test_rules_load_from_every_rule_file(self, pack: RulePack) -> None:
         rules = pack.load_rules()
-        assert set(map(read_family, rules)) == {'flow', 'idiom', 'name', 'test', 'type'}
+        assert set(map(read_family, rules)) == {'flow', 'idiom', 'name', 'stdlib', 'test', 'type'}
 
     def test_notes_cover_rules(self, pack: RulePack) -> None:
         assert 'flow-failure-as-none' in pack.load_notes()

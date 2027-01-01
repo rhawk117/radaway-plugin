@@ -68,7 +68,7 @@ severity: warning
 message: Dense string manipulation.
 metadata:
   principle: kiss
-note: Three chained string operations, split-then-index, or startswith followed by a slice of the same length is parsing by hand. Use partition or rpartition, removeprefix or removesuffix, a regex with names, or parse once into a type.
+note: Three chained string operations, split-then-index, startswith followed by a slice of the same length, or a cut at the index that find or index returned is parsing by hand. find returns -1 when the text is missing, and the slice then drops the last character. Use partition or rpartition, removeprefix or removesuffix, a regex with names, or parse once into a type. To ask whether a text is there, use in and not find against -1.
 rule:
   any:
     - pattern: next(iter($X.split($$$)), $D)
@@ -92,6 +92,14 @@ rule:
           has: {field: condition, pattern: $TEXT.endswith($AFFIX)}
     - pattern: $TEXT[$CUT:] if $TEXT.startswith($AFFIX) else $REST
     - pattern: $TEXT[:-$CUT] if $TEXT.endswith($AFFIX) else $REST
+    - kind: subscript
+      all:
+        - has: {field: value, pattern: $CUTTEXT}
+        - has: {field: subscript, kind: slice, has: {stopBy: end, any: [{pattern: $CUTTEXT.find($$$)}, {pattern: $CUTTEXT.rfind($$$)}, {pattern: $CUTTEXT.index($$$)}, {pattern: $CUTTEXT.rindex($$$)}]}}
+        - not: {regex: '\.r?(?:find|index)\(.*:.*\.r?(?:find|index)\('}
+    - kind: comparison_operator
+      regex: '^(?s:.*)\.r?find\((?s:.*)\)\s*(?:(?:==|!=|>|<=)\s*-1|(?:>=|<)\s*0)$'
+      has: {nthChild: 1, kind: call, has: {field: function, kind: attribute, has: {field: attribute, regex: '^r?find$'}}}
 constraints:
   CUT: {regex: '^(?:\d+$|len\()'}
   AFFIX: {not: {kind: tuple}}

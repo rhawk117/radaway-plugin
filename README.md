@@ -11,7 +11,7 @@ radaway is a Claude Code plugin that measures AI slop and structural rot in Pyth
 
 ## How it works
 
-1. **Measure.** Two instruments see what a linter cannot. Declarative ast-grep rules find smells that need judgment at one site: a failure turned into None, a predicate extracted for a single `if`, a name with no verb. Dynamically evaluated detectors find debt that only shows across call sites, files and tests: scattered discriminators, data clumps, tramp parameters, lonely abstractions, structural clones, operators on collections, lists nothing changes, enum values spelled out by hand, None tests the type makes pointless, import cycles and 19 more.
+1. **Measure.** Two instruments see what a linter cannot. Declarative ast-grep rules find smells that need judgment at one site: a failure turned into None, a predicate extracted for a single `if`, a name with no verb, code written by hand that the standard library already has. Dynamically evaluated detectors find debt that only shows across call sites, files and tests: scattered discriminators, data clumps, tramp parameters, lonely abstractions, structural clones, operators on collections, lists nothing changes, enum values spelled out by hand, None tests the type makes pointless, import cycles and 19 more.
 2. **Classify.** Every finding names the principle it breaks and its reach, worked out from where its sites are.
 3. **Weigh.** Fallout links each function to every test that reaches it and to the fixtures (with conftest scoping and autouse), helpers, setup methods and fakes those tests use, so "how risky is this change" has a number.
 4. **Report.** The skills write a report under `.radaway/` in the repository you work on: every finding with its excerpt, owner, principle, reach, why it rots, the fallout of its function, and a decision. The report tool refuses to sign off while anything is pending, a section is empty, a correctness row is open, a fix has no passing gate, or a finding marked fixed still fires.
@@ -55,15 +55,15 @@ Every rule and detector belongs to exactly one principle, so a group name tells 
 
 | Principle | Rules | Detectors | What breaking it looks like |
 | --- | --- | --- | --- |
-| `kiss` | 28 | 3 | control flow and idioms more complicated than the problem |
-| `intention-revealing-names` | 15 | 3 | names, positions, literals and operators the reader has to decode |
+| `kiss` | 38 | 3 | control flow and idioms more complicated than the problem |
+| `intention-revealing-names` | 16 | 3 | names, positions, literals and operators the reader has to decode |
 | `dry` | 6 | 6 | the same knowledge written in two places |
 | `single-responsibility` | 2 | 6 | a function, class or module doing several jobs |
-| `yagni` | 1 | 4 | abstraction and flexibility nothing uses |
-| `fail-fast` | 3 | 2 | failures swallowed, guessed or found late |
+| `yagni` | 2 | 4 | abstraction and flexibility nothing uses |
+| `fail-fast` | 4 | 2 | failures swallowed, guessed or found late |
 | `tell-dont-ask` | 2 | 2 | callers inspecting state to decide what an object should do |
-| `law-of-demeter` | 1 | 2 | values threaded through, or reached for, past their owner |
-| `testability` | 7 | 1 | state and time a test cannot control, and tests that check less than they claim |
+| `law-of-demeter` | 2 | 2 | values threaded through, or reached for, past their owner |
+| `testability` | 8 | 1 | state and time a test cannot control, and tests that check less than they claim |
 
 ### Reach
 

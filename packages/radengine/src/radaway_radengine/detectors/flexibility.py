@@ -34,11 +34,9 @@ def check_plain_call(call: ast.Call) -> bool:
 
 
 def read_passed_arguments(call: ast.Call, positional: Sequence[str]) -> Arguments:
-    passed = dict(zip(positional, call.args, strict=False))
-    passed.update(
-        (keyword.arg, keyword.value) for keyword in call.keywords if keyword.arg is not None
-    )
-    return passed
+    by_position = dict(zip(positional, call.args, strict=False))
+    by_name = {keyword.arg: keyword.value for keyword in call.keywords if keyword.arg is not None}
+    return {**by_position, **by_name}
 
 
 type ImportedModules = Mapping[str, Mapping[str, str]]

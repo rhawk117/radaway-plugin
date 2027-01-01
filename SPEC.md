@@ -11,11 +11,11 @@ radaway is a Claude Code plugin, a Python uv workspace, that measures structural
 | Area | State |
 | --- | --- |
 | Packages | `core`, `astgrep`, `radengine`, `fallout`, `dosimeter`, `history`, `report`, `instructions`, `packcheck`, plus four that are not shipped: `harness/testkit`, `harness/placement` (the placement drift experiment), `harness/hidden-coupling` (the hidden coupling experiment) and `harness/study` (what the two experiments share) |
-| Rule pack | 66 ast-grep rules, 5 of them for test files only (`tests.yml`); every rule carries one principle |
+| Rule pack | 80 ast-grep rules, 5 of them for test files only (`tests.yml`); every rule carries one principle |
 | Detectors | 29 dynamically evaluated detectors in `radengine` (data clumps, tramp parameters, import cycles, `hidden-import`, `enum-spelled-values`, `defensive-none` and more) |
 | Tests | 816, hypothesis properties instead of parametrize, also passing at 1000 examples per property; 98.3% coverage of statements and branches |
 | Self-check | every rule and detector runs over the packages, the hooks, the source of every package under `harness/`, the CI scripts and all tests, with no hits |
-| Doses | package alone: httpx 9.31 Gy, SuperAGI 13.84 Gy, radaway 0.02 Gy; with tests: 10.4, 11.82 and 0.0 Gy |
+| Doses | package alone: httpx 9.31 Gy, SuperAGI 13.87 Gy, radaway 0.02 Gy; with tests: 10.4, 11.85 and 0.0 Gy |
 | Git | committed on `feat/` branches, which reach `main` through pull requests |
 
 The source of truth for every decision is `docs/design.md`. Read its Decisions and "Planned, not built" sections before changing anything, and add a dated entry for every decision you make.

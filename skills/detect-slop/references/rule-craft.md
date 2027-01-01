@@ -36,7 +36,7 @@ rule:
   kind: ...
 ```
 
-- `id` is kebab-case and must not collide with radaway's own: avoid the `flow-`, `idiom-`, `name-` and `type-` prefixes.
+- `id` is kebab-case and must not collide with radaway's own: avoid the `flow-`, `idiom-`, `name-`, `stdlib-`, `test-` and `type-` prefixes.
 - `metadata.principle` is required, and radaway refuses a rule without it. It is one of: `dry`, `yagni`, `kiss`, `single-responsibility`, `law-of-demeter`, `tell-dont-ask`, `fail-fast`, `testability`, `intention-revealing-names`.
 - `language` is any language ast-grep supports; the rule only runs on files of that language.
 
