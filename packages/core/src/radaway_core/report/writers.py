@@ -39,8 +39,8 @@ FUNCTIONS_HEADING = (
     '| test and support lines | weight | gap |'
 )
 SURVEY_SCOPE = (
-    '- Scope: the whole package, ranked by weight removed per unit of fallout weight '
-    '(a module-level finding counts fallout 1)'
+    '- Scope: the whole package, heaviest findings first, and the lowest fallout first among equal '
+    'weights (code outside a function, and code in tests, counts the median fallout)'
 )
 WEIGHT_MEANING = (
     'Weight is the function plus the tests that call it and the fixtures, '

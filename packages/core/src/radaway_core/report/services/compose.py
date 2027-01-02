@@ -16,21 +16,16 @@ if TYPE_CHECKING:
     from radaway_core.report.services.subject import Subject
 
 HEAD_REVISION = 'HEAD'
-MODULE_FALLOUT = 1
 OWNER_POSITIONS = tuple(Owner)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, order=True)
 class FindingRank:
     owner_position: int = 0
-    negated_value: float = 0.0
     negated_weight: int = 0
+    fallout: int = 0
     file: str = ''
     line: int = 0
-
-
-def measure_value(finding: Finding) -> float:
-    return finding.weight / max(finding.enclosure.weight, MODULE_FALLOUT)
 
 
 def rank_owned(finding: Finding) -> FindingRank:
@@ -42,10 +37,10 @@ def rank_owned(finding: Finding) -> FindingRank:
     )
 
 
-def rank_valued(finding: Finding) -> FindingRank:
+def rank_weighted(finding: Finding, fallout: int) -> FindingRank:
     return FindingRank(
-        negated_value=-measure_value(finding),
         negated_weight=-finding.weight,
+        fallout=fallout,
         file=finding.file,
         line=finding.line,
     )

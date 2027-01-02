@@ -159,7 +159,7 @@ Run `/radaway:detect-slop` and describe a smell in words or paste an example. It
 | Skill | How it runs | What it does |
 | --- | --- | --- |
 | `radiation-therapy` | on its own after Claude changes Python, or `/radaway:radiation-therapy` | checks code you just wrote: findings you own, a correctness table, your decisions, fixes |
-| `treatment-plan` | `/radaway:treatment-plan PACKAGE` | ranks a package's debt by weight removed per unit of fallout, then fixes it in the order you choose |
+| `treatment-plan` | `/radaway:treatment-plan PACKAGE` | ranks a package's debt, heaviest first and cheapest to change among equals, then fixes it in the order you choose |
 | `detect-slop` | `/radaway:detect-slop SMELL` only | turns a smell into a proven ast-grep rule in your settings |
 | `rules-to-linter` | `/radaway:rules-to-linter` only | turns your instruction files into lint rules, from the installed linter and cited docs |
 
