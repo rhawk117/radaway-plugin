@@ -6,8 +6,8 @@ allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/bin/radaway check *)
 description: >-
   Works through the debt in a Python package, or the findings of a wasteland-physician review. Builds a
-  survey report in .radaway/ ranking every finding by weight removed per unit of fallout (the
-  tests, fixtures and helpers a change drags along), maps blast radius with the geiger-counter,
+  survey report in .radaway/ ranking every finding, heaviest first, and among equals the one that drags
+  the fewest tests, fixtures and helpers along, maps blast radius with the geiger-counter,
   asks the user which findings to fix and how to commit, fixes each through the liquidator with tests
   pinned first, and records every outcome until the report verifies.
 when_to_use: >-
@@ -19,10 +19,10 @@ when_to_use: >-
 
 # Treatment plan
 
-The physician finds what is wrong and is not allowed to fix it, because a grader that grades its own fixes is worthless. This skill does the fixing. A refactor goes wrong in two common ways: it turns into an unannounced behaviour change, or it makes the code denser to game a rule while the design stays the same. And without a plan, the time goes to whatever is easiest, not to what removes the most rot per unit of risk.
+The physician finds what is wrong and is not allowed to fix it, because a grader that grades its own fixes is worthless. This skill does the fixing. A refactor goes wrong in two common ways: it turns into an unannounced behaviour change, or it makes the code denser to game a rule while the design stays the same. And without a plan, the time goes to whatever is easiest, not to the worst of the rot.
 
 So the work starts from a survey report in `.radaway/survey/`:
-- every finding in the package, ranked by weight removed per unit of fallout;
+- every finding in the package, heaviest first, and among equal weights the one with the lowest fallout first;
 - each finding's code excerpt and note;
 - each finding's enclosing function, how much test and support weight that function drags along, and whether it has a direct test at all.
 
@@ -71,7 +71,7 @@ Pass that absolute path as BIN in every brief. The report tool is `BIN/radaway r
    - the top of the ranking, with each finding's weight, principle, reach and fallout weight.
 
    Then ask, in one dialog:
-   - **Which findings:** "the top N by value" (offer 3, 5 and 10), "these ids" (free text), or "only the plan, fix nothing".
+   - **Which findings:** "the top N of the ranking" (offer 3, 5 and 10), "these ids" (free text), or "only the plan, fix nothing".
    - **Where to stop:** "at the first finding that changes a public shape", "at the first blocked fix", or "do them all and report".
    - **Commits:** "commit each fix after I see it", "commit each fix when tests pass", or "do not commit".
 
@@ -119,7 +119,7 @@ Dosimeter: START -> FINAL Gy (grades), weight ±S
 | id | finding | status | weight removed | tests added | commit |
 Bugs found: each, with whether it was fixed and in which commit
 Stopped because: the stop rule that triggered, or "all done"
-Remaining: the heaviest findings still standing, by value
+Remaining: the heaviest findings still standing, in the report's order
 ```
 
 ## Hand off

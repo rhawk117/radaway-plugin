@@ -582,6 +582,20 @@ Nine shipped packages became two, eight launchers became one, and 18 commands be
 
 **ast-grep stays.** 81 of the 111 checks are ast-grep rules. A user's own rule is a YAML file, and `detect-slop` writes and proves one without writing Python. The rules could be rewritten over `ast`, but each would become code of ours, and `radaway query` would have no pattern language.
 
+### 2027-01-01 (survey ranking): the heaviest findings come first
+
+**Owner ruling: a survey sorts by weight, then puts the lowest fallout first among equals.** It used to sort by weight divided by fallout. Code outside a function, and all code in tests, has no fallout and counted as 1, while the median function counts 12 in httpx and 15 in SuperAGI. So everything without a fallout came before nearly everything with one.
+
+| Top 100 | In functions | Outside | In tests | Errors | First error in a function |
+| --- | --- | --- | --- | --- | --- |
+| httpx (1,358 findings), before | 0 | 21 | 79 | 65 | rank 898 |
+| httpx, now | 17 | 11 | 72 | 72 | rank 1 |
+| SuperAGI (2,868 findings), before | 0 | 86 | 14 | 18 | rank 705 |
+| SuperAGI, now | 54 | 33 | 13 | 48 | rank 1 |
+
+- **Code without a fallout counts the package's median,** so it stands among its equals and not before them.
+- **Not taken: the old formula with the median filled in.** Two-line functions with findings of weight 3 then fill the top: 83 of the first 100 in SuperAGI, with 3 errors.
+
 ## Planned, not built
 
 Recorded 2026-12-12 at the owner's request. Nothing here is implemented; each item names what it replaces and what has to be checked first.
@@ -707,5 +721,5 @@ Checks before it ships: on held-out snippets it must rank comprehension time bet
 
 ## Status
 
-- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 848 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.3% coverage of statements and branches, and again at 1000 examples per property; `claude plugin validate --strict .` passes; `bin/radaway` starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
+- Verified here: ruff, ty and the structural rules of `.claude/rules/python.md` on all first-party Python; every rule and detector over the same code, tests included, with no hits; 852 tests in random order (hypothesis properties in place of parametrize), all passing, with 98.3% coverage of statements and branches, and again at 1000 examples per property; `claude plugin validate --strict .` passes; `bin/radaway` starts from outside the repository; a full release of a scratch clone against a scratch origin; CI's quality and integration jobs on GitHub; the release workflow's recover path on GitHub, which passed on 2026-12-13.
 - Not verified: the skills and agents run end to end inside Claude Code (the evals under `evals/` exist for that and need a logged-in `claude`); the release workflow's patch, minor and major paths, which have not run on GitHub; the workflow runs only from `main`.
